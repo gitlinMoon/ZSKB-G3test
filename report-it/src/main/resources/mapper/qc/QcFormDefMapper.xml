@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcFormDefMapper">
+
+    <resultMap type="com.ca.report.it.domain.QcFormDef" id="QcFormDefResult">
+        <id     property="formId"   column="form_id"/>
+        <result property="name"     column="name"/>
+        <result property="type"     column="type"/>
+        <result property="alwaysOn" column="always_on"/>
+        <result property="formJson" column="form_json"/>
+        <result property="version"  column="version"/>
+        <result property="status"   column="status"/>
+    </resultMap>
+
+    <select id="selectFormById" parameterType="String" resultMap="QcFormDefResult">
+        select form_id, name, type, always_on, form_json, version, status
+        from qc_it_form_def where form_id = #{formId}
+    </select>
+</mapper>

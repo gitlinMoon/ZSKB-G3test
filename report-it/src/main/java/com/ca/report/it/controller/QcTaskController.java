@@ -1,0 +1,156 @@
+package com.ca.report.it.controller;
+
+import java.io.OutputStream;
+import java.util.List;
+import java.util.Map;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.ModelMap;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import com.ruoyi.common.annotation.Log;
+import com.ruoyi.common.core.controller.BaseController;
+import com.ruoyi.common.core.domain.AjaxResult;
+import com.ruoyi.common.core.page.TableDataInfo;
+import com.ruoyi.common.enums.BusinessType;
+import com.ruoyi.common.utils.file.FileUtils;
+import com.ca.report.it.domain.QcAttachment;
+import com.ca.report.it.domain.QcTask;
+import com.ca.report.it.service.IQcSubmissionService;
+import com.ca.report.it.service.IQcTaskService;
+import com.ca.report.it.service.QcAttachmentService;
+
+/**
+ * 质控填报任务
+ */
+@Controller
+@RequestMapping("/qc/task")
+public class QcTaskController extends BaseController
+{
+    private String prefix = "qc/task";
+
+    @Autowired
+    private IQcTaskService taskService;
+
+    @Autowired
+    private IQcSubmissionService submissionService;
+
+    @Autowired
+    private QcAttachmentService attachmentService;
+
+    @Autowired
+    private com.ca.report.it.service.QcScopeService scopeService;
+
+    @Autowired
+    private com.ruoyi.system.service.ISysConfigService configService;
+
+    @Autowired
+    private com.ca.report.it.mapper.QcOrgMapper orgMapper;
+
+    @Autowired
+    private com.ca.report.it.mapper.QcTaskMapper taskMapper;
+
+    @Autowired
+    private com.ca.report.it.mapper.QcItemMapper itemMapper;
+
+    private boolean overdueSubmitAllowed()
+    {
+        String v = configService.selectConfigByKey("qc.overdue.allowSubmit");
+        return !"false".equalsIgnoreCase(v);
+    }
+
+    @GetMapping
+    public String task(org.springframework.ui.ModelMap model)
+    {
+        model.addAttribute("overdueAllow", overdueSubmitAllowed());
+        model.addAttribute("items", itemMapper.selectEnabledItems());
+        // 机构/期间过滤下拉仅集团管理员可见；机构用户服务端已锁定本机构
+        if (scopeService.isGroupAdmin())
+        {
+            model.addAttribute("orgs", orgMapper.selectEnabledOrgs());
+            List<String> years = taskMapper.selectTaskYears();
+            // 数据里还没有的当年与次年也补进选项，任务未生成年份前可预选
+            String cur = String.valueOf(java.time.LocalDate.now().getYear());
+            String next = String.valueOf(java.time.LocalDate.now().getYear() + 1);
+            if (!years.contains(cur)) { years.add(cur); }
+            if (!years.contains(next)) { years.add(next); }
+            years.sort(java.util.Collections.reverseOrder());
+            model.addAttribute("years", years);
+        }
+        return prefix + "/task";
+    }
+
+    @PostMapping("/list")
+    @ResponseBody
+    public TableDataInfo list(QcTask query)
+    {
+        startPage();
+        List<QcTask> list = taskService.selectTaskList(query);
+        return getDataTable(list);
+    }
+
+    /** 填报页（已提交则回显只读差异由前端判断） */
+    @GetMapping("/fill/{taskId}")
+    public String fill(@PathVariable Long taskId, ModelMap model)
+    {
+        Map<String, Object> data = submissionService.getFillData(taskId);
+        model.addAttribute("data", data);
+        model.addAttribute("overdueAllow", overdueSubmitAllowed());
+        return prefix + "/fill";
+    }
+
+    /** 只读查看（复核抽验用） */
+    @GetMapping("/view/{taskId}")
+    public String view(@PathVariable Long taskId, ModelMap model)
+    {
+        Map<String, Object> data = submissionService.getFillData(taskId);
+        data.put("forceReadOnly", true);
+        model.addAttribute("data", data);
+        return prefix + "/fill";
+    }
+
+    @Log(title = "质控填报", businessType = BusinessType.UPDATE)
+    @PostMapping("/submit")
+    @ResponseBody
+    public AjaxResult submit(@RequestBody Map<String, Object> body)
+    {
+        Long taskId = Long.valueOf(String.valueOf(body.get("taskId")));
+        String valuesJson = String.valueOf(body.get("valuesJson"));
+        return AjaxResult.success(submissionService.submit(taskId, valuesJson));
+    }
+
+    @Log(title = "质控附件上传", businessType = BusinessType.IMPORT)
+    @PostMapping("/upload")
+    @ResponseBody
+    public AjaxResult upload(@RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+                             @RequestParam(value = "fieldKey", required = false) String fieldKey,
+                             @RequestParam("taskId") Long taskId) throws Exception
+    {
+        QcAttachment att = attachmentService.upload(file, fieldKey, taskId);
+        return AjaxResult.success().put("attId", att.getAttId()).put("url", "/qc/task/att/" + att.getAttId())
+                .put("fileName", att.getFileName());
+    }
+
+    @GetMapping("/att/{attId}")
+    public void download(@PathVariable Long attId, HttpServletResponse response) throws Exception
+    {
+        QcAttachment att = attachmentService.resolveForDownload(attId);
+        if (att == null)
+        {
+            response.setStatus(404);
+            return;
+        }
+        response.setContentType(att.getMime() == null ? "application/octet-stream" : att.getMime());
+        FileUtils.setAttachmentResponseHeader(response, att.getFileName());
+        try (OutputStream os = response.getOutputStream())
+        {
+            FileUtils.writeBytes(att.getFilePath(), os);
+        }
+    }
+}

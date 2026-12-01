@@ -1,0 +1,154 @@
+package com.ca.report.it.service;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.ruoyi.common.exception.ServiceException;
+import com.ruoyi.common.utils.ShiroUtils;
+import com.ca.report.it.domain.QcAssignment;
+import com.ca.report.it.domain.QcOrg;
+import com.ca.report.it.mapper.QcAssignmentMapper;
+import com.ca.report.it.mapper.QcItemMapper;
+import com.ca.report.it.mapper.QcOrgMapper;
+import com.ca.report.it.mapper.QcTaskMapper;
+
+/**
+ * 事项分配：机构×事项→填写人。集团管理员可分配全部机构，机构负责人只能分配本机构；
+ * 保存即同步到该机构对应事项的未结任务（待填报/已逾期）。
+ */
+@Service
+public class QcAssignmentService
+{
+    @Autowired
+    private QcAssignmentMapper assignmentMapper;
+
+    @Autowired
+    private QcOrgMapper orgMapper;
+
+    @Autowired
+    private QcItemMapper itemMapper;
+
+    @Autowired
+    private QcTaskMapper taskMapper;
+
+    @Autowired
+    private QcScopeService scopeService;
+    @Autowired
+    private com.ruoyi.system.service.ISysUserService userService;
+
+    /** 登录人可管理的机构列表（负责人→仅本机构） */
+    public List<QcOrg> selectableOrgs()
+    {
+        if (scopeService.isGroupAdmin())
+        {
+            return orgMapper.selectEnabledOrgs();
+        }
+        List<QcOrg> one = new ArrayList<>();
+        QcOrg org = scopeService.currentOrg();
+        if (org != null && scopeService.hasRole(QcScopeService.ROLE_LEADER))
+        {
+            one.add(org);
+        }
+        return one;
+    }
+
+    /** 分配页数据：可填事项、现有分配、本机构可选填写人 */
+    public Map<String, Object> pageData(Long orgId)
+    {
+        checkOrgScope(orgId);
+        QcOrg org = orgMapper.selectOrgById(orgId);
+        Map<String, Object> data = new HashMap<>();
+        data.put("org", org);
+        data.put("items", itemMapper.selectEnabledItems());
+        List<QcAssignment> assignments = assignmentMapper.selectByOrg(orgId);
+        data.put("assignments", assignments);
+        Map<Long, Long> assignMap = new HashMap<>();
+        for (QcAssignment a : assignments)
+        {
+            assignMap.put(a.getItemId(), a.getAssigneeId());
+        }
+        data.put("assignMap", assignMap);
+        data.put("users", org.getDeptId() == null ? new ArrayList<>() : assignmentMapper.selectUsersByDept(org.getDeptId()));
+        return data;
+    }
+
+    /** 保存分配并同步未结任务 */
+    @Transactional
+    public int save(Long orgId, List<Map<String, Object>> rows)
+    {
+        checkOrgScope(orgId);
+        QcOrg targetOrg = orgMapper.selectOrgById(orgId);
+        if (targetOrg == null || !"0".equals(targetOrg.getStatus())) { throw new ServiceException("机构不存在或已停用"); }
+        if (rows == null) { throw new ServiceException("分配数据不能为空"); }
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        for (Map<String, Object> row : rows)
+        {
+            if (row == null) { throw new ServiceException("分配数据格式错误"); }
+            Long itemId;
+            try { itemId = Long.valueOf(String.valueOf(row.get("itemId"))); }
+            catch (Exception e) { throw new ServiceException("事项编号格式错误"); }
+            var item = itemMapper.selectItemById(itemId);
+            if (item == null || !"0".equals(item.getStatus()) || !seen.add(itemId))
+            { throw new ServiceException("事项不存在、已停用或重复"); }
+            Object raw = row.get("assigneeId");
+            if (raw == null || String.valueOf(raw).isEmpty()) { continue; }
+            Long personId;
+            try { personId = Long.valueOf(String.valueOf(raw)); }
+            catch (Exception e) { throw new ServiceException("填写人编号格式错误"); }
+            var person = userService.selectUserById(personId);
+            if (person == null || !"0".equals(person.getStatus()) || !"0".equals(person.getDelFlag())
+                    || !targetOrg.getDeptId().equals(person.getDeptId())
+                    || person.getRoles().stream().noneMatch(r -> "0".equals(r.getStatus()) &&
+                        (QcScopeService.ROLE_FILLER.equals(r.getRoleKey()) || QcScopeService.ROLE_LEADER.equals(r.getRoleKey()))))
+            { throw new ServiceException("填写人必须为本机构有效负责人或填写人"); }
+        }
+        Long assignerId = ShiroUtils.getUserId();
+        assignmentMapper.deleteByOrg(orgId);
+        int saved = 0;
+        for (Map<String, Object> row : rows)
+        {
+            Long itemId = Long.valueOf(String.valueOf(row.get("itemId")));
+            Object v = row.get("assigneeId");
+            Long assigneeId = (v == null || String.valueOf(v).isEmpty()) ? null : Long.valueOf(String.valueOf(v));
+            if (assigneeId == null)
+            {
+                continue;
+            }
+            QcAssignment a = new QcAssignment();
+            a.setOrgId(orgId);
+            a.setItemId(itemId);
+            a.setAssigneeId(assigneeId);
+            a.setAssignerId(assignerId);
+            assignmentMapper.insertAssignment(a);
+            saved++;
+        }
+        // 同步未结任务：未分配的事项一并清除填写人
+        Map<Long, Long> assignMap = new HashMap<>();
+        for (QcAssignment a : assignmentMapper.selectByOrg(orgId))
+        {
+            assignMap.put(a.getItemId(), a.getAssigneeId());
+        }
+        for (com.ca.report.it.domain.QcItem item : itemMapper.selectEnabledItems())
+        {
+            taskMapper.updateAssignee(orgId, item.getItemId(), assignMap.get(item.getItemId()));
+        }
+        return saved;
+    }
+
+    private void checkOrgScope(Long orgId)
+    {
+        if (scopeService.isGroupAdmin())
+        {
+            return;
+        }
+        QcOrg org = scopeService.currentOrg();
+        if (org == null || !org.getOrgId().equals(orgId) || !scopeService.hasRole(QcScopeService.ROLE_LEADER))
+        {
+            throw new ServiceException("无权分配该机构事项");
+        }
+    }
+}

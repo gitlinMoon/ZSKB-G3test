@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<th:block th:include="include :: header('事项管理')" />
+</head>
+<body class="gray-bg">
+    <div class="container-div">
+		<div class="row">
+			<div class="col-sm-12 search-collapse">
+				<form id="item-form">
+					<div class="select-list">
+						<ul>
+							<li>
+								代码：<input type="text" name="code" style="width:120px"/>
+							</li>
+							<li>
+								名称：<input type="text" name="name" style="width:120px"/>
+							</li>
+							<li>
+								状态：<select name="status">
+									<option value="">所有</option>
+									<option value="0">启用</option>
+									<option value="1">停用</option>
+								</select>
+							</li>
+							<li>
+								<a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i class="fa fa-search"></i>&nbsp;搜索</a>
+								<a class="btn btn-warning btn-rounded btn-sm" onclick="$.form.reset()"><i class="fa fa-refresh"></i>&nbsp;重置</a>
+							</li>
+						</ul>
+					</div>
+				</form>
+			</div>
+
+	        <div class="col-sm-12 select-table table-striped">
+	            <table id="bootstrap-table"></table>
+	        </div>
+    	</div>
+    </div>
+    <th:block th:include="include :: footer" />
+    <script th:inline="javascript">
+        var prefix = ctx + "qc/config/item";
+
+        $(function() {
+            var options = {
+                url: prefix + "/list",
+                modalName: "事项管理",
+                columns: [{
+					field: 'code',
+					title: '事项代码'
+				},
+				{
+					field: 'name',
+					title: '事项名称'
+				},
+				{
+					field: 'category',
+					title: '分类',
+					align: 'center',
+					formatter: function(value) {
+						return value || '-';
+					}
+				},
+				{
+					field: 'formId',
+					title: '所属表单',
+					align: 'center'
+				},
+				{
+					field: 'autoLevel',
+					title: '级别',
+					align: 'center',
+					formatter: function(value) {
+						return value === 'A' ? '<span class="label label-success">A</span>'
+							: (value === 'B' ? '<span class="label label-primary">B</span>'
+							: '<span class="label label-default">C</span>');
+					}
+				},
+				{
+					field: 'score',
+					title: '分值',
+					align: 'center'
+				},
+				{
+					field: 'no',
+					title: '排序号',
+					align: 'center'
+				},
+				{
+					field: 'status',
+					title: '状态',
+					align: 'center',
+					formatter: function(value) {
+						return '<span class="label label-' + ('0' === value ? 'success' : 'default') + '">' + ('0' === value ? '启用' : '停用') + '</span>';
+					}
+				},
+				{
+		            title: '操作',
+		            align: 'center',
+		            formatter: function(value, row, index) {
+		            	return '<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="openEdit(\'' + row.itemId + '\')"><i class="fa fa-edit"></i>编辑</a> ' +
+		            		'<a class="btn btn-default btn-xs" href="javascript:void(0)" onclick="viewRule(\'' + row.itemId + '\')"><i class="fa fa-file-text-o"></i>规则</a>';
+		            }
+		        }]
+            };
+            $.table.init(options);
+        });
+
+        function formHtml(row, ruleJson) {
+            var status = row ? row.status : '0';
+            return '<div id="item-form-dialog" style="padding:16px 20px;">' +
+                '<div class="form-group"><label>事项代码</label><input class="form-control" id="if-code" value="' + (row ? (row.code || '') : '') + '" readonly></div>' +
+                '<div class="form-group"><label>事项名称</label><input class="form-control" id="if-name" maxlength="64" value="' + (row ? (row.name || '') : '') + '"></div>' +
+                '<div class="form-group"><label>分类</label><input class="form-control" id="if-category" maxlength="32" value="' + (row ? (row.category || '') : '') + '"></div>' +
+                '<div class="form-group"><label>所属表单 form_id</label><input class="form-control" id="if-form" maxlength="32" value="' + (row ? (row.formId || '') : '') + '"></div>' +
+                '<div class="row">' +
+                '<div class="col-xs-4"><div class="form-group"><label>级别</label><select class="form-control" id="if-level">' +
+                $.map(['A', 'B', 'C'], function(l) {
+                    var picked = row && row.autoLevel === l ? ' selected' : '';
+                    return '<option value="' + l + '"' + picked + '>' + l + '</option>';
+                }).join('') + '</select></div></div>' +
+                '<div class="col-xs-4"><div class="form-group"><label>分值</label><input type="number" step="0.5" min="0" class="form-control" id="if-score" value="' + (row && row.score != null ? row.score : '') + '"></div></div>' +
+                '<div class="col-xs-4"><div class="form-group"><label>排序号</label><input type="number" class="form-control" id="if-no" value="' + (row && row.no != null ? row.no : '') + '"></div></div>' +
+                '</div>' +
+                '<div class="form-group"><label>状态</label><div>' +
+                '<label class="radio-inline"><input type="radio" name="if-status" value="0"' + ('0' === status ? ' checked' : '') + '> 启用</label>' +
+                '<label class="radio-inline"><input type="radio" name="if-status" value="1"' + ('0' === status ? '' : ' checked') + '> 停用</label>' +
+                '</div></div>' +
+                '</div>';
+        }
+
+        function openEdit(itemId) {
+            var row = $('#bootstrap-table').bootstrapTable('getRowByUniqueId', itemId) || {};
+            layer.open({
+                type: 1, area: ['480px', '560px'], title: '编辑事项（' + row.code + '）',
+                content: formHtml(row, null),
+                btn: ['确定', '取消'],
+                yes: function(index, layero) {
+                    var f = layero.find('#item-form-dialog');
+                    var body = {
+                        itemId: row.itemId, code: row.code, name: f.find('#if-name').val(),
+                        category: f.find('#if-category').val(), formId: f.find('#if-form').val(),
+                        autoLevel: f.find('#if-level').val(),
+                        score: f.find('#if-score').val() === '' ? null : f.find('#if-score').val(),
+                        no: f.find('#if-no').val() === '' ? null : f.find('#if-no').val(),
+                        status: f.find('[name=if-status]:checked').val()
+                    };
+                    if (!body.name) { $.modal.msgWarning('事项名称必填'); return; }
+                    $.ajax({ url: prefix + '/save', type: 'post', data: body,
+                        success: function(r) { layer.close(index); $.modal.msgSuccess(r.msg); $.table.refresh(); },
+                        error: function(xhr) { $.modal.msgError(xhr.responseJSON && xhr.responseJSON.msg ? xhr.responseJSON.msg : '操作失败'); }
+                    });
+                }
+            });
+        }
+
+        function viewRule(itemId) {
+            $.ajax({ url: prefix + '/get/' + itemId, type: 'post', dataType: 'json',
+                success: function(r) {
+                    var rule = r.data && r.data.ruleJson ? r.data.ruleJson : '（未配置规则）';
+                    layer.open({
+                        type: 1, area: ['560px', '460px'], title: '扣分规则（只读）',
+                        content: '<pre style="padding:16px 20px;white-space:pre-wrap;word-break:break-all;font-size:12px">' + $('<div/>').text(rule).html() + '</pre>'
+                    });
+                }
+            });
+        }
+    </script>
+</body>
+</html>

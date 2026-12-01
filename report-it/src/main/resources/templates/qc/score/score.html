@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<th:block th:include="include :: header('得分汇总')" />
+</head>
+<body class="gray-bg">
+    <div class="container-div">
+		<div class="row">
+			<div class="col-sm-12 search-collapse">
+				<form id="score-form">
+					<div class="select-list">
+						<ul>
+							<li>
+								年度：
+								<select name="year" id="yearSel">
+									<option value="2025">2025</option>
+									<option value="2026" selected>2026</option>
+									<option value="2027">2027</option>
+								</select>
+							</li>
+							<li>
+								<a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i class="fa fa-search"></i>&nbsp;查询</a>
+								<a class="btn btn-info btn-rounded btn-sm" onclick="doExport()"><i class="fa fa-download"></i>&nbsp;一键导出</a>
+								<a class="btn btn-warning btn-rounded btn-sm refreshFlag" onclick="doRefresh()"><i class="fa fa-refresh"></i>&nbsp;重算台账分</a>
+							</li>
+						</ul>
+					</div>
+				</form>
+			</div>
+
+	        <div class="col-sm-12 select-table table-striped">
+	            <table id="bootstrap-table"></table>
+	        </div>
+    	</div>
+    </div>
+    <th:block th:include="include :: footer" />
+    <script th:inline="javascript">
+        var refreshFlag = [[${@permission.hasPermi('qc:score:refresh')}]];
+        var prefix = ctx + "qc/score";
+
+        $(function() {
+            var options = {
+                url: prefix + "/summary",
+                modalName: "得分汇总",
+                showExport: false,
+                columns: [{
+					field : 'org_code',
+					title : '机构',
+					formatter: function(value, row) {
+						return value + ' ' + (row.org_name || '');
+					}
+				},
+				{
+					field: 'full_score',
+					title: '满分',
+					align: 'center'
+				},
+				{
+					field: 'score',
+					title: '得分',
+					align: 'center'
+				},
+				{
+					title: '扣分',
+					align: 'center',
+					formatter: function(value, row) {
+						return (parseFloat(row.full_score) - parseFloat(row.score)).toFixed(1);
+					}
+				},
+				{
+					title: '得分率',
+					align: 'center',
+					formatter: function(value, row) {
+						var rate = parseFloat(row.full_score) == 0 ? 0 : (parseFloat(row.score) / parseFloat(row.full_score) * 100).toFixed(1);
+						return rate + '%';
+					}
+				},
+				{
+		            title: '操作',
+		            align: 'center',
+		            formatter: function(value, row) {
+		            	return '<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="showDetail(\'' + row.org_id + '\', \'' + (row.org_code || '') + '\')"><i class="fa fa-list"></i>明细</a>';
+		            }
+		        }]
+            };
+            $.table.init(options);
+        });
+
+        function currentYear() {
+            return $("#yearSel").val();
+        }
+
+        function doRefresh() {
+            $.modal.confirm("重算全部机构台账得分（幂等，可重复执行）？", function() {
+                $.ajax({ url: prefix + '/refresh', type: 'post', contentType: 'application/json',
+                    data: JSON.stringify({ year: parseInt(currentYear()) }),
+                    success: function(r) { $.modal.msgSuccess(r.msg); $.table.refresh(); },
+                    error: function(xhr) { $.modal.msgError(xhr.responseJSON && xhr.responseJSON.msg ? xhr.responseJSON.msg : '操作失败'); }
+                });
+            });
+        }
+
+        function doExport() {
+            location.href = prefix + "/export?year=" + currentYear();
+        }
+
+        function showDetail(orgId, orgCode) {
+            $.ajax({ url: prefix + '/detail', type: 'post', contentType: 'application/json',
+                data: JSON.stringify({ year: parseInt(currentYear()), orgId: orgId }),
+                success: function(rsp) {
+                    var rows = rsp.rows || [];
+                    var html = '<div style="padding:16px 20px;max-height:520px;overflow:auto;">';
+                    if (rows.length === 0) {
+                        html += '<p class="text-muted">该年度暂无计分明细</p>';
+                    } else {
+                        html += '<table class="table table-striped table-bordered"><thead><tr>' +
+                            '<th>事项</th><th>事项名称</th><th style="width:70px">满分</th><th style="width:70px">得分</th><th>扣分原因</th></tr></thead><tbody>';
+                        $.each(rows, function(i, r) {
+                            var reasons = [];
+                            try {
+                                var arr = r.deduct_json ? JSON.parse(r.deduct_json) : [];
+                                $.each(arr, function(j, e) {
+                                    reasons.push('[' + (e.period || '') + ']' + (e.reason || '') + ' −' + e.points + '分');
+                                });
+                            } catch (err) {}
+                            html += '<tr><td>' + (r.item_code || '') + '</td><td>' + (r.item_name || '') + '</td>' +
+                                '<td>' + (r.full_score || '') + '</td><td>' + (r.final_score || '') + '</td>' +
+                                '<td>' + (reasons.length ? reasons.join('<br>') : '—') + '</td></tr>';
+                        });
+                        html += '</tbody></table>';
+                    }
+                    html += '</div>';
+                    layer.open({ type: 1, area: ['760px', '620px'], title: orgCode + ' 得分明细（' + currentYear() + '年度）', content: html });
+                },
+                error: function(xhr) { $.modal.msgError(xhr.responseJSON && xhr.responseJSON.msg ? xhr.responseJSON.msg : '查询失败'); }
+            });
+        }
+    </script>
+</body>
+</html>

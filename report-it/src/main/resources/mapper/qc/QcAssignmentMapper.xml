@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcAssignmentMapper">
+
+    <resultMap type="com.ca.report.it.domain.QcAssignment" id="QcAssignmentResult">
+        <id     property="assignId"    column="assign_id"/>
+        <result property="orgId"       column="org_id"/>
+        <result property="itemId"      column="item_id"/>
+        <result property="assigneeId"  column="assignee_id"/>
+        <result property="assignerId"  column="assigner_id"/>
+        <result property="updateTime"  column="update_time"/>
+        <result property="itemCode"    column="item_code"/>
+        <result property="itemName"    column="item_name"/>
+        <result property="itemNo"      column="item_no"/>
+        <result property="formName"    column="form_name"/>
+        <result property="assigneeName" column="assignee_name"/>
+    </resultMap>
+
+    <select id="selectByOrg" parameterType="Long" resultMap="QcAssignmentResult">
+        select a.assign_id, a.org_id, a.item_id, a.assignee_id, a.assigner_id, a.update_time,
+               i.code as item_code, i.name as item_name, i.no as item_no,
+               f.name as form_name, u.user_name as assignee_name
+        from qc_it_assignment a
+        join qc_it_item i on i.item_id = a.item_id
+        left join qc_it_form_def f on f.form_id = i.form_id
+        left join sys_user u on u.user_id = a.assignee_id
+        where a.org_id = #{orgId}
+        order by i.no
+    </select>
+
+    <select id="selectAssigneeId" resultType="Long">
+        select assignee_id from qc_it_assignment
+        where org_id = #{orgId} and item_id = #{itemId} limit 1
+    </select>
+
+    <delete id="deleteByOrg" parameterType="Long">
+        delete from qc_it_assignment where org_id = #{orgId}
+    </delete>
+
+    <insert id="insertAssignment" parameterType="com.ca.report.it.domain.QcAssignment" useGeneratedKeys="true" keyProperty="assignId">
+        insert into qc_it_assignment (org_id, item_id, assignee_id, assigner_id, update_time)
+        values (#{orgId}, #{itemId}, #{assigneeId}, #{assignerId}, now())
+    </insert>
+
+    <select id="selectUsersByDept" parameterType="Long" resultType="map">
+        select user_id, login_name, user_name
+        from sys_user
+        where dept_id = #{deptId} and status = '0' and del_flag = '0'
+          and exists (select 1 from sys_user_role ur join sys_role r on r.role_id = ur.role_id
+                      where ur.user_id = sys_user.user_id and r.role_key in ('qc_leader', 'qc_filler')
+                        and r.status = '0' and r.del_flag = '0')
+        order by user_id
+    </select>
+</mapper>

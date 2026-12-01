@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcReviewMapper">
+
+    <insert id="insertReview" parameterType="com.ca.report.it.domain.QcReview" useGeneratedKeys="true" keyProperty="reviewId">
+        insert into qc_it_review (sub_id, reviewer_id, conclusion, deduct_amount, deduct_reason, comment)
+        values (#{subId}, #{reviewerId}, #{conclusion}, #{deductAmount}, #{deductReason}, #{comment})
+    </insert>
+
+    <select id="selectReviewList" parameterType="map" resultType="map">
+        select s.sub_id as subId, s.status as subStatus, s.submit_source as submitSource, s.submitted_time as submittedTime,
+               t.task_id as taskId, t.period_key as periodKey, t.batch, t.status as taskStatus,
+               o.org_code as orgCode, o.org_name as orgName, i.code as itemCode, i.name as itemName, i.auto_level as autoLevel, i.score as itemScore,
+               u.user_name as submitterName
+        from qc_it_submission s
+        join qc_it_task t on t.task_id = s.task_id
+        join qc_it_org o on o.org_id = t.org_id
+        join qc_it_item i on i.item_id = t.item_id
+        left join sys_user u on u.user_id = s.submitted_by
+        <where>
+            <choose>
+                <when test="q != null and q == 'pending'"> and s.status = '待复核'</when>
+                <when test="q != null and q == 'sampled'"> and i.auto_level = 'B' and s.status = '已提交'</when>
+                <when test="q != null and q == 'done'"> and s.status in ('复核通过', '复核扣分')</when>
+            </choose>
+            <if test="orgCode != null and orgCode != ''"> and o.org_code like concat('%', #{orgCode}, '%')</if>
+            <if test="itemCode != null and itemCode != ''"> and i.code like concat('%', #{itemCode}, '%')</if>
+        </where>
+        order by s.submitted_time desc
+    </select>
+</mapper>

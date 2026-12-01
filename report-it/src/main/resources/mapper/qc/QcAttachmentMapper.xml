@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcAttachmentMapper">
+
+    <resultMap type="com.ca.report.it.domain.QcAttachment" id="QcAttachmentResult">
+        <id     property="attId"    column="att_id"/>
+        <result property="orgId" column="org_id"/>
+        <result property="uploadedBy" column="uploaded_by"/>
+        <result property="bizType"  column="biz_type"/>
+        <result property="bizId"    column="biz_id"/>
+        <result property="fieldKey" column="field_key"/>
+        <result property="fileName" column="file_name"/>
+        <result property="filePath" column="file_path"/>
+        <result property="fileSize" column="file_size"/>
+        <result property="mime"     column="mime"/>
+        <result property="sha1"     column="sha1"/>
+        <result property="uploadTime" column="upload_time"/>
+    </resultMap>
+
+    <select id="selectAttachmentById" parameterType="Long" resultMap="QcAttachmentResult">
+        select att_id, org_id, uploaded_by, biz_type, biz_id, field_key, file_name, file_path, file_size, mime, sha1, upload_time
+        from qc_it_attachment where att_id = #{attId}
+    </select>
+
+    <select id="selectAttachmentForUpdate" parameterType="Long" resultMap="QcAttachmentResult">
+        select att_id, org_id, uploaded_by, biz_type, biz_id, field_key, file_name, file_path, file_size, mime, sha1, upload_time
+        from qc_it_attachment where att_id = #{attId} for update
+    </select>
+
+    <select id="selectAttachmentsByBiz" resultMap="QcAttachmentResult">
+        select att_id, org_id, uploaded_by, biz_type, biz_id, field_key, file_name, file_path, file_size, mime, sha1, upload_time
+        from qc_it_attachment where biz_type = #{bizType} and biz_id = #{bizId}
+    </select>
+
+    <insert id="insertAttachment" parameterType="com.ca.report.it.domain.QcAttachment" useGeneratedKeys="true" keyProperty="attId">
+        insert into qc_it_attachment (org_id, uploaded_by, biz_type, biz_id, field_key, file_name, file_path, file_size, mime, sha1)
+        values (#{orgId}, #{uploadedBy}, #{bizType}, #{bizId}, #{fieldKey}, #{fileName}, #{filePath}, #{fileSize}, #{mime}, #{sha1})
+    </insert>
+
+    <update id="linkAttachments">
+        update qc_it_attachment set biz_type = #{bizType}, biz_id = #{bizId}
+        where att_id in
+        <foreach collection="attIds" item="attId" open="(" separator="," close=")">#{attId}</foreach>
+    </update>
+</mapper>

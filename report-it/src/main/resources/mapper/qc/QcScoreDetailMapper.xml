@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcScoreDetailMapper">
+
+    <resultMap type="com.ca.report.it.domain.QcScoreDetail" id="QcScoreDetailResult">
+        <id     property="scoreId"   column="score_id"/>
+        <result property="orgId"     column="org_id"/>
+        <result property="itemId"    column="item_id"/>
+        <result property="year"      column="year"/>
+        <result property="finalScore" column="final_score"/>
+        <result property="deductJson" column="deduct_json"/>
+        <result property="status"    column="status"/>
+        <result property="source"    column="source"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <select id="selectByOrgItemYear" resultMap="QcScoreDetailResult">
+        select score_id, org_id, item_id, year, final_score, deduct_json, status, source, update_time
+        from qc_it_score_detail
+        where org_id = #{orgId} and item_id = #{itemId} and year = #{year}
+    </select>
+
+    <select id="selectScoreList" resultType="map">
+        select sd.score_id, sd.org_id, sd.item_id, sd.year, sd.final_score, sd.deduct_json, sd.status, sd.source, sd.update_time,
+               o.org_code, o.org_name,
+               i.code as item_code, i.name as item_name, i.score as full_score
+        from qc_it_score_detail sd
+        join qc_it_org o on o.org_id = sd.org_id
+        join qc_it_item i on i.item_id = sd.item_id
+        <where>
+            <if test="year != null"> and sd.year = #{year}</if>
+            <if test="orgId != null"> and sd.org_id = #{orgId}</if>
+        </where>
+        order by o.org_code, i.no
+    </select>
+
+    <select id="selectOrgSummary" resultType="map">
+        select o.org_id, o.org_code, o.org_name,
+               sum(i.score) as full_score,
+               sum(case when sd.final_score is null then i.score else sd.final_score end) as score
+        from qc_it_org o
+        cross join qc_it_item i
+        left join qc_it_score_detail sd on sd.org_id = o.org_id and sd.item_id = i.item_id and sd.year = #{year}
+        where o.status = '0' and i.status = '0'
+        <if test="orgId != null"> and o.org_id = #{orgId}</if>
+        group by o.org_id, o.org_code, o.org_name
+        order by score desc, o.org_code
+    </select>
+
+    <insert id="insertScoreDetail" parameterType="com.ca.report.it.domain.QcScoreDetail" useGeneratedKeys="true" keyProperty="scoreId">
+        insert into qc_it_score_detail (org_id, item_id, year, final_score, deduct_json, status, source)
+        values (#{orgId}, #{itemId}, #{year}, #{finalScore}, #{deductJson}, #{status}, #{source})
+    </insert>
+
+    <update id="updateScoreDetail" parameterType="com.ca.report.it.domain.QcScoreDetail">
+        update qc_it_score_detail
+        set final_score = #{finalScore}, deduct_json = #{deductJson}, status = #{status}, source = #{source}
+        where score_id = #{scoreId}
+    </update>
+</mapper>

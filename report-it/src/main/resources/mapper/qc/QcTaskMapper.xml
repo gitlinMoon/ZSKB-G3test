@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcTaskMapper">
+
+    <sql id="taskSelect">
+        select t.task_id, t.org_id, t.item_id, t.form_id, t.period_key, t.batch, t.due_date,
+               t.remind_at, t.status, t.assignee_id, t.create_time,
+               o.org_code, o.org_name,
+               i.code as item_code, i.name as item_name, i.no as item_no, i.auto_level, i.score as item_score,
+               f.name as form_name, f.type as form_type,
+               u.user_name as assignee_name,
+               s.sub_id, s.submitted_time
+        from qc_it_task t
+        join qc_it_org o on o.org_id = t.org_id
+        join qc_it_item i on i.item_id = t.item_id
+        left join qc_it_form_def f on f.form_id = t.form_id
+        left join sys_user u on u.user_id = t.assignee_id
+        left join qc_it_submission s on s.task_id = t.task_id
+    </sql>
+
+    <select id="selectTaskList" parameterType="com.ca.report.it.domain.QcTask" resultMap="QcTaskResult">
+        <include refid="taskSelect"/>
+        <where>
+            <if test="orgId != null"> and t.org_id = #{orgId}</if>
+            <if test="status != null and status != ''"> and t.status = #{status}</if>
+            <if test="itemCode != null and itemCode != ''"> and i.code = #{itemCode}</if>
+            <if test="periodKey != null and periodKey != ''"> and t.period_key like concat('%', #{periodKey}, '%')</if>
+            <if test="params.beginDue != null and params.beginDue != ''"> and t.due_date &gt;= #{params.beginDue}</if>
+            <if test="params.endDue != null and params.endDue != ''"> and t.due_date &lt;= #{params.endDue}</if>
+            <if test="assigneeId != null"> and (t.assignee_id = #{assigneeId} or t.assignee_id is null)</if>
+        </where>
+        order by t.due_date desc, o.org_code, i.no
+    </select>
+
+    <select id="selectTaskYears" resultType="String">
+        select distinct substring(t.period_key, 1, 4) from qc_it_task t
+        where t.period_key is not null
+        order by 1 desc
+    </select>
+
+    <select id="selectTaskById" parameterType="Long" resultMap="QcTaskResult">
+        <include refid="taskSelect"/>
+        where t.task_id = #{taskId}
+    </select>
+
+    <insert id="insertTaskIgnore" parameterType="com.ca.report.it.domain.QcTask" useGeneratedKeys="true" keyProperty="taskId">
+        insert ignore into qc_it_task (org_id, item_id, form_id, period_key, batch, due_date, remind_at, status, assignee_id)
+        values (#{orgId}, #{itemId}, #{formId}, #{periodKey}, #{batch}, #{dueDate}, #{remindAt}, #{status}, #{assigneeId})
+    </insert>
+
+    <select id="selectOverdueTasks" resultMap="QcTaskResult">
+        <include refid="taskSelect"/>
+        where t.status = '待填报' and t.due_date &lt; curdate()
+    </select>
+
+    <update id="updateAssignee">
+        update qc_it_task set assignee_id = #{assigneeId}
+        where org_id = #{orgId} and item_id = #{itemId} and status in ('待填报', '已逾期')
+    </update>
+
+    <update id="updateTaskStatus" parameterType="com.ca.report.it.domain.QcTask">
+        update qc_it_task
+        <set>
+            <if test="status != null and status != ''">status = #{status},</if>
+            <if test="assigneeId != null">assignee_id = #{assigneeId},</if>
+        </set>
+        where task_id = #{taskId}
+    </update>
+
+    <resultMap type="com.ca.report.it.domain.QcTask" id="QcTaskResult">
+        <id     property="taskId"       column="task_id"/>
+        <result property="orgId"        column="org_id"/>
+        <result property="itemId"       column="item_id"/>
+        <result property="formId"       column="form_id"/>
+        <result property="periodKey"    column="period_key"/>
+        <result property="batch"        column="batch"/>
+        <result property="dueDate"      column="due_date"/>
+        <result property="remindAt"     column="remind_at"/>
+        <result property="status"       column="status"/>
+        <result property="assigneeId"   column="assignee_id"/>
+        <result property="createTime"   column="create_time"/>
+        <result property="orgCode"      column="org_code"/>
+        <result property="orgName"      column="org_name"/>
+        <result property="itemCode"     column="item_code"/>
+        <result property="itemName"     column="item_name"/>
+        <result property="itemNo"       column="item_no"/>
+        <result property="autoLevel"    column="auto_level"/>
+        <result property="itemScore"    column="item_score"/>
+        <result property="formName"     column="form_name"/>
+        <result property="formType"     column="form_type"/>
+        <result property="assigneeName" column="assignee_name"/>
+        <result property="subId"        column="sub_id"/>
+        <result property="submittedTime" column="submitted_time"/>
+    </resultMap>
+</mapper>

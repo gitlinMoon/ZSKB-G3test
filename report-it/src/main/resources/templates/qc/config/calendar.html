@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<th:block th:include="include :: header('上报日历')" />
+</head>
+<body class="gray-bg">
+    <div class="container-div">
+		<div class="row">
+			<div class="col-sm-12 search-collapse">
+				<form id="cal-form">
+					<div class="select-list">
+						<ul>
+							<li>
+								批次代码：<input type="text" name="code" style="width:120px"/>
+							</li>
+							<li>
+								批次：<select name="batch">
+									<option value="">所有</option>
+									<option value="月度">月度</option>
+									<option value="季度">季度</option>
+									<option value="年度">年度</option>
+									<option value="实时">实时</option>
+								</select>
+							</li>
+							<li>
+								状态：<select name="enabled">
+									<option value="">所有</option>
+									<option value="1">启用</option>
+									<option value="0">停用</option>
+								</select>
+							</li>
+							<li>
+								<a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i class="fa fa-search"></i>&nbsp;搜索</a>
+								<a class="btn btn-warning btn-rounded btn-sm" onclick="$.form.reset()"><i class="fa fa-refresh"></i>&nbsp;重置</a>
+							</li>
+						</ul>
+					</div>
+				</form>
+			</div>
+
+			<div class="btn-group-sm" id="toolbar" role="group">
+				<a class="btn btn-success" onclick="openAdd()"><i class="fa fa-plus"></i>&nbsp;新增</a>
+			</div>
+
+	        <div class="col-sm-12 select-table table-striped">
+	            <table id="bootstrap-table"></table>
+	        </div>
+    	</div>
+    </div>
+    <th:block th:include="include :: footer" />
+    <script th:inline="javascript">
+        var prefix = ctx + "qc/config/calendar";
+
+        $(function() {
+            var options = {
+                url: prefix + "/list",
+                modalName: "上报日历",
+                columns: [{
+					field: 'code',
+					title: '批次代码'
+				},
+				{
+					field: 'batch',
+					title: '批次',
+					align: 'center'
+				},
+				{
+					field: 'months',
+					title: '上报月份',
+					align: 'center',
+					formatter: function(value) {
+						return value + ' 月';
+					}
+				},
+				{
+					field: 'remindDay',
+					title: '提醒日',
+					align: 'center',
+					formatter: function(value) {
+						return value == null ? '-' : '每月 ' + value + ' 日 09:00';
+					}
+				},
+				{
+					field: 'remindNote',
+					title: '提醒说明',
+					formatter: function(value) {
+						return value || '-';
+					}
+				},
+				{
+					field: 'deadlineDay',
+					title: '截止日',
+					align: 'center',
+					formatter: function(value, row) {
+						if (value == null) return '-';
+						return '每月 ' + value + ' 日' + ('1' === row.deadlineNextMonth ? '（次月）' : '');
+					}
+				},
+				{
+					field: 'enabled',
+					title: '状态',
+					align: 'center',
+					formatter: function(value) {
+						return '<span class="label label-' + ('1' === value ? 'success' : 'default') + '">' + ('1' === value ? '启用' : '停用') + '</span>';
+					}
+				},
+				{
+		            title: '操作',
+		            align: 'center',
+		            formatter: function(value, row, index) {
+		            	var actions = [];
+		            	actions.push('<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="openEdit(\'' + row.calId + '\')"><i class="fa fa-edit"></i>编辑</a> ');
+		            	actions.push('<a class="btn btn-danger btn-xs" href="javascript:void(0)" onclick="doRemove(\'' + row.calId + '\', \'' + row.code + '\')"><i class="fa fa-remove"></i>删除</a>');
+						return actions.join('');
+		            }
+		        }]
+            };
+            $.table.init(options);
+        });
+
+        function monthCheckboxes(sel) {
+            var html = '';
+            for (var i = 1; i <= 12; i++) {
+                var picked = sel && sel.indexOf(i) >= 0 ? ' checked' : '';
+                html += '<label class="checkbox-inline" style="margin-right:8px"><input type="checkbox" class="cal-month" value="' + i + '"' + picked + '> ' + i + '月</label>';
+            }
+            return html;
+        }
+
+        function formHtml(row) {
+            var months = row && row.months ? row.months.split(',').map(function(s) { return parseInt(s); }) : [];
+            var enabled = row ? row.enabled : '1';
+            return '<div id="cal-form-dialog" style="padding:16px 20px;">' +
+                '<div class="form-group"><label>批次代码 <i style="color:#999">(事项代码或 P1-P5 包代码)</i></label><input class="form-control" id="cf-code" maxlength="16" placeholder="如 P1 / CXBG" value="' + (row ? (row.code || '') : '') + '"></div>' +
+                '<div class="form-group"><label>批次</label><select class="form-control" id="cf-batch">' +
+                $.map(['月度', '季度', '年度', '实时'], function(b) {
+                    var picked = row && row.batch === b ? ' selected' : '';
+                    return '<option value="' + b + '"' + picked + '>' + b + '</option>';
+                }).join('') + '</select></div>' +
+                '<div class="form-group"><label>上报月份（勾选该月才生成任务）</label><div>' + monthCheckboxes(months) + '</div></div>' +
+                '<div class="row">' +
+                '<div class="col-xs-6"><div class="form-group"><label>提醒日（0-31，留空不提醒）</label><input type="number" min="0" max="31" class="form-control" id="cf-remind" value="' + (row && row.remindDay != null ? row.remindDay : '') + '"></div></div>' +
+                '<div class="col-xs-6"><div class="form-group"><label>提醒说明</label><input class="form-control" id="cf-remindnote" maxlength="64" value="' + (row ? (row.remindNote || '') : '') + '"></div></div>' +
+                '</div>' +
+                '<div class="row">' +
+                '<div class="col-xs-4"><div class="form-group"><label>截止日（1-31）</label><input type="number" min="1" max="31" class="form-control" id="cf-deadline" value="' + (row && row.deadlineDay != null ? row.deadlineDay : '') + '"></div></div>' +
+                '<div class="col-xs-8"><div class="form-group"><label>截止日次月？<i style="color:#999">(勾选后截止日落在下一月)</i></label><div>' +
+                '<label class="radio-inline"><input type="radio" name="cf-next" value="0"' + (row && '1' === row.deadlineNextMonth ? '' : ' checked') + '> 当月</label>' +
+                '<label class="radio-inline"><input type="radio" name="cf-next" value="1"' + (row && '1' === row.deadlineNextMonth ? ' checked' : '') + '> 次月</label>' +
+                '</div></div></div>' +
+                '</div>' +
+                '<div class="form-group"><label>状态</label><div>' +
+                '<label class="radio-inline"><input type="radio" name="cf-enabled" value="1"' + ('1' === enabled ? ' checked' : '') + '> 启用</label>' +
+                '<label class="radio-inline"><input type="radio" name="cf-enabled" value="0"' + ('1' === enabled ? '' : ' checked') + '> 停用</label>' +
+                '</div></div>' +
+                '</div>';
+        }
+
+        function openAdd() {
+            layer.open({
+                type: 1, area: ['560px', '560px'], title: '新增上报日历',
+                content: formHtml(null),
+                btn: ['确定', '取消'],
+                yes: function(index, layero) { submitCal(index, layero, null); }
+            });
+        }
+
+        function openEdit(calId) {
+            var row = $('#bootstrap-table').bootstrapTable('getRowByUniqueId', calId) || {};
+            layer.open({
+                type: 1, area: ['560px', '560px'], title: '编辑上报日历',
+                content: formHtml(row),
+                btn: ['确定', '取消'],
+                yes: function(index, layero) { submitCal(index, layero, row); }
+            });
+        }
+
+        function submitCal(index, layero, row) {
+            var f = layero.find('#cal-form-dialog');
+            var months = $.map(f.find('.cal-month:checked'), function(c) { return $(c).val(); }).join(',');
+            var body = {
+                calId: row ? row.calId : null,
+                code: f.find('#cf-code').val(), batch: f.find('#cf-batch').val(), months: months,
+                remindDay: f.find('#cf-remind').val() === '' ? null : parseInt(f.find('#cf-remind').val()),
+                remindNote: f.find('#cf-remindnote').val(),
+                deadlineDay: f.find('#cf-deadline').val() === '' ? null : parseInt(f.find('#cf-deadline').val()),
+                deadlineNextMonth: f.find('[name=cf-next]:checked').val(),
+                enabled: f.find('[name=cf-enabled]:checked').val()
+            };
+            if (!body.code || !body.batch || !body.months) { $.modal.msgWarning('批次代码、批次、上报月份必填'); return; }
+            if (body.deadlineDay == null) { $.modal.msgWarning('截止日必填'); return; }
+            $.ajax({ url: prefix + '/save', type: 'post', data: body,
+                success: function(r) { layer.close(index); $.modal.msgSuccess(r.msg); $.table.refresh(); },
+                error: function(xhr) { $.modal.msgError(xhr.responseJSON && xhr.responseJSON.msg ? xhr.responseJSON.msg : '操作失败'); }
+            });
+        }
+
+        function doRemove(calId, code) {
+            $.modal.confirm('确认删除日历「' + code + '」？已生成的任务不受影响，但之后不再生成。', function() {
+                $.ajax({ url: prefix + '/remove/' + calId, type: 'post',
+                    success: function() { $.modal.msgSuccess('已删除'); $.table.refresh(); },
+                    error: function(xhr) { $.modal.msgError(xhr.responseJSON && xhr.responseJSON.msg ? xhr.responseJSON.msg : '操作失败'); }
+                });
+            });
+        }
+    </script>
+</body>
+</html>

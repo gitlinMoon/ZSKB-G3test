@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<th:block th:include="include :: header('质控填报任务')" />
+	<th:block th:include="include :: select2-css" />
+	<style>
+		.qc-badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;line-height:18px}
+		.qc-b-a{background:#E4F6FA;color:#0B6F80}
+		.qc-b-b{background:#FFF3E0;color:#B2600A}
+		.qc-b-c{background:#EEF1F6;color:#485968}
+		.qc-b-ok{background:#E6F7EE;color:#0E9E6E}
+		.qc-b-warn{background:#FDECEC;color:#E5484D}
+		.qc-b-wait{background:#FFF7E8;color:#C98A00}
+	</style>
+</head>
+<body class="gray-bg">
+    <div class="container-div">
+		<div class="row">
+			<div class="col-sm-12 search-collapse">
+				<form id="task-form">
+					<div class="select-list">
+						<ul>
+							<li th:if="${orgs != null}">
+								机构：<select name="orgId">
+									<option value="">所有</option>
+									<option th:each="o : ${orgs}" th:value="${o.orgId}" th:text="${o.orgCode} + ' ' + ${o.orgName}"></option>
+								</select>
+							</li>
+							<li>
+								事项代码：<select name="itemCode" id="itemCode">
+									<option value="">所有</option>
+									<option th:each="it : ${items}" th:value="${it.code}" th:text="${it.code} + ' ' + ${it.name}"></option>
+								</select>
+							</li>
+							<li th:if="${years != null}">
+								期间：<select name="periodKey">
+									<option value="">所有</option>
+									<option th:each="y : ${years}" th:value="${y}" th:text="${y}"></option>
+								</select>
+							</li>
+							<li>
+								状态：<select name="status">
+									<option value="">所有</option>
+									<option value="待填报">待填报</option>
+									<option value="已提交">已提交</option>
+									<option value="待复核">待复核</option>
+									<option value="已计分">已计分</option>
+									<option value="已逾期">已逾期</option>
+								</select>
+							</li>
+							<li>
+								<a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i class="fa fa-search"></i>&nbsp;搜索</a>
+								<a class="btn btn-warning btn-rounded btn-sm" onclick="$.form.reset()"><i class="fa fa-refresh"></i>&nbsp;重置</a>
+							</li>
+						</ul>
+					</div>
+				</form>
+			</div>
+
+	        <div class="col-sm-12 select-table table-striped">
+	            <table id="bootstrap-table"></table>
+	        </div>
+    	</div>
+    </div>
+    <th:block th:include="include :: footer" />
+    <th:block th:include="include :: select2-js" />
+    <script th:inline="javascript">
+        var prefix = ctx + "qc/task";
+        var overdueAllow = [[${overdueAllow}]];
+
+        var statusMap = {
+            '待填报': ['qc-b-wait', '待填报'], '已提交': ['qc-b-a', '已提交'],
+            '待复核': ['qc-b-warn', '待复核'], '已计分': ['qc-b-ok', '已计分'], '已逾期': ['qc-b-warn', '已逾期']
+        };
+        var levelMap = { 'A': ['qc-b-a', 'A 自动判分'], 'B': ['qc-b-b', 'B 集团抽验'], 'C': ['qc-b-c', 'C 现场检查'] };
+
+        $(function() {
+            $('#itemCode').select2({ placeholder: '所有', allowClear: true, width: '200px' });
+            $('#task-form').on('reset', function() {
+                setTimeout(function() { $('#itemCode').trigger('change'); }, 50);
+            });
+            var options = {
+                url: prefix + "/list",
+                modalName: "填报任务",
+                showExport: false,
+                columns: [{
+					field : 'orgCode',
+					title : '机构'
+				},
+				{
+					field : 'periodKey',
+					title : '期间'
+				},
+				{
+					field : 'itemCode',
+					title : '事项'
+				},
+				{
+					field : 'itemName',
+					title : '检查事项名称'
+				},
+				{
+					field : 'batch',
+					title : '批次'
+				},
+				{
+					field : 'autoLevel',
+					title : '判分级',
+					align: 'center',
+					formatter: function(v) {
+						var m = levelMap[v] || ['', v];
+						return '<span class="qc-badge ' + m[0] + '">' + m[1] + '</span>';
+					}
+				},
+				{
+					field : 'itemScore',
+					title : '分值',
+					align: 'right'
+				},
+				{
+					field : 'dueDate',
+					title : '截止日',
+					formatter: function(v) { return v ? v.substring(0,10) : ''; }
+				},
+				{
+					field : 'status',
+					title : '状态',
+					align: 'center',
+					formatter: function(v, row) {
+						var m = statusMap[v] || ['', v];
+						var html = '<span class="qc-badge ' + m[0] + '">' + m[1] + '</span>';
+						if (row.submittedTime && row.dueDate && row.submittedTime.substring(0,10) > row.dueDate.substring(0,10)) {
+							html += ' <span class="qc-badge qc-b-b" title="提交时间晚于截止日">逾期补交</span>';
+						}
+						return html;
+					}
+				},
+				{
+					field : 'submittedTime',
+					title : '提交时间',
+					formatter: function(v) { return v ? v.substring(0,16) : '-'; }
+				},
+		        {
+		            title: '操作',
+		            align: 'center',
+		            formatter: function(value, row, index) {
+		            	var actions = [];
+		            	var editable = row.status == '待填报' || row.status == '已提交' || (row.status == '已逾期' && overdueAllow);
+		            	if (row.subId) {
+		            		actions.push('<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="openFill(' + row.taskId + ',true)"><i class="fa fa-eye"></i>查看</a> ');
+		            	}
+		            	if (editable) {
+		            		actions.push('<a class="btn btn-success btn-xs" href="javascript:void(0)" onclick="openFill(' + row.taskId + ',false)"><i class="fa fa-pencil"></i>' + (row.subId ? '重交' : '填报') + '</a> ');
+		            	}
+						return actions.join('') || '-';
+		            }
+		        }]
+            };
+            $.table.init(options);
+        });
+
+        function openFill(taskId, readonly) {
+            $.modal.openTab("质控填报", prefix + "/fill/" + taskId + (readonly ? "?readonly=1" : ""));
+        }
+    </script>
+</body>
+</html>

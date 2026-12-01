@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcItemMapper">
+
+    <resultMap type="com.ca.report.it.domain.QcItem" id="QcItemResult">
+        <id     property="itemId"    column="item_id"/>
+        <result property="no"        column="no"/>
+        <result property="code"      column="code"/>
+        <result property="name"      column="name"/>
+        <result property="category"  column="category"/>
+        <result property="channel"   column="channel"/>
+        <result property="autoLevel" column="auto_level"/>
+        <result property="score"     column="score"/>
+        <result property="formId"    column="form_id"/>
+        <result property="ruleJson"  column="rule_json"/>
+        <result property="status"    column="status"/>
+    </resultMap>
+
+    <sql id="itemSelect">
+        select item_id, no, code, name, category, channel, auto_level, score, form_id, rule_json, status
+        from qc_it_item
+    </sql>
+
+    <select id="selectItemById" parameterType="Long" resultMap="QcItemResult">
+        <include refid="itemSelect"/>
+        where item_id = #{itemId}
+    </select>
+
+    <select id="selectItemByCode" parameterType="String" resultMap="QcItemResult">
+        <include refid="itemSelect"/>
+        where code = #{code}
+    </select>
+
+    <select id="selectItemsByForm" parameterType="String" resultMap="QcItemResult">
+        <include refid="itemSelect"/>
+        where form_id = #{formId} and status = '0'
+        order by no
+    </select>
+
+    <select id="selectEnabledItems" resultMap="QcItemResult">
+        <include refid="itemSelect"/>
+        where status = '0'
+        order by no
+    </select>
+
+    <select id="selectItemList" parameterType="com.ca.report.it.domain.QcItem" resultMap="QcItemResult">
+        <include refid="itemSelect"/>
+        <where>
+            <if test="code != null and code != ''"> and code like concat('%', #{code}, '%')</if>
+            <if test="name != null and name != ''"> and name like concat('%', #{name}, '%')</if>
+            <if test="status != null and status != ''"> and status = #{status}</if>
+        </where>
+        order by no
+    </select>
+
+    <update id="updateItem" parameterType="com.ca.report.it.domain.QcItem">
+        update qc_it_item
+        <set>
+            <if test="no != null">no = #{no},</if>
+            <if test="name != null and name != ''">name = #{name},</if>
+            <if test="category != null">category = #{category},</if>
+            <if test="autoLevel != null and autoLevel != ''">auto_level = #{autoLevel},</if>
+            <if test="score != null">score = #{score},</if>
+            <if test="formId != null and formId != ''">form_id = #{formId},</if>
+            <if test="status != null and status != ''">status = #{status},</if>
+        </set>
+        where item_id = #{itemId}
+    </update>
+</mapper>

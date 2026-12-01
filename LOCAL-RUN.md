@@ -1,0 +1,66 @@
+# 本地运行说明
+
+验证日期：2026-12-01。程序已通过 Maven 构建、数据库连接、浏览器登录和主要页面加载验证；不等于完整业务验收。
+
+后续修复更新：用户批准的附件/分配/复核队列/异常签署人数修复已构建并运行；独立验证库26项服务检查22通过，另6项附件拦截逻辑检查通过。原ca_report已备份并增加附件org_id/uploaded_by两列；旧分值未修改。下文页面检查为修复前基础记录，修复后完整浏览器回归待完成。
+
+## 访问与本地账号
+
+访问地址：http://127.0.0.1:8088/login 。服务只监听本机。
+
+已按用户授权新建本地账号 `qc_local_admin`，分配 `qc_admin` 集团质控管理员角色，保留原 admin、ry 账号。首次密码已在本次对话交付，本文不再保存密码。该账号可访问质控菜单，不是若依系统超级管理员。
+
+本地连接配置在 `.local/application-local.yml`，日志在 `.local/logs`，控制台日志在 `.local/console.log` 和 `.local/console-error.log`，新增上传文件在 `.local/uploads`。`.local/` 已加入忽略列表，包含数据库凭证，请勿提交该目录。
+
+已存在的 ca_report 数据库直接复用，没有重新导入交接 SQL。除创建本地账号及其角色关系、新增附件归属两列、应用自动产生的会话和日志外，没有手动修改原库检查分值、填报、得分、任务或整改业务数据。副本测试写入位于ca_report_verify_20261201及其v2库。
+
+本地配置暂停 Quartz 自动启动，避免在检查页面时自动生成任务或扫描逾期；数据库中的任务启用状态保持原样。需要验证跑批时再明确启用。本地数据库连接关闭 SSL 仅适用于本机调试，不作为生产配置。
+
+## 使用脚本启动
+
+在项目根目录的 PowerShell 中执行：
+
+```powershell
+.\start-local.ps1
+```
+
+修改 Java 或模板源码后，先停止，再构建并启动：
+
+```powershell
+.\stop-local.ps1
+.\start-local.ps1 -Build
+```
+
+脚本使用已验证的本机 JDK 21 和 IDEA 自带 Maven。根 POM 的 source/target 仍为 17，未修改项目 Java 版本。构建参数跳过测试执行；本次启动验证不代表业务测试已经完成。
+
+首次启动前需要自行建立 `.local/application-local.yml`，可参考 `.local/application-local.yml.example`。本机已完成此配置，数据库密码无需写入脚本或 IDEA 参数。
+
+如果端口被占用，脚本会停止操作。确认是否已经运行，不要重复启动。启动信息中出现 PID 仅说明进程已创建，需等待日志中的 `Started RuoYiApplication`。遇到故障查看上述日志。
+
+## 在 IDEA 中运行和调试
+
+1. 打开本项目根目录的 pom.xml，以 Maven 项目导入，并等待依赖加载。
+2. Project SDK 选择本机 JDK 21：`D:\Program Files (x86)\jdk-21`。Language level 保持 17 或跟随 Maven 项目配置。
+3. Maven 的 Importer JDK 和 Runner JRE 均选择 JDK 21，Maven 可使用 Bundled Maven。当前命令行默认 Java 8，不可用来构建此项目。
+4. 根目录提供 `.run/QC Local.run.xml`，导入后选择 `QC Local`。启动类是 `com.ruoyi.RuoYiApplication`，classpath 模块为 `ruoyi-admin`，运行 JRE 选择 JDK 21。
+5. Working directory 必须为本项目根目录；Program arguments 如下：
+
+```text
+--spring.profiles.active=druid,local --spring.config.additional-location=optional:file:./.local/
+```
+
+6. Environment variables 设置 `QC_LOG_PATH=D:/software/LocalProjects/ZKSB/ca_qc_report/.local/logs`；配置文件已提供数据库连接，不需要再输入数据库密码。
+7. IDEA 启动前，先用 `stop-local.ps1` 停止脚本启动的服务。IDEA 启动的服务使用 IDEA 的停止按钮管理，脚本只停止自身记录的进程。
+
+运行配置文件已经建立，但尚未在用户的 IDEA 界面中实际导入和点击验证。如果 IDEA 未识别模块，应先重新加载根 Maven 项目，再选择 ruoyi-admin 的 classpath。
+
+## 已验证的页面
+
+- 浏览器验证码登录成功，进入首页并展开质控菜单。
+- 填报任务：149 条；已计分的密码策略记录可以查看、显示只读表单。
+- 得分汇总：29 家机构；当前来源数据仍为满分 98，待后续业务修复。
+- 事项分配可加载事项；复核抽验和整改台账页面正常，当前查询无匹配记录。
+- 上报日历：26 条；机构管理：50 条；事项管理：37 条。
+- 验证期间浏览器未捕获控制台 error，应用错误日志未出现本次验证错误。
+
+以上验证未提交表单、执行人工复核、生成任务、触发邮件或导出，也未验证旧附件文件是否已经迁移。交接数据库中的附件记录不会自动包含同事机器上的实际文件，后续需单独补齐。

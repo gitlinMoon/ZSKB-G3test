@@ -77,6 +77,8 @@ public class QcScoreBoardService
     @Transactional
     public int refreshLedger(Integer year)
     {
+        if (!scopeService.isGroupAdmin())
+        { throw new ServiceException("仅集团质控管理员可重算全部机构台账得分"); }
         com.ca.report.it.domain.QcItem zgzl = itemMapper.selectItemByCode("ZGZL");
         if (zgzl == null || StringUtils.isEmpty(zgzl.getRuleJson()))
         {

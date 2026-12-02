@@ -82,6 +82,7 @@ public class QcReviewServiceImpl implements IQcReviewService
     {
         for (var row : rows)
         {
+            row.put("periodLabel",com.ca.report.it.util.QcPeriodLabels.label((String)row.get("periodKey")));
             QcTask task = new QcTask();
             task.setPeriodKey(String.valueOf(row.get("periodKey")));
             task.setDueDate((java.util.Date)row.get("dueDate"));

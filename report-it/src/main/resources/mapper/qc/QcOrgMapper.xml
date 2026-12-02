@@ -44,6 +44,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         values (#{deptId}, #{orgCode}, #{orgName}, #{leaderId}, #{status})
     </insert>
 
+    <update id="updateOrgDetails" parameterType="com.ca.report.it.domain.QcOrg">
+        update qc_it_org set dept_id=#{deptId},org_name=#{orgName},leader_id=#{leaderId},status=#{status}
+        where org_id=#{orgId}
+    </update>
     <update id="updateOrg" parameterType="com.ca.report.it.domain.QcOrg">
         update qc_it_org
         <set>

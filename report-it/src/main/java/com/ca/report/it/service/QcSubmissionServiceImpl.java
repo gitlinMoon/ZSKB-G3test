@@ -51,7 +51,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         Map<String, Object> data = new HashMap<>();
         Map<String, Object> info = new HashMap<>();
         info.put("orgCode",task.getOrgCode()); info.put("itemCode",task.getItemCode());
-        info.put("itemName",task.getItemName()); info.put("periodKey",task.getPeriodKey());
+        info.put("itemName",task.getItemName()); info.put("periodKey",task.getPeriodLabel());
         info.put("dueDate",task.getDueDate()==null?"":com.ruoyi.common.utils.DateUtils.parseDateToStr("yyyy-MM-dd",task.getDueDate()));
         info.put("status",task.getStatus());
         data.put("taskInfo",info); data.put("task",task);

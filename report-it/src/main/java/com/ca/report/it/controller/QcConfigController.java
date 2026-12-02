@@ -48,6 +48,8 @@ public class QcConfigController extends BaseController
         }
     }
 
+    @Autowired private com.ca.report.it.service.QcConfigService configService;
+
     // ============ 上报日历 ============
 
     @GetMapping("/calendar")
@@ -117,6 +119,7 @@ public class QcConfigController extends BaseController
     @GetMapping("/org")
     public String org(ModelMap model)
     {
+        configService.checkAdmin();
         com.ruoyi.common.core.domain.entity.SysDept query = new com.ruoyi.common.core.domain.entity.SysDept();
         query.setStatus("0");
         model.addAttribute("depts", deptService.selectDeptList(query));
@@ -127,40 +130,28 @@ public class QcConfigController extends BaseController
     @ResponseBody
     public TableDataInfo orgList(QcOrg query)
     {
-        startPage();
-        return getDataTable(orgMapper.selectOrgList(query));
+        return getDataTable(configService.orgPage(query));
     }
 
     @PostMapping("/org/save")
     @ResponseBody
     public AjaxResult orgSave(QcOrg org)
     {
-        checkAdmin();
-        boolean statusOnly = org.getOrgId() != null
-                && (org.getOrgCode() == null || org.getOrgCode().trim().isEmpty())
-                && (org.getOrgName() == null || org.getOrgName().trim().isEmpty())
-                && org.getDeptId() == null;
-        if (!statusOnly && (org.getOrgCode() == null || org.getOrgCode().trim().isEmpty()
-                || org.getOrgName() == null || org.getOrgName().trim().isEmpty()
-                || org.getDeptId() == null))
-        {
-            throw new ServiceException("机构编号、名称、绑定部门必填");
-        }
-        if (org.getOrgId() == null)
-        {
-            if (orgMapper.selectOrgByDeptId(org.getDeptId()) != null)
-            {
-                throw new ServiceException("该部门已绑定其他机构");
-            }
-            if (org.getStatus() == null)
-            {
-                org.setStatus("0");
-            }
-            orgMapper.insertOrg(org);
-            return AjaxResult.success("新增成功");
-        }
-        orgMapper.updateOrg(org);
+        configService.saveOrg(org);
         return AjaxResult.success("已保存");
+    }
+
+    @PostMapping("/org/get/{orgId}")
+    @ResponseBody
+    public AjaxResult orgGet(@PathVariable Long orgId)
+    { return AjaxResult.success(configService.org(orgId)); }
+
+    @PostMapping("/org/status")
+    @ResponseBody
+    public AjaxResult orgStatus(Long orgId, String status)
+    {
+        configService.changeOrgStatus(orgId,status);
+        return AjaxResult.success("0".equals(status) ? "机构已启用" : "机构已停用");
     }
 
     // ============ 事项 ============
@@ -168,6 +159,7 @@ public class QcConfigController extends BaseController
     @GetMapping("/item")
     public String item()
     {
+        configService.checkAdmin();
         return prefix + "/item";
     }
 
@@ -175,27 +167,26 @@ public class QcConfigController extends BaseController
     @ResponseBody
     public TableDataInfo itemList(QcItem query)
     {
-        startPage();
-        return getDataTable(itemMapper.selectItemList(query));
+        return getDataTable(configService.itemPage(query));
     }
 
     @PostMapping("/item/get/{itemId}")
     @ResponseBody
     public AjaxResult itemGet(@PathVariable Long itemId)
     {
-        return AjaxResult.success(itemMapper.selectItemById(itemId));
+        return AjaxResult.success(configService.item(itemId));
     }
 
     @PostMapping("/item/save")
     @ResponseBody
     public AjaxResult itemSave(QcItem item)
     {
-        checkAdmin();
-        if (item.getItemId() == null)
-        {
-            throw new ServiceException("事项新增请走初始化脚本（需配置 rule_json）");
-        }
-        itemMapper.updateItem(item);
-        return AjaxResult.success("已保存");
+        configService.saveItem(item);
+        return AjaxResult.success("已保存，历史提交和已裁定结果保持不变");
     }
+
+    @PostMapping("/item/rule/{itemId}")
+    @ResponseBody
+    public AjaxResult itemRule(@PathVariable Long itemId)
+    { return AjaxResult.success(configService.rule(itemId)); }
 }

@@ -48,11 +48,14 @@
     	</div>
     </div>
     <th:block th:include="include :: footer" />
+    <script th:src="@{/qc/js/review-feedback.js}"></script>
+    <script th:src="@{/qc/js/config-feedback.js}"></script>
     <script th:inline="javascript">
         var prefix = ctx + "qc/config/calendar";
 
         $(function() {
             var options = {
+                uniqueId: 'calId',
                 url: prefix + "/list",
                 modalName: "上报日历",
                 columns: [{
@@ -190,8 +193,8 @@
             if (!body.code || !body.batch || !body.months) { $.modal.msgWarning('批次代码、批次、上报月份必填'); return; }
             if (body.deadlineDay == null) { $.modal.msgWarning('截止日必填'); return; }
             $.ajax({ url: prefix + '/save', type: 'post', data: body,
-                success: function(r) { layer.close(index); $.modal.msgSuccess(r.msg); $.table.refresh(); },
-                error: function(xhr) { $.modal.msgError(xhr.responseJSON && xhr.responseJSON.msg ? xhr.responseJSON.msg : '操作失败'); }
+                success: function(r) { QcReviewFeedback.handle(r, function() { layer.close(index); $.modal.msgSuccess(r.msg); $.table.refresh(); }); },
+                error: QcReviewFeedback.handleError
             });
         }
 
@@ -199,7 +202,7 @@
             $.modal.confirm('确认删除日历「' + code + '」？已生成的任务不受影响，但之后不再生成。', function() {
                 $.ajax({ url: prefix + '/remove/' + calId, type: 'post',
                     success: function() { $.modal.msgSuccess('已删除'); $.table.refresh(); },
-                    error: function(xhr) { $.modal.msgError(xhr.responseJSON && xhr.responseJSON.msg ? xhr.responseJSON.msg : '操作失败'); }
+                    error: QcReviewFeedback.handleError
                 });
             });
         }

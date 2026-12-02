@@ -1,5 +1,11 @@
 # 2026-12-02 修复检查
 
+最新验收环境已按用户确认清理自动回归数据，保留task458/459两条页面演示及历史。清理前完整备份、删除清单和精确扣分移除记录在.local/before-usability-cleanup-20261202.sql及usability-cleanup-manifest-20261202.json。不要直接重跑下列旧SubmissionVersionProbe/ReturnMessageProbe主流程：它们会创建持久测试任务，需独立备份、明确授权并在结束后清理，不能再留入用户验收列表；其历史结果不因清理失效，但旧夹具ID/期间不再保证存在，browser-finalize已不可重复运行。
+
+本次使用`./tools/verification/run-service-probe.ps1 -Probe UsabilityProbe`，21项真实服务/事务检查全部通过，所有修改在外层事务回滚，不新增任务/提交/提醒。覆盖重算权限、QC管理员与系统超级管理员区分、配置读写权限、启停/编辑持久化、两位输入和部门唯一绑定、规则文字所需字段、材料期间显示及清理结果。首次因夹具硬编码MMSQ表单F_P1失败，读取实际F_MMSQ后复验通过，业务代码未为用例改动，失败日志保留。
+
+`usability-feedback-check.cjs`10项通过，覆盖当前脚本语法、真实编辑回显/失败保留、状态文案、规则文字和转义、BF旧内容阈值不展示；原12项表单及11项复核/分数模板检查复跑通过。页面仍须实际回归，不用此脚本替代浏览器。
+
 从仓库根目录运行。测试不包含凭证，不连接数据库，不替代服务/HTTP/浏览器验证。
 
 - `form-feedback-check.cjs`：使用Node内置vm执行实际fill.html、task.html及反馈脚本的函数；验证业务失败不误报成功、上传结果、防重复提交、只读路由以及标准成功刷新回调。DOM与网络均为夹具。运行 `node tools/verification/form-feedback-check.cjs`。

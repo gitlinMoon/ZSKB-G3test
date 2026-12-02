@@ -19,13 +19,14 @@
 								</select>
 							</li>
 							<li>
-								<a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i class="fa fa-search"></i>&nbsp;查询</a>
+                                <a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i class="fa fa-refresh"></i>&nbsp;刷新得分</a>
 								<a class="btn btn-info btn-rounded btn-sm" onclick="doExport()"><i class="fa fa-download"></i>&nbsp;一键导出</a>
-								<a class="btn btn-warning btn-rounded btn-sm refreshFlag" onclick="doRefresh()"><i class="fa fa-refresh"></i>&nbsp;重算台账分</a>
+                                <a th:if="${@qcScopeService.isGroupAdmin()}" class="btn btn-warning btn-rounded btn-sm" onclick="doRefresh()"><i class="fa fa-refresh"></i>&nbsp;重算全部机构台账分</a>
 							</li>
 						</ul>
 					</div>
 				</form>
+                <p class="text-muted">选择年度后点击“刷新得分”查看最新结果。材料重报待复核期间，保留上一轮有效得分。</p>
 			</div>
 
 	        <div class="col-sm-12 select-table table-striped">
@@ -34,6 +35,7 @@
     	</div>
     </div>
     <th:block th:include="include :: footer" />
+    <script th:src="@{/qc/js/review-feedback.js}"></script>
     <script th:inline="javascript">
         var refreshFlag = [[${@permission.hasPermi('qc:score:refresh')}]];
         var prefix = ctx + "qc/score";
@@ -94,8 +96,8 @@
             $.modal.confirm("重算全部机构台账得分（幂等，可重复执行）？", function() {
                 $.ajax({ url: prefix + '/refresh', type: 'post', contentType: 'application/json',
                     data: JSON.stringify({ year: parseInt(currentYear()) }),
-                    success: function(r) { $.modal.msgSuccess(r.msg); $.table.refresh(); },
-                    error: function(xhr) { $.modal.msgError(xhr.responseJSON && xhr.responseJSON.msg ? xhr.responseJSON.msg : '操作失败'); }
+                    success: function(r) { QcReviewFeedback.handle(r, function() { $.modal.msgSuccess(r.msg); $.table.refresh(); }); },
+                    error: QcReviewFeedback.handleError
                 });
             });
         }

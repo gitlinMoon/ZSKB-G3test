@@ -20,4 +20,5 @@ public interface QcOrgMapper
     public int insertOrg(QcOrg org);
 
     public int updateOrg(QcOrg org);
+    public int updateOrgDetails(QcOrg org);
 }

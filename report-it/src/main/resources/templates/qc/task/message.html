@@ -4,11 +4,7 @@
 <body class="gray-bg">
 <div class="container-div"><div class="row">
     <div class="col-sm-12 search-collapse">
-        <form id="message-form"><div class="select-list"><ul>
-            <li>范围：<select name="unread"><option value="false">全部提醒</option><option value="true">未读提醒</option></select></li>
-            <li><a class="btn btn-primary btn-sm" onclick="$.table.search()">查询</a></li>
-        </ul></div></form>
-        <p>已读仅表示看过提醒。补正进度随材料重报和复核自动更新，无须负责人确认。</p>
+        <p>这里显示材料打回及补正进度。是否需要处理以“当前进度”为准，重报和复核后自动更新，无须手动确认。</p>
     </div>
     <div class="col-sm-12 select-table table-striped"><table id="bootstrap-table"></table></div>
 </div></div>
@@ -19,10 +15,9 @@ var prefix=ctx+'qc/message';
 function esc(v) { return $('<div>').text(v == null ? '' : String(v)).html(); }
 $(function() {
     $.table.init({url:prefix+'/list',modalName:'填报提醒',columns:[
-        {field:'readTime',title:'阅读',formatter:function(v){return v?'已读':'<b>未读</b>';}},
         {field:'orgName',title:'机构',escape:true},
         {field:'itemName',title:'事项',escape:true},
-        {field:'periodKey',title:'期间',escape:true},
+        {field:'periodLabel',title:'材料所属期',escape:true},
         {field:'sourceVersion',title:'打回轮次'},
         {field:'returnReason',title:'打回原因',escape:true},
         {field:'correctionRequirement',title:'补正要求',escape:true},
@@ -30,8 +25,7 @@ $(function() {
         {field:'progress',title:'当前进度',escape:true},
         {field:'createTime',title:'提醒时间',formatter:esc},
         {title:'操作',formatter:function(v,r){
-            return '<a class="btn btn-info btn-xs" onclick="openTask('+r.messageId+','+r.taskId+','+r.canSubmit+')">'+(r.canSubmit?'补正填报':'查看当前材料')+'</a> '+
-                '<a class="btn btn-default btn-xs" onclick="readMessage('+r.messageId+')">标为已读</a>';
+            return '<a class="btn btn-info btn-xs" onclick="openTask('+r.messageId+','+r.taskId+','+r.canSubmit+')">'+(r.canSubmit?'补正填报':'查看当前材料')+'</a>';
         }}]});
 });
 function readMessage(id,done) {

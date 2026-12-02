@@ -57,6 +57,7 @@ public class QcTask extends BaseEntity
     public String getFormId() { return formId; }
     public void setFormId(String formId) { this.formId = formId; }
     public String getPeriodKey() { return periodKey; }
+    public String getPeriodLabel() { return com.ca.report.it.util.QcPeriodLabels.label(periodKey); }
     public void setPeriodKey(String periodKey) { this.periodKey = periodKey; }
     public String getBatch() { return batch; }
     public void setBatch(String batch) { this.batch = batch; }

@@ -69,6 +69,7 @@ public class QcTaskMessageService
 
     private void decorate(Map<String,Object> message)
     {
+        message.put("periodLabel",com.ca.report.it.util.QcPeriodLabels.label((String)message.get("periodKey")));
         long source = ((Number)message.get("sourceVersion")).longValue();
         long latest = ((Number)message.get("latestVersion")).longValue();
         String status = String.valueOf(message.get("latestStatus"));

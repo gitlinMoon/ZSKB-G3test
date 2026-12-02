@@ -341,9 +341,9 @@
 	$(function(){
 		var t = [[${data.taskInfo}]];
 		document.getElementById('taskTitle').textContent = (t.orgCode ? t.orgCode + ' · ' : '') + [[${data.formName}]];
-		document.getElementById('taskMeta').innerHTML = '期间 <b>' + (t.periodKey || '') + '</b>｜事项 <b>'
-			+ (t.itemCode || '') + ' ' + (t.itemName || '') + '</b>｜截止 <b>' + (t.dueDate || '')
-			+ '</b>｜状态 <b>' + (t.status || '') + '</b>';
+        document.getElementById('taskMeta').textContent = '材料所属期 ' + (t.periodKey || '') + '｜事项 '
+            + (t.itemCode || '') + ' ' + (t.itemName || '') + '｜截止 ' + (t.dueDate || '')
+            + '｜状态 ' + (t.status || '');
 	});
 </script>
 </body>

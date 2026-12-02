@@ -42,12 +42,15 @@
     	</div>
     </div>
     <th:block th:include="include :: footer" />
+    <script th:src="@{/qc/js/review-feedback.js}"></script>
+    <script th:src="@{/qc/js/config-feedback.js}"></script>
     <script th:inline="javascript">
         var depts = [[${depts}]];
         var prefix = ctx + "qc/config/org";
 
         $(function() {
             var options = {
+                uniqueId: 'orgId',
                 url: prefix + "/list",
                 modalName: "机构管理",
                 columns: [{
@@ -100,16 +103,20 @@
         });
 
         function deptOptions(picked) {
-            return $.map(depts, function(d) {
+            var html = $.map(depts, function(d) {
                 var sel = d.deptId == picked ? ' selected' : '';
-                return '<option value="' + d.deptId + '"' + sel + '>' + d.deptName + '</option>';
+                return '<option value="' + d.deptId + '"' + sel + '>' + QcConfig.escape(d.deptName) + '</option>';
             }).join('');
+            if (picked && !depts.some(function(d){return d.deptId == picked;})) {
+                html += '<option selected value="' + Number(picked) + '">已绑定部门（编号 ' + Number(picked) + '）</option>';
+            }
+            return html;
         }
 
         function formHtml(row) {
             return '<div id="org-form-dialog" style="padding:16px 20px;">' +
-                '<div class="form-group"><label>机构编号</label><input class="form-control" id="of-code" maxlength="16" value="' + (row ? (row.orgCode || '') : '') + '"' + (row ? ' readonly' : '') + '></div>' +
-                '<div class="form-group"><label>机构名称</label><input class="form-control" id="of-name" maxlength="64" value="' + (row ? (row.orgName || '') : '') + '"></div>' +
+                '<div class="form-group"><label>机构编号</label><input class="form-control" id="of-code" maxlength="16" value="' + QcConfig.escape(row ? row.orgCode : '') + '"' + (row ? ' readonly' : '') + '></div>' +
+                '<div class="form-group"><label>机构名称</label><input class="form-control" id="of-name" maxlength="64" value="' + QcConfig.escape(row ? row.orgName : '') + '"></div>' +
                 '<div class="form-group"><label>绑定部门 <i style="color:#999">(用于权限关联，每个部门只能绑一个机构)</i></label><select class="form-control" id="of-dept">' + deptOptions(row ? row.deptId : '') + '</select></div>' +
                 '<div class="form-group"><label>负责人 sys_user_id <i style="color:#999">(留空=暂不指定)</i></label><input type="number" class="form-control" id="of-leader" value="' + (row && row.leaderId != null ? row.leaderId : '') + '"></div>' +
                 '<div class="form-group"><label>状态</label><div>' +
@@ -121,7 +128,7 @@
 
         function openAdd() {
             layer.open({
-                type: 1, area: ['480px', '460px'], title: '新增机构',
+                type: 1, area: ['480px', '90%'], title: '新增机构',
                 content: formHtml(null),
                 btn: ['确定', '取消'],
                 yes: function(index, layero) { submitOrg(index, layero, null); }
@@ -129,12 +136,13 @@
         }
 
         function openEdit(orgId) {
-            var row = $('#bootstrap-table').bootstrapTable('getRowByUniqueId', orgId) || {};
+            QcConfig.fetch(prefix + '/get/' + orgId, function(row) {
             layer.open({
-                type: 1, area: ['480px', '460px'], title: '编辑机构',
+                type: 1, area: ['480px', '90%'], title: '编辑机构',
                 content: formHtml(row),
                 btn: ['确定', '取消'],
                 yes: function(index, layero) { submitOrg(index, layero, row); }
+            });
             });
         }
 
@@ -149,17 +157,17 @@
             };
             if (!body.orgCode || !body.orgName) { $.modal.msgWarning('机构编号、名称必填'); return; }
             $.ajax({ url: prefix + '/save', type: 'post', data: body,
-                success: function(r) { layer.close(index); $.modal.msgSuccess(r.msg); $.table.refresh(); },
-                error: function(xhr) { $.modal.msgError(xhr.responseJSON && xhr.responseJSON.msg ? xhr.responseJSON.msg : '操作失败'); }
+                success: function(r) { QcReviewFeedback.handle(r, function() { layer.close(index); $.modal.msgSuccess(r.msg); $.table.refresh(); }); },
+                error: QcReviewFeedback.handleError
             });
         }
 
         function toggleStatus(orgId, status) {
             var to = '0' === status ? '1' : '0';
-            $.modal.confirm('确认' + ('0' === to ? '启用' : '停用') + '该机构？停用后不再参与任务生成。', function() {
-                $.ajax({ url: prefix + '/save', type: 'post', data: { orgId: orgId, status: to },
-                    success: function() { $.modal.msgSuccess('已' + ('0' === to ? '启用' : '停用')); $.table.refresh(); },
-                    error: function(xhr) { $.modal.msgError(xhr.responseJSON && xhr.responseJSON.msg ? xhr.responseJSON.msg : '操作失败'); }
+            $.modal.confirm(QcConfig.statusPrompt(status), function() {
+                $.ajax({ url: prefix + '/status', type: 'post', data: { orgId: orgId, status: to },
+                    success: function(r) { QcReviewFeedback.handle(r,function(){ $.modal.msgSuccess(r.msg); $.table.refresh(); }); },
+                    error: QcReviewFeedback.handleError
                 });
             });
         }

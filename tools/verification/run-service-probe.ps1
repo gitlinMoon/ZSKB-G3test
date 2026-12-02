@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('SubmissionVersionProbe','ReturnMessageProbe')][string]$Probe = 'ReturnMessageProbe',
+    [ValidateSet('SubmissionVersionProbe','ReturnMessageProbe','UsabilityProbe')][string]$Probe = 'ReturnMessageProbe',
     [string[]]$ProbeArguments = @()
 )
 $ErrorActionPreference = 'Stop'
@@ -13,7 +13,7 @@ try {
     $qcParts += @(Get-ChildItem -LiteralPath $qcLibs -Filter '*.jar' | Where-Object { $_.Name -notmatch '^(ruoyi-|report-it-)' } | ForEach-Object FullName)
     $qcClasspath = $qcParts -join ';'
     $qcSources = @('tools/verification/SubmissionVersionProbe.java')
-    if ($Probe -eq 'ReturnMessageProbe') { $qcSources += 'tools/verification/ReturnMessageProbe.java' }
+    if ($Probe -ne 'SubmissionVersionProbe') { $qcSources += "tools/verification/$Probe.java" }
     & "$qcJdk/javac.exe" -encoding UTF-8 -cp $qcClasspath -d .local @qcSources
     if ($LASTEXITCODE -ne 0) { throw 'Probe compilation failed' }
     $env:QC_LOG_PATH = (Join-Path $qcRoot ".local/$Probe-logs").Replace('\','/')

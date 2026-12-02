@@ -38,11 +38,14 @@
     	</div>
     </div>
     <th:block th:include="include :: footer" />
+    <script th:src="@{/qc/js/review-feedback.js}"></script>
+    <script th:src="@{/qc/js/config-feedback.js}"></script>
     <script th:inline="javascript">
         var prefix = ctx + "qc/config/item";
 
         $(function() {
             var options = {
+                uniqueId: 'itemId',
                 url: prefix + "/list",
                 modalName: "事项管理",
                 columns: [{
@@ -109,17 +112,17 @@
         function formHtml(row, ruleJson) {
             var status = row ? row.status : '0';
             return '<div id="item-form-dialog" style="padding:16px 20px;">' +
-                '<div class="form-group"><label>事项代码</label><input class="form-control" id="if-code" value="' + (row ? (row.code || '') : '') + '" readonly></div>' +
-                '<div class="form-group"><label>事项名称</label><input class="form-control" id="if-name" maxlength="64" value="' + (row ? (row.name || '') : '') + '"></div>' +
-                '<div class="form-group"><label>分类</label><input class="form-control" id="if-category" maxlength="32" value="' + (row ? (row.category || '') : '') + '"></div>' +
-                '<div class="form-group"><label>所属表单 form_id</label><input class="form-control" id="if-form" maxlength="32" value="' + (row ? (row.formId || '') : '') + '"></div>' +
+                '<div class="form-group"><label>事项代码</label><input class="form-control" id="if-code" value="' + QcConfig.escape(row ? row.code : '') + '" readonly></div>' +
+                '<div class="form-group"><label>事项名称</label><input class="form-control" id="if-name" maxlength="64" value="' + QcConfig.escape(row ? row.name : '') + '"></div>' +
+                '<div class="form-group"><label>分类</label><input class="form-control" id="if-category" maxlength="32" value="' + QcConfig.escape(row ? row.category : '') + '"></div>' +
+                '<div class="form-group"><label>所属表单编号</label><input class="form-control" id="if-form" maxlength="32" value="' + QcConfig.escape(row ? row.formId : '') + '"></div>' +
                 '<div class="row">' +
                 '<div class="col-xs-4"><div class="form-group"><label>级别</label><select class="form-control" id="if-level">' +
                 $.map(['A', 'B', 'C'], function(l) {
                     var picked = row && row.autoLevel === l ? ' selected' : '';
                     return '<option value="' + l + '"' + picked + '>' + l + '</option>';
                 }).join('') + '</select></div></div>' +
-                '<div class="col-xs-4"><div class="form-group"><label>分值</label><input type="number" step="0.5" min="0" class="form-control" id="if-score" value="' + (row && row.score != null ? row.score : '') + '"></div></div>' +
+                '<div class="col-xs-4"><div class="form-group"><label>分值</label><input type="number" step="0.01" min="0" class="form-control" id="if-score" value="' + (row && row.score != null ? row.score : '') + '"></div></div>' +
                 '<div class="col-xs-4"><div class="form-group"><label>排序号</label><input type="number" class="form-control" id="if-no" value="' + (row && row.no != null ? row.no : '') + '"></div></div>' +
                 '</div>' +
                 '<div class="form-group"><label>状态</label><div>' +
@@ -130,9 +133,9 @@
         }
 
         function openEdit(itemId) {
-            var row = $('#bootstrap-table').bootstrapTable('getRowByUniqueId', itemId) || {};
+            QcConfig.fetch(prefix + '/get/' + itemId, function(row) {
             layer.open({
-                type: 1, area: ['480px', '560px'], title: '编辑事项（' + row.code + '）',
+                type: 1, area: ['480px', '90%'], title: '编辑事项（' + QcConfig.escape(row.code) + '）',
                 content: formHtml(row, null),
                 btn: ['确定', '取消'],
                 yes: function(index, layero) {
@@ -147,22 +150,17 @@
                     };
                     if (!body.name) { $.modal.msgWarning('事项名称必填'); return; }
                     $.ajax({ url: prefix + '/save', type: 'post', data: body,
-                        success: function(r) { layer.close(index); $.modal.msgSuccess(r.msg); $.table.refresh(); },
-                        error: function(xhr) { $.modal.msgError(xhr.responseJSON && xhr.responseJSON.msg ? xhr.responseJSON.msg : '操作失败'); }
+                        success: function(r) { QcReviewFeedback.handle(r, function() { layer.close(index); $.modal.msgSuccess(r.msg); $.table.refresh(); }); },
+                        error: QcReviewFeedback.handleError
                     });
                 }
+            });
             });
         }
 
         function viewRule(itemId) {
-            $.ajax({ url: prefix + '/get/' + itemId, type: 'post', dataType: 'json',
-                success: function(r) {
-                    var rule = r.data && r.data.ruleJson ? r.data.ruleJson : '（未配置规则）';
-                    layer.open({
-                        type: 1, area: ['560px', '460px'], title: '扣分规则（只读）',
-                        content: '<pre style="padding:16px 20px;white-space:pre-wrap;word-break:break-all;font-size:12px">' + $('<div/>').text(rule).html() + '</pre>'
-                    });
-                }
+            QcConfig.fetch(prefix + '/rule/' + itemId, function(data) {
+                layer.open({type:1,area:['640px','85%'],title:'评分规则说明（只读）',content:QcConfig.ruleHtml(data)});
             });
         }
     </script>

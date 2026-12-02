@@ -33,7 +33,7 @@
 								</select>
 							</li>
 							<li th:if="${years != null}">
-								期间：<select name="periodKey">
+								材料年度：<select name="periodKey">
 									<option value="">所有</option>
 									<option th:each="y : ${years}" th:value="${y}" th:text="${y}"></option>
 								</select>
@@ -56,6 +56,7 @@
 						</ul>
 					</div>
 				</form>
+                <p class="text-muted">材料所属期表示材料对应的月份或季度，与实际提交时间不同。</p>
 			</div>
 
 	        <div class="col-sm-12 select-table table-striped">
@@ -91,8 +92,8 @@
 					title : '机构'
 				},
 				{
-					field : 'periodKey',
-					title : '期间'
+					field : 'periodLabel',
+					title : '材料所属期'
 				},
 				{
 					field : 'itemCode',

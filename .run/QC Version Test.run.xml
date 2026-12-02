@@ -1,0 +1,10 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="QC Version Test" type="Application" factoryName="Application">
+    <envs><env name="QC_LOG_PATH" value="$PROJECT_DIR$/.local/versions-idea-logs" /></envs>
+    <option name="MAIN_CLASS_NAME" value="com.ruoyi.RuoYiApplication" />
+    <module name="ruoyi-admin" />
+    <option name="PROGRAM_PARAMETERS" value="--spring.profiles.active=druid,local --spring.config.additional-location=optional:file:./.local/ --server.port=8089 --server.address=127.0.0.1 --spring.quartz.auto-startup=false --ruoyi.profile=$PROJECT_DIR$/.local/verify-uploads --spring.datasource.druid.master.url=jdbc:mysql://127.0.0.1:3306/ca_report_verify_20261202_closeout_v2?useUnicode=true&amp;characterEncoding=utf8&amp;useSSL=false&amp;serverTimezone=GMT%2B8" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <method v="2"><option name="Make" enabled="true" /></method>
+  </configuration>
+</component>

@@ -1,232 +1,194 @@
 package com.ca.report.it.service;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONArray;
-import com.alibaba.fastjson2.JSONObject;
+import com.alibaba.fastjson2.*;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.ShiroUtils;
-import com.ca.report.it.domain.QcFormDef;
-import com.ca.report.it.domain.QcSubmission;
-import com.ca.report.it.domain.QcTask;
-import com.ca.report.it.mapper.QcAttachmentMapper;
-import com.ca.report.it.mapper.QcFormDefMapper;
-import com.ca.report.it.mapper.QcSubmissionMapper;
-import com.ca.report.it.mapper.QcTaskMapper;
-import com.ca.report.it.util.QcFormUtils;
-import com.ca.report.it.util.QcFormValidator;
+import com.ca.report.it.domain.*;
+import com.ca.report.it.mapper.*;
+import com.ca.report.it.util.*;
 
-/**
- * 填报与提交 Service 实现
- */
+/** Each successful request inserts an immutable material version. */
 @Service
 public class QcSubmissionServiceImpl implements IQcSubmissionService
 {
-    @Autowired
-    private QcTaskMapper taskMapper;
-
-    @Autowired
-    private QcFormDefMapper formMapper;
-
-    @Autowired
-    private QcSubmissionMapper submissionMapper;
-
-    @Autowired
-    private QcAttachmentMapper attachmentMapper;
-    @Autowired
-    private QcAttachmentService attachmentService;
-
-    @Autowired
-    private QcScopeService scopeService;
-
-    @Autowired
-    private IQcScoringService scoringService;
-
-    @Autowired
-    private com.ruoyi.system.service.ISysConfigService configService;
-
-    /** 逾期提交开关：参数 qc.overdue.allowSubmit，缺省视为允许 */
-    private boolean overdueSubmitAllowed()
-    {
-        String v = configService.selectConfigByKey("qc.overdue.allowSubmit");
-        return !"false".equalsIgnoreCase(v);
-    }
+    @Autowired private QcTaskMapper taskMapper;
+    @Autowired private QcFormDefMapper formMapper;
+    @Autowired private QcItemMapper itemMapper;
+    @Autowired private QcReviewMapper reviewMapper;
+    @Autowired private QcSubmissionMapper submissionMapper;
+    @Autowired private QcAttachmentMapper attachmentMapper;
+    @Autowired private QcAttachmentService attachmentService;
+    @Autowired private QcScopeService scopeService;
+    @Autowired private IQcScoringService scoringService;
+    @Autowired private QcSubmissionPolicy policy;
 
     @Override
-    public Map<String, Object> getFillData(Long taskId)
+    public Map<String, Object> getFillData(Long taskId) { return getFillData(taskId, null, true); }
+
+    @Override
+    public Map<String, Object> getFillData(Long taskId, Long subId, boolean editing)
     {
         QcTask task = checkReadable(taskId);
         QcFormDef form = formMapper.selectFormById(task.getFormId());
-        if (form == null)
+        QcSubmission latest = submissionMapper.selectSubmissionByTaskId(taskId);
+        QcSubmission sub = subId == null ? latest : submissionMapper.selectSubmissionById(subId);
+        if (subId != null && (sub == null || !taskId.equals(sub.getTaskId())))
+        { throw new ServiceException("提交版本不存在或不属于该任务"); }
+        String schema;
+        if (!editing && sub != null && sub.getFormSnapshotJson() != null)
+        { schema = sub.getFormSnapshotJson(); }
+        else
         {
-            throw new ServiceException("表单定义不存在：" + task.getFormId());
+            if (form == null) { throw new ServiceException("当前表单不存在，请联系管理员"); }
+            schema = QcFormUtils.filterForItem(form.getFormJson(), task.getItemNo());
         }
-        QcSubmission submission = submissionMapper.selectSubmissionByTaskId(taskId);
-        Map<String, Object> taskInfo = new HashMap<>();
-        taskInfo.put("orgCode", task.getOrgCode());
-        taskInfo.put("itemName", task.getItemName());
-        taskInfo.put("itemCode", task.getItemCode());
-        taskInfo.put("periodKey", task.getPeriodKey());
-        taskInfo.put("dueDate", task.getDueDate() == null ? "" : com.ruoyi.common.utils.DateUtils.parseDateToStr("yyyy-MM-dd", task.getDueDate()));
-        taskInfo.put("status", task.getStatus());
         Map<String, Object> data = new HashMap<>();
-        data.put("taskInfo", taskInfo);
-        data.put("task", task);
-        data.put("formId", form.getFormId());        data.put("formName", form.getName());
-        data.put("formVersion", form.getVersion());
-        // 合并包表单按当前任务事项过滤出对应节
-        data.put("formJson", QcFormUtils.filterForItem(form.getFormJson(), task.getItemNo()));
-        data.put("valuesJson", submission == null ? "{}" : submission.getValuesJson());
-        data.put("submission", submission);
-        if (submission != null)
+        Map<String, Object> info = new HashMap<>();
+        info.put("orgCode",task.getOrgCode()); info.put("itemCode",task.getItemCode());
+        info.put("itemName",task.getItemName()); info.put("periodKey",task.getPeriodKey());
+        info.put("dueDate",task.getDueDate()==null?"":com.ruoyi.common.utils.DateUtils.parseDateToStr("yyyy-MM-dd",task.getDueDate()));
+        info.put("status",task.getStatus());
+        data.put("taskInfo",info); data.put("task",task);
+        data.put("formId",task.getFormId()); data.put("formName",form==null?task.getItemName():form.getName());
+        data.put("formJson",schema); data.put("valuesJson",sub==null?"{}":sub.getValuesJson());
+        data.put("submission",sub); data.put("forceReadOnly",!editing);
+        data.put("reviews",sub==null?List.of():reviewMapper.selectSubmissionReviews(sub.getSubId()));
+        data.put("earliestSubmissionTime",submissionMapper.selectSubmissionHistory(taskId).stream()
+                .map(QcSubmission::getSubmittedTime).filter(Objects::nonNull).min(Date::compareTo).orElse(null));
+        data.put("legacySnapshot",!editing && sub!=null && sub.getFormSnapshotJson()==null);
+        data.put("requestKey",UUID.randomUUID().toString());
+        boolean canSubmit=true,canWithdraw=true;
+        String unavailable="";
+        try { policy.checkSubmit(task,latest); } catch(ServiceException e) { canSubmit=false; unavailable=e.getMessage(); }
+        try { policy.checkWithdraw(task,latest); } catch(ServiceException e) { canWithdraw=false; }
+        data.put("canSubmit",editing && canSubmit); data.put("canWithdraw",canWithdraw);
+        data.put("submitUnavailableReason",unavailable);
+        List<Map<String,Object>> atts=new ArrayList<>();
+        if(sub!=null) for(QcAttachment a:attachmentMapper.selectAttachmentsByBiz("submission",sub.getSubId()))
         {
-            List<Map<String, Object>> atts = new ArrayList<>();
-            for (com.ca.report.it.domain.QcAttachment att : attachmentMapper.selectAttachmentsByBiz("submission", submission.getSubId()))
-            {
-                Map<String, Object> a = new HashMap<>();
-                a.put("attId", att.getAttId());
-                a.put("fieldKey", att.getFieldKey());
-                a.put("fileName", att.getFileName());
-                a.put("url", "/qc/task/att/" + att.getAttId());
-                atts.add(a);
-            }
-            data.put("attachments", atts);
+            Map<String,Object> m=new HashMap<>();
+            m.put("attId",a.getAttId());m.put("fieldKey",a.getFieldKey());m.put("fileName",a.getFileName());
+            m.put("url","/qc/task/att/"+a.getAttId());atts.add(m);
         }
+        data.put("attachments",atts);
         return data;
     }
 
     @Override
-    @Transactional
-    public Map<String, Object> submit(Long taskId, String valuesJson)
+    public List<QcSubmission> history(Long taskId)
     {
-        QcTask task = checkReadable(taskId);
-        boolean wasOverdue = "已逾期".equals(task.getStatus());
-        if (wasOverdue && !overdueSubmitAllowed())
+        checkReadable(taskId);
+        return submissionMapper.selectSubmissionHistory(taskId);
+    }
+
+    @Override
+    @Transactional
+    public Map<String,Object> submit(Long taskId,String valuesJson)
+    { return submit(taskId,valuesJson,UUID.randomUUID().toString(),null); }
+
+    @Override
+    @Transactional
+    public Map<String,Object> submit(Long taskId,String valuesJson,String requestKey,Long expectedRevision)
+    {
+        if(requestKey==null || !requestKey.matches("[A-Za-z0-9_-]{16,64}"))
+        { throw new ServiceException("提交标识无效，请刷新页面后重试"); }
+        QcTask task=taskMapper.selectTaskForUpdate(taskId);
+        scopeService.checkTaskAccess(task);
+        String hash=hash(valuesJson);
+        QcSubmission prior=submissionMapper.selectByRequest(taskId,requestKey);
+        if(prior!=null)
         {
-            throw new ServiceException("任务已逾期且系统配置不允许逾期提交");
+            if(!ShiroUtils.getUserId().equals(prior.getSubmittedBy()) || !hash.equals(prior.getRequestHash()))
+            { throw new ServiceException("提交标识已用于其他材料，请刷新后重试"); }
+            return result(prior,task.getStatus(),true);
         }
-        if (!"待填报".equals(task.getStatus()) && !"已提交".equals(task.getStatus()) && !wasOverdue)
-        {
-            throw new ServiceException("任务当前状态「" + task.getStatus() + "」不允许提交");
-        }
-        QcFormDef form = formMapper.selectFormById(task.getFormId());
-        if (form == null) { throw new ServiceException("表单定义不存在，请刷新后重试"); }
+        checkRevision(task,expectedRevision);
+        QcSubmission latest=submissionMapper.selectLatestForUpdate(taskId);
+        policy.checkSubmit(task,latest);
+        QcItem item=itemMapper.selectItemById(task.getItemId());
+        if(item==null || !"0".equals(item.getStatus())) { throw new ServiceException("事项已停用或不存在"); }
+        task.setItemNo(item.getNo());task.setItemCode(item.getCode());task.setAutoLevel(item.getAutoLevel());
+        QcFormDef form=formMapper.selectFormById(task.getFormId());
+        if(form==null) { throw new ServiceException("表单不存在，请刷新后重试"); }
         JSONObject values;
-        try
+        try { values=JSON.parseObject(valuesJson); }
+        catch(RuntimeException e) { throw new ServiceException("填报数据格式错误"); }
+        String schema=QcFormUtils.filterForItem(form.getFormJson(),task.getItemNo());
+        JSONObject fj=JSON.parseObject(schema);
+        QcFormValidator.validate(fj,values,task);
+        SortedMap<Long,String> attachments=new TreeMap<>();
+        for(Object raw:fj.getJSONArray("fields"))
         {
-            values = JSON.parseObject(valuesJson);
+            JSONObject field=(JSONObject)raw;
+            if(!Set.of("file","photo").contains(field.getString("type"))) continue;
+            JSONArray ids=values.getJSONArray(field.getString("key"));
+            if(ids!=null) for(Object id:ids)
+            {
+                Long attId=((Number)id).longValue();
+                if(attachments.put(attId,field.getString("key"))!=null)
+                { throw new ServiceException("同一附件不能重复用于不同字段"); }
+            }
         }
-        catch (Exception e)
-        {
-            throw new ServiceException("填报数据格式错误");
-        }
-        // 合并包表单按事项过滤，校验与附件推导只针对本节字段
-        JSONObject fj = JSON.parseObject(QcFormUtils.filterForItem(form.getFormJson(), task.getItemNo()));
-        QcFormValidator.validate(fj, values, task);
+        for(var att:attachments.entrySet())
+        { attachmentService.validateForSubmission(att.getKey(),task,null,att.getValue()); }
+        policy.checkSubmit(task,latest);
+        QcSubmission sub=new QcSubmission();
+        sub.setTaskId(taskId);sub.setVersionNo(latest==null?1:latest.getVersionNo()+1);
+        sub.setRequestKey(requestKey);sub.setRequestHash(hash);sub.setFormVersion(form.getVersion());
+        sub.setFormSnapshotJson(schema);sub.setRuleSnapshotJson(JSON.toJSONString(item));
+        sub.setValuesJson(values.toJSONString());sub.setStatus("待复核");
+        sub.setSubmitSource("pc");sub.setSubmittedBy(ShiroUtils.getUserId());
+        if(submissionMapper.insertSubmission(sub)!=1) { throw new ServiceException("提交保存失败"); }
+        for(var att:attachments.entrySet())
+        { attachmentMapper.referenceAttachment(sub.getSubId(),att.getKey(),att.getValue()); }
+        if(!attachments.isEmpty())
+        { attachmentMapper.linkAttachments("submission",sub.getSubId(),new ArrayList<>(attachments.keySet())); }
+        String finalStatus=scoringService.scoreOnSubmit(task,sub);
+        sub.setStatus("已计分".equals(finalStatus)?"自动计分":"待复核");
+        submissionMapper.updateSubmissionStatus(sub);
+        task.setStatus("已计分".equals(finalStatus)?"已计分":"待复核");
+        taskMapper.updateTaskStatus(task);
+        return result(sub,task.getStatus(),false);
+    }
 
-        QcSubmission sub = submissionMapper.selectSubmissionByTaskId(taskId);
-        for (Object fo : fj.getJSONArray("fields"))
-        {
-            JSONObject field = (JSONObject) fo;
-            if (!"photo".equals(field.getString("type")) && !"file".equals(field.getString("type"))) { continue; }
-            Object raw = values.get(field.getString("key"));
-            if (raw == null) { continue; }
-            if (!(raw instanceof JSONArray)) { throw new ServiceException("附件字段必须为编号数组"); }
-            for (Object value : (JSONArray) raw)
-            {
-                if (!(value instanceof Number)) { throw new ServiceException("附件编号必须为数字"); }
-                long attId;
-                try { attId = new java.math.BigDecimal(String.valueOf(value)).longValueExact(); }
-                catch (Exception e) { throw new ServiceException("附件编号格式错误"); }
-                if (attId <= 0) { throw new ServiceException("附件编号格式错误"); }
-                attachmentService.validateForSubmission(attId, task, sub == null ? null : sub.getSubId(), field.getString("key"));
-            }
-        }
-        int rows;
-        if (sub == null)
-        {
-            sub = new QcSubmission();
-            sub.setTaskId(taskId);
-            sub.setFormVersion(form.getVersion());
-            sub.setValuesJson(values.toJSONString());
-            sub.setStatus("已提交");
-            sub.setSubmitSource("pc");
-            sub.setSubmittedBy(ShiroUtils.getUserId());
-            rows = submissionMapper.insertSubmission(sub);
-        }
-        else
-        {
-            sub.setFormVersion(form.getVersion());
-            sub.setValuesJson(values.toJSONString());
-            sub.setStatus("已提交");
-            sub.setSubmitSource("pc");
-            sub.setSubmittedBy(ShiroUtils.getUserId());
-            rows = submissionMapper.updateSubmission(sub);
-        }
-        if (rows != 1)
-        {
-            throw new ServiceException("提交保存失败");
-        }
-        // photo/file 字段的值即附件ID数组，按过滤后 form_json 类型推导回填业务ID
-        List<Long> attIds = new ArrayList<>();
-        for (Object fo : fj.getJSONArray("fields"))
-        {
-            JSONObject field = (JSONObject) fo;
-            if (!"photo".equals(field.getString("type")) && !"file".equals(field.getString("type")))
-            {
-                continue;
-            }
-            JSONArray arr = values.getJSONArray(field.getString("key"));
-            if (arr != null)
-            {
-                for (int i = 0; i < arr.size(); i++)
-                {
-                    Object v = arr.get(i);
-                    if (v instanceof Number)
-                    {
-                        attIds.add(((Number) v).longValue());
-                    }
-                }
-            }
-        }
-        if (!attIds.isEmpty())
-        {
-            attachmentMapper.linkAttachments("submission", sub.getSubId(), attIds);
-        }
-        QcTask upd = new QcTask();
-        upd.setTaskId(taskId);
-        upd.setStatus("已提交");
-        taskMapper.updateTaskStatus(upd);
-        // 逾期补交：冲销该期间此前记的缺口扣分
-        if (wasOverdue)
-        {
-            scoringService.removePeriodDeduct(task.getOrgId(), task.getItemId(), task.getPeriodKey(), "period");
-        }
-        // A 级按规则自动判分，无规则或需人工认定转待复核
-        String finalStatus = scoringService.scoreOnSubmit(task, sub);
-        if (!"已提交".equals(finalStatus))
-        {
-            upd.setStatus(finalStatus);
-            taskMapper.updateTaskStatus(upd);
-        }
+    @Override
+    @Transactional
+    public void withdraw(Long taskId,Long subId,Long expectedRevision)
+    {
+        QcTask task=taskMapper.selectTaskForUpdate(taskId);
+        scopeService.checkTaskAccess(task);checkRevision(task,expectedRevision);
+        QcSubmission latest=submissionMapper.selectLatestForUpdate(taskId);
+        if(latest==null || !latest.getSubId().equals(subId)) { throw new ServiceException("提交版本已变更，请刷新"); }
+        policy.checkWithdraw(task,latest);
+        if(submissionMapper.withdrawSubmission(subId,ShiroUtils.getUserId())!=1)
+        { throw new ServiceException("材料已被处理，不能撤回"); }
+        task.setStatus("待填报");taskMapper.updateTaskStatus(task);
+    }
 
-        Map<String, Object> result = new HashMap<>();
-        result.put("subId", sub.getSubId());
-        result.put("taskStatus", finalStatus);
-        return result;
+    public static void checkRevision(QcTask task,Long expected)
+    {
+        if(expected!=null && !expected.equals(task.getRowRevision()))
+        { throw new ServiceException("任务已被更新，请刷新页面后重试"); }
     }
 
     private QcTask checkReadable(Long taskId)
     {
-        QcTask task = taskMapper.selectTaskById(taskId);
-        scopeService.checkTaskAccess(task);
-        return task;
+        QcTask task=taskMapper.selectTaskById(taskId);scopeService.checkTaskAccess(task);return task;
     }
-
+    private Map<String,Object> result(QcSubmission sub,String status,boolean replay)
+    {
+        return Map.of("subId",sub.getSubId(),"versionNo",sub.getVersionNo(),"taskStatus",status,"replayed",replay);
+    }
+    private String hash(String json)
+    {
+        if(json==null || json.isBlank()) { throw new ServiceException("请填写有效的表单数据"); }
+        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.getBytes(StandardCharsets.UTF_8))); }
+        catch(java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
 }

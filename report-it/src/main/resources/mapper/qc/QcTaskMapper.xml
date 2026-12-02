@@ -6,7 +6,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <sql id="taskSelect">
         select t.task_id, t.org_id, t.item_id, t.form_id, t.period_key, t.batch, t.due_date,
-               t.remind_at, t.status, t.assignee_id, t.create_time,
+               t.remind_at, t.status, t.assignee_id, t.create_time, t.row_revision,
                o.org_code, o.org_name,
                i.code as item_code, i.name as item_name, i.no as item_no, i.auto_level, i.score as item_score,
                f.name as form_name, f.type as form_type,
@@ -17,7 +17,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         join qc_it_item i on i.item_id = t.item_id
         left join qc_it_form_def f on f.form_id = t.form_id
         left join sys_user u on u.user_id = t.assignee_id
-        left join qc_it_submission s on s.task_id = t.task_id
+        left join qc_it_submission s on s.sub_id = (select s2.sub_id from qc_it_submission s2 where s2.task_id=t.task_id order by s2.version_no desc limit 1)
     </sql>
 
     <select id="selectTaskList" parameterType="com.ca.report.it.domain.QcTask" resultMap="QcTaskResult">
@@ -31,7 +31,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="params.endDue != null and params.endDue != ''"> and t.due_date &lt;= #{params.endDue}</if>
             <if test="assigneeId != null"> and t.assignee_id = #{assigneeId}</if>
         </where>
-        order by t.due_date desc, o.org_code, i.no
+        order by t.due_date desc, o.org_code, i.no, t.task_id
     </select>
 
     <select id="selectTaskYears" resultType="String">
@@ -45,6 +45,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where t.task_id = #{taskId}
     </select>
 
+    <select id="selectTaskForUpdate" parameterType="Long" resultMap="QcTaskResult">
+        select task_id,org_id,item_id,form_id,period_key,batch,due_date,remind_at,status,assignee_id,row_revision
+        from qc_it_task where task_id=#{taskId} for update
+    </select>
+
     <insert id="insertTaskIgnore" parameterType="com.ca.report.it.domain.QcTask" useGeneratedKeys="true" keyProperty="taskId">
         insert ignore into qc_it_task (org_id, item_id, form_id, period_key, batch, due_date, remind_at, status, assignee_id)
         values (#{orgId}, #{itemId}, #{formId}, #{periodKey}, #{batch}, #{dueDate}, #{remindAt}, #{status}, #{assigneeId})
@@ -56,13 +61,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <update id="updateAssignee">
-        update qc_it_task set assignee_id = #{assigneeId}
+        update qc_it_task set assignee_id = #{assigneeId}, row_revision=row_revision+1
         where org_id = #{orgId} and item_id = #{itemId} and status in ('待填报', '已逾期')
     </update>
 
     <update id="updateTaskStatus" parameterType="com.ca.report.it.domain.QcTask">
         update qc_it_task
         <set>
+            row_revision=row_revision+1,
             <if test="status != null and status != ''">status = #{status},</if>
             <if test="assigneeId != null">assignee_id = #{assigneeId},</if>
         </set>
@@ -80,6 +86,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="remindAt"     column="remind_at"/>
         <result property="status"       column="status"/>
         <result property="assigneeId"   column="assignee_id"/>
+        <result property="rowRevision" column="row_revision"/>
         <result property="createTime"   column="create_time"/>
         <result property="orgCode"      column="org_code"/>
         <result property="orgName"      column="org_name"/>

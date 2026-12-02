@@ -30,6 +30,7 @@ import com.ca.report.it.mapper.QcSubmissionMapper;
  * type=submit 本次提交扣分（重交按期间整体替换）/ agg 年度聚合（整体替换）/ review 人工复核扣分（只追加）
  */
 @Service
+@org.springframework.transaction.annotation.Transactional
 public class QcScoringServiceImpl implements IQcScoringService
 {
     @Autowired
@@ -44,12 +45,13 @@ public class QcScoringServiceImpl implements IQcScoringService
     @Override
     public String scoreOnSubmit(QcTask task, QcSubmission sub)
     {
-        QcItem item = itemMapper.selectItemById(task.getItemId());
+        QcItem item = itemMapper.selectItemForUpdate(task.getItemId());
+        if (sub.getRuleSnapshotJson() != null) { item = JSON.parseObject(sub.getRuleSnapshotJson(), QcItem.class); }
         String ruleStr = item.getRuleJson();
         if (StringUtils.isEmpty(ruleStr))
         {
             // 无机器规则：A 级不静默判分转待复核，B/C 级记录提交
-            return "A".equals(item.getAutoLevel()) ? "待复核" : "已提交";
+            return "待复核";
         }
         JSONObject rule = JSON.parseObject(ruleStr);
         JSONObject values = JSON.parseObject(sub.getValuesJson());
@@ -90,7 +92,7 @@ public class QcScoringServiceImpl implements IQcScoringService
         if (yearRule != null)
         {
             String type = yearRule.getString("type");
-            if ("batch_count".equals(type))
+            if ("batch_count".equals(type) && !needReview && StringUtils.isEmpty(rule.getString("review")))
             {
                 // 年度批次数缺口，提交时重算并整体替换年度聚合条目
                 Map<String, Object> d = evalBatchCount(yearRule, task, year);
@@ -117,8 +119,7 @@ public class QcScoringServiceImpl implements IQcScoringService
 
         if (needReview)
         {
-            // 清掉本期间旧提交的自动扣分，复核结论为准
-            upsert(task, item, "submit", new ArrayList<>());
+            // Pending replacement never clears the previous effective verdict.
             QcSubmission us = new QcSubmission();
             us.setSubId(sub.getSubId());
             us.setStatus("待复核");
@@ -127,6 +128,16 @@ public class QcScoringServiceImpl implements IQcScoringService
         }
         upsert(task, item, "submit", deducts);
         return "已计分";
+    }
+
+    @Override
+    public void scoreOnReview(QcTask task, QcSubmission sub, BigDecimal amount, String reason)
+    {
+        QcItem item = itemMapper.selectItemForUpdate(task.getItemId());
+        if (sub.getRuleSnapshotJson() != null) { item = JSON.parseObject(sub.getRuleSnapshotJson(), QcItem.class); }
+        List<Map<String, Object>> entries = new ArrayList<>();
+        if (amount.signum() > 0) { entries.add(deductEntry(task.getPeriodKey(), task.getBatch(), reason, amount)); }
+        upsert(task, item, "review", entries);
     }
 
     /** 单条提交时检查，命中返回扣分条目 {period,batch,reason,points}，未命中返回 null */
@@ -328,7 +339,8 @@ public class QcScoringServiceImpl implements IQcScoringService
         {
             JSONObject e = arr.getJSONObject(i);
             String et = StringUtils.isEmpty(e.getString("type")) ? "submit" : e.getString("type");
-            if ("submit".equals(type) && "submit".equals(et) && task.getPeriodKey().equals(e.getString("period")))
+            if (("submit".equals(type) || "review".equals(type)) && java.util.Set.of("submit", "review", "period").contains(et)
+                    && task.getPeriodKey().equals(e.getString("period")))
             {
                 arr.remove(i);
             }
@@ -357,7 +369,7 @@ public class QcScoringServiceImpl implements IQcScoringService
             sd.setDeductJson(arr.toJSONString());
             sd.setFinalScore(finalScore);
             sd.setStatus("进行中");
-            sd.setSource("auto");
+            sd.setSource("review".equals(type) ? "review" : "auto");
             scoreMapper.insertScoreDetail(sd);
         }
         else
@@ -372,7 +384,7 @@ public class QcScoringServiceImpl implements IQcScoringService
     public void appendDeduct(Long orgId, Long itemId, Integer year, String period, String batch,
                              String reason, BigDecimal points, String source, String type)
     {
-        QcItem item = itemMapper.selectItemById(itemId);
+        QcItem item = itemMapper.selectItemForUpdate(itemId);
         QcScoreDetail sd = scoreMapper.selectByOrgItemYear(orgId, itemId, year);
         JSONArray arr;
         if (sd == null || StringUtils.isEmpty(sd.getDeductJson()))
@@ -424,7 +436,7 @@ public class QcScoringServiceImpl implements IQcScoringService
     @Override
     public void removePeriodDeduct(Long orgId, Long itemId, String period, String type)
     {
-        QcItem item = itemMapper.selectItemById(itemId);
+        QcItem item = itemMapper.selectItemForUpdate(itemId);
         QcScoreDetail sd = scoreMapper.selectByOrgItemYear(orgId, itemId, parseYear(period));
         if (sd == null || StringUtils.isEmpty(sd.getDeductJson()))
         {
@@ -478,6 +490,7 @@ public class QcScoringServiceImpl implements IQcScoringService
         {
             throw new com.ruoyi.common.exception.ServiceException("台账事项 ZGZL 不存在");
         }
+        item = itemMapper.selectItemForUpdate(item.getItemId());
         QcScoreDetail sd = scoreMapper.selectByOrgItemYear(orgId, item.getItemId(), year);
         JSONArray arr;
         if (sd == null || StringUtils.isEmpty(sd.getDeductJson()))

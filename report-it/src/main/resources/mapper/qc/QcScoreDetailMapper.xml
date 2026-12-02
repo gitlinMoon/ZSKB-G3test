@@ -19,7 +19,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="selectByOrgItemYear" resultMap="QcScoreDetailResult">
         select score_id, org_id, item_id, year, final_score, deduct_json, status, source, update_time
         from qc_it_score_detail
-        where org_id = #{orgId} and item_id = #{itemId} and year = #{year}
+        where org_id = #{orgId} and item_id = #{itemId} and year = #{year} for update
     </select>
 
     <select id="selectScoreList" resultType="map">

@@ -13,6 +13,9 @@ public class QcAttachment implements Serializable
     private Long attId;
     private Long orgId;
     private Long uploadedBy;
+    private Long taskId;
+    public Long getTaskId() { return taskId; }
+    public void setTaskId(Long taskId) { this.taskId = taskId; }
     public Long getOrgId() { return orgId; }
     public void setOrgId(Long orgId) { this.orgId = orgId; }
     public Long getUploadedBy() { return uploadedBy; }

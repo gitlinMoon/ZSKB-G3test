@@ -20,6 +20,34 @@ public class QcSubmission implements Serializable
     private String submitSource;
     private Long submittedBy;
     private Date submittedTime;
+    private Integer versionNo;
+    private String requestKey;
+    private String requestHash;
+    private String formSnapshotJson;
+    private String ruleSnapshotJson;
+    private Long withdrawnBy;
+    private Date withdrawnTime;
+    private String submittedByName;
+    private String withdrawnByName;
+    public String getSubmittedByName() { return submittedByName; }
+    public void setSubmittedByName(String value) { submittedByName = value; }
+    public String getWithdrawnByName() { return withdrawnByName; }
+    public void setWithdrawnByName(String value) { withdrawnByName = value; }
+
+    public Integer getVersionNo() { return versionNo; }
+    public void setVersionNo(Integer versionNo) { this.versionNo = versionNo; }
+    public String getRequestKey() { return requestKey; }
+    public void setRequestKey(String requestKey) { this.requestKey = requestKey; }
+    public String getRequestHash() { return requestHash; }
+    public void setRequestHash(String requestHash) { this.requestHash = requestHash; }
+    public String getFormSnapshotJson() { return formSnapshotJson; }
+    public void setFormSnapshotJson(String formSnapshotJson) { this.formSnapshotJson = formSnapshotJson; }
+    public String getRuleSnapshotJson() { return ruleSnapshotJson; }
+    public void setRuleSnapshotJson(String ruleSnapshotJson) { this.ruleSnapshotJson = ruleSnapshotJson; }
+    public Long getWithdrawnBy() { return withdrawnBy; }
+    public void setWithdrawnBy(Long withdrawnBy) { this.withdrawnBy = withdrawnBy; }
+    public Date getWithdrawnTime() { return withdrawnTime; }
+    public void setWithdrawnTime(Date withdrawnTime) { this.withdrawnTime = withdrawnTime; }
 
     public Long getSubId() { return subId; }
     public void setSubId(Long subId) { this.subId = subId; }

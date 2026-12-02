@@ -90,8 +90,7 @@ public class QcTaskController extends BaseController
     @ResponseBody
     public TableDataInfo list(QcTask query)
     {
-        startPage();
-        List<QcTask> list = taskService.selectTaskList(query);
+        List<QcTask> list = taskService.selectTaskPage(query);
         return getDataTable(list);
     }
 
@@ -107,9 +106,9 @@ public class QcTaskController extends BaseController
 
     /** 只读查看（复核抽验用） */
     @GetMapping("/view/{taskId}")
-    public String view(@PathVariable Long taskId, ModelMap model)
+    public String view(@PathVariable Long taskId, @RequestParam(required = false) Long subId, ModelMap model)
     {
-        Map<String, Object> data = submissionService.getFillData(taskId);
+        Map<String, Object> data = submissionService.getFillData(taskId, subId, false);
         data.put("forceReadOnly", true);
         model.addAttribute("data", data);
         return prefix + "/fill";
@@ -133,7 +132,38 @@ public class QcTaskController extends BaseController
         if (!(body.get("valuesJson") instanceof String) || ((String) body.get("valuesJson")).isBlank())
         { throw new com.ruoyi.common.exception.ServiceException("请填写有效的表单数据"); }
         String valuesJson = (String) body.get("valuesJson");
-        return AjaxResult.success(submissionService.submit(taskId, valuesJson));
+        Long revision = requiredNumber(body, "rowRevision", true);
+        String requestKey = body.get("requestKey") instanceof String ? (String) body.get("requestKey") : null;
+        return AjaxResult.success(submissionService.submit(taskId, valuesJson, requestKey, revision));
+    }
+
+    @GetMapping("/history/{taskId}")
+    public String history(@PathVariable Long taskId, ModelMap model)
+    {
+        model.addAttribute("taskId", taskId);
+        model.addAttribute("versions", submissionService.history(taskId));
+        return prefix + "/history";
+    }
+
+    @Log(title = "质控材料撤回", businessType = BusinessType.UPDATE)
+    @PostMapping("/withdraw")
+    @ResponseBody
+    public AjaxResult withdraw(@RequestBody Map<String, Object> body)
+    {
+        submissionService.withdraw(requiredNumber(body,"taskId",false), requiredNumber(body,"subId",false), requiredNumber(body,"rowRevision",true));
+        return AjaxResult.success("已撤回，原材料保留在提交历史中");
+    }
+
+    private Long requiredNumber(Map<String,Object> body, String key, boolean allowZero)
+    {
+        try
+        {
+            long value = new java.math.BigDecimal(String.valueOf(body == null ? null : body.get(key))).longValueExact();
+            if (value < 0 || (!allowZero && value == 0)) { throw new NumberFormatException(); }
+            return value;
+        }
+        catch (ArithmeticException | NumberFormatException e)
+        { throw new com.ruoyi.common.exception.ServiceException("任务或版本参数无效，请刷新后重试"); }
     }
 
     @Log(title = "质控附件上传", businessType = BusinessType.IMPORT)

@@ -51,6 +51,7 @@ public class QcAttachmentService
         String baseDir = RuoYiConfig.getProfile() + "/qc/" + DateUtils.dateTimeNow("yyyyMM");
         String path = FileUploadUtils.upload(baseDir, file, ALLOWED);
         QcAttachment att = new QcAttachment();
+        att.setTaskId(taskId);
         att.setOrgId(task.getOrgId());
         att.setUploadedBy(ShiroUtils.getUserId());
         att.setBizType("submission");
@@ -133,8 +134,9 @@ public class QcAttachmentService
         QcAttachment att = attachmentMapper.selectAttachmentForUpdate(attId);
         if (att == null) { throw new ServiceException("附件不存在：" + attId); }
         boolean linked = att.getBizId() != null && att.getBizId() > 0;
-        boolean sameSubmission = linked && "submission".equals(att.getBizType()) && att.getBizId().equals(subId);
-        if (linked && !sameSubmission) { throw new ServiceException("附件已关联其他业务，不能重复使用"); }
+        boolean sameTask = linked && "submission".equals(att.getBizType()) && task.getTaskId().equals(att.getTaskId());
+        if (linked && !sameTask) { throw new ServiceException("附件已关联其他任务，不能重复使用"); }
+        if (!task.getTaskId().equals(att.getTaskId())) { throw new ServiceException("附件上传目标任务不匹配，请重新上传"); }
         Long orgId = linkedOrg(att);
         if (!task.getOrgId().equals(orgId) || !fieldKey.equals(att.getFieldKey()))
         { throw new ServiceException("附件机构或字段不匹配"); }

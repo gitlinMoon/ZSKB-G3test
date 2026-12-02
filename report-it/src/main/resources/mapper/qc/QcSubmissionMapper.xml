@@ -13,17 +13,44 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="submitSource" column="submit_source"/>
         <result property="submittedBy"  column="submitted_by"/>
         <result property="submittedTime" column="submitted_time"/>
+        <result property="versionNo" column="version_no"/>
+        <result property="requestKey" column="request_key"/>
+        <result property="requestHash" column="request_hash"/>
+        <result property="formSnapshotJson" column="form_snapshot_json"/>
+        <result property="ruleSnapshotJson" column="rule_snapshot_json"/>
+        <result property="withdrawnBy" column="withdrawn_by"/>
+        <result property="withdrawnTime" column="withdrawn_time"/>
+        <result property="submittedByName" column="submitted_by_name"/>
+        <result property="withdrawnByName" column="withdrawn_by_name"/>
     </resultMap>
 
     <select id="selectSubmissionByTaskId" parameterType="Long" resultMap="QcSubmissionResult">
-        select sub_id, task_id, form_version, values_json, status, submit_source, submitted_by, submitted_time
-        from qc_it_submission where task_id = #{taskId}
+        select * from qc_it_submission where task_id = #{taskId} order by version_no desc limit 1
     </select>
 
     <select id="selectSubmissionById" parameterType="Long" resultMap="QcSubmissionResult">
-        select sub_id, task_id, form_version, values_json, status, submit_source, submitted_by, submitted_time
-        from qc_it_submission where sub_id = #{subId}
+        select * from qc_it_submission where sub_id = #{subId}
     </select>
+
+    <select id="selectLatestForUpdate" resultMap="QcSubmissionResult">
+        select * from qc_it_submission where task_id=#{taskId} order by version_no desc limit 1 for update
+    </select>
+    <select id="selectSubmissionForUpdate" resultMap="QcSubmissionResult">
+        select * from qc_it_submission where sub_id=#{subId} for update
+    </select>
+    <select id="selectSubmissionHistory" resultMap="QcSubmissionResult">
+        select s.*,u.user_name as submitted_by_name,w.user_name as withdrawn_by_name
+        from qc_it_submission s left join sys_user u on u.user_id=s.submitted_by
+        left join sys_user w on w.user_id=s.withdrawn_by
+        where s.task_id=#{taskId} order by s.version_no desc
+    </select>
+    <select id="selectByRequest" resultMap="QcSubmissionResult">
+        select * from qc_it_submission where task_id=#{taskId} and request_key=#{requestKey} for update
+    </select>
+    <update id="withdrawSubmission">
+        update qc_it_submission set status='已撤回',withdrawn_by=#{actor},withdrawn_time=now()
+        where sub_id=#{subId} and status in ('已提交','待复核')
+    </update>
 
     <update id="updateSubmissionStatus" parameterType="com.ca.report.it.domain.QcSubmission">
         update qc_it_submission set status = #{status} where sub_id = #{subId}
@@ -34,6 +61,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         from qc_it_submission s
         join qc_it_task t on t.task_id = s.task_id
         where t.org_id = #{orgId} and t.item_id = #{itemId} and t.period_key like #{prefix}
+          and s.version_no=(select max(v.version_no) from qc_it_submission v where v.task_id=t.task_id)
+          and s.status != '已撤回'
     </select>
 
     <select id="countYearBatches" resultType="map">
@@ -41,18 +70,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         from qc_it_submission s
         join qc_it_task t on t.task_id = s.task_id
         where t.org_id = #{orgId} and t.item_id = #{itemId} and t.period_key like #{prefix}
+          and s.version_no=(select max(v.version_no) from qc_it_submission v where v.task_id=t.task_id)
+          and s.status != '已撤回'
         group by t.batch
     </select>
 
     <insert id="insertSubmission" parameterType="com.ca.report.it.domain.QcSubmission" useGeneratedKeys="true" keyProperty="subId">
-        insert into qc_it_submission (task_id, form_version, values_json, status, submit_source, submitted_by)
-        values (#{taskId}, #{formVersion}, #{valuesJson}, #{status}, #{submitSource}, #{submittedBy})
+        insert into qc_it_submission (task_id,version_no,request_key,request_hash,form_version,form_snapshot_json,rule_snapshot_json,values_json,status,submit_source,submitted_by)
+        values (#{taskId},#{versionNo},#{requestKey},#{requestHash},#{formVersion},#{formSnapshotJson},#{ruleSnapshotJson},#{valuesJson},#{status},#{submitSource},#{submittedBy})
     </insert>
 
-    <update id="updateSubmission" parameterType="com.ca.report.it.domain.QcSubmission">
-        update qc_it_submission
-        set form_version = #{formVersion}, values_json = #{valuesJson}, status = #{status},
-            submit_source = #{submitSource}, submitted_by = #{submittedBy}, submitted_time = now()
-        where sub_id = #{subId}
-    </update>
 </mapper>

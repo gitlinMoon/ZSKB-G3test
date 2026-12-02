@@ -64,6 +64,7 @@
     </div>
     <th:block th:include="include :: footer" />
     <th:block th:include="include :: select2-js" />
+    <script th:src="@{/qc/js/review-feedback.js}"></script>
     <script th:inline="javascript">
         var prefix = ctx + "qc/task";
         var overdueAllow = [[${overdueAllow}]];
@@ -145,9 +146,13 @@
 		            align: 'center',
 		            formatter: function(value, row, index) {
 		            	var actions = [];
-		            	var editable = row.status == '待填报' || row.status == '已提交' || (row.status == '已逾期' && overdueAllow);
+                        var editable = row.canSubmit === true;
 		            	if (row.subId) {
 		            		actions.push('<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="openFill(' + row.taskId + ',true)"><i class="fa fa-eye"></i>查看</a> ');
+                            actions.push('<a class="btn btn-default btn-xs" href="javascript:void(0)" onclick="openHistory(' + row.taskId + ')">历史</a> ');
+                        }
+                        if (row.canWithdraw) {
+                            actions.push('<a class="btn btn-warning btn-xs" href="javascript:void(0)" onclick="withdrawTask(' + row.taskId + ',' + row.subId + ',' + row.rowRevision + ')">撤回</a> ');
 		            	}
 		            	if (editable) {
 		            		actions.push('<a class="btn btn-success btn-xs" href="javascript:void(0)" onclick="openFill(' + row.taskId + ',false)"><i class="fa fa-pencil"></i>' + (row.subId ? '重交' : '填报') + '</a> ');
@@ -161,6 +166,16 @@
 
         function openFill(taskId, readonly) {
             $.modal.openTab("质控填报", prefix + (readonly ? "/view/" : "/fill/") + taskId);
+        }
+
+        function openHistory(taskId) { $.modal.openTab('提交历史', prefix + '/history/' + taskId); }
+        function withdrawTask(taskId, subId, rowRevision) {
+            $.modal.confirm('撤回后可在截止前重新填报，原材料仍保留。确认撤回？', function() {
+                $.ajax({url: prefix + '/withdraw', type: 'post', dataType: 'json', contentType: 'application/json',
+                    data: JSON.stringify({taskId:taskId,subId:subId,rowRevision:rowRevision}),
+                    success: function(result) { QcReviewFeedback.handle(result, function() { $.modal.msgSuccess('已撤回'); $.table.refresh(); }); },
+                    error: QcReviewFeedback.handleError});
+            });
         }
     </script>
 </body>

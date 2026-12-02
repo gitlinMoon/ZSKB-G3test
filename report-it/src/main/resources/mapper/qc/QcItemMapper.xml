@@ -28,6 +28,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where item_id = #{itemId}
     </select>
 
+    <select id="selectItemForUpdate" resultMap="QcItemResult">
+        <include refid="itemSelect"/> where item_id=#{itemId} for update
+    </select>
+
     <select id="selectItemByCode" parameterType="String" resultMap="QcItemResult">
         <include refid="itemSelect"/>
         where code = #{code}

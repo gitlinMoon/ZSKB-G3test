@@ -21,6 +21,13 @@ public class QcTask extends BaseEntity
     private Date remindAt;
     private String status;
     private Long assigneeId;
+    private Long rowRevision;
+    private boolean canSubmit;
+    private boolean canWithdraw;
+    public boolean isCanSubmit() { return canSubmit; }
+    public void setCanSubmit(boolean canSubmit) { this.canSubmit = canSubmit; }
+    public boolean isCanWithdraw() { return canWithdraw; }
+    public void setCanWithdraw(boolean canWithdraw) { this.canWithdraw = canWithdraw; }
 
     /** 联查展示字段 */
     private String orgCode;
@@ -40,6 +47,8 @@ public class QcTask extends BaseEntity
     private Long subId;
 
     public Long getTaskId() { return taskId; }
+    public Long getRowRevision() { return rowRevision; }
+    public void setRowRevision(Long rowRevision) { this.rowRevision = rowRevision; }
     public void setTaskId(Long taskId) { this.taskId = taskId; }
     public Long getOrgId() { return orgId; }
     public void setOrgId(Long orgId) { this.orgId = orgId; }

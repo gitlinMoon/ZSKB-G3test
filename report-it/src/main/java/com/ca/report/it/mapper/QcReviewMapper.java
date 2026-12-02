@@ -11,6 +11,7 @@ import com.ca.report.it.domain.QcReview;
 public interface QcReviewMapper
 {
     public int insertReview(QcReview review);
+    public List<Map<String, Object>> selectSubmissionReviews(Long subId);
 
     public List<Map<String, Object>> selectReviewList(Map<String, Object> params);
 }

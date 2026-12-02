@@ -9,6 +9,7 @@ import com.ca.report.it.domain.QcAttachment;
  */
 public interface QcAttachmentMapper
 {
+    public int referenceAttachment(@Param("subId") Long subId, @Param("attId") Long attId, @Param("fieldKey") String fieldKey);
     public QcAttachment selectAttachmentById(Long attId);
     public QcAttachment selectAttachmentForUpdate(Long attId);
 

@@ -16,7 +16,11 @@ public interface QcSubmissionMapper
 
     public int insertSubmission(QcSubmission submission);
 
-    public int updateSubmission(QcSubmission submission);
+    public List<QcSubmission> selectSubmissionHistory(Long taskId);
+    public QcSubmission selectSubmissionForUpdate(Long subId);
+    public QcSubmission selectLatestForUpdate(Long taskId);
+    public QcSubmission selectByRequest(@Param("taskId") Long taskId, @Param("requestKey") String requestKey);
+    public int withdrawSubmission(@Param("subId") Long subId, @Param("actor") Long actor);
 
     public int updateSubmissionStatus(QcSubmission submission);
 

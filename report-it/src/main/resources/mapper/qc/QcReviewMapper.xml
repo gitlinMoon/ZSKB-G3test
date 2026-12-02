@@ -20,14 +20,22 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         join qc_it_item i on i.item_id = t.item_id
         left join sys_user u on u.user_id = s.submitted_by
         <where>
+            s.version_no=(select max(v.version_no) from qc_it_submission v where v.task_id=t.task_id)
             <choose>
                 <when test="q != null and q == 'pending'"> and s.status = '待复核'</when>
-                <when test="q != null and q == 'sampled'"> and i.auto_level = 'B' and s.status = '已提交'</when>
+                <when test="q != null and q == 'sampled'"> and i.auto_level = 'B' and s.status in ('已提交','待复核')</when>
                 <when test="q != null and q == 'done'"> and s.status in ('复核通过', '复核扣分')</when>
             </choose>
             <if test="orgCode != null and orgCode != ''"> and o.org_code like concat('%', #{orgCode}, '%')</if>
             <if test="itemCode != null and itemCode != ''"> and i.code like concat('%', #{itemCode}, '%')</if>
         </where>
         order by s.submitted_time desc
+    </select>
+
+    <select id="selectSubmissionReviews" resultType="map">
+        select r.conclusion,r.deduct_amount as deductAmount,r.deduct_reason as deductReason,
+               r.comment,r.review_time as reviewTime,u.user_name as reviewerName
+        from qc_it_review r left join sys_user u on u.user_id=r.reviewer_id
+        where r.sub_id=#{subId} order by r.review_id
     </select>
 </mapper>

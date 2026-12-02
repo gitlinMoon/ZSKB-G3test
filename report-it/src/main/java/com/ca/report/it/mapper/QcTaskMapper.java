@@ -15,6 +15,8 @@ public interface QcTaskMapper
     public List<String> selectTaskYears();
 
     public QcTask selectTaskById(Long taskId);
+    /** Current read; all mutations for a task acquire this lock first. */
+    public QcTask selectTaskForUpdate(Long taskId);
 
     public int insertTaskIgnore(QcTask task);
 

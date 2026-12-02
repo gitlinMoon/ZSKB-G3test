@@ -17,12 +17,36 @@ public class QcTaskServiceImpl implements IQcTaskService
 
     @Autowired
     private QcScopeService scopeService;
+    @Autowired private QcSubmissionPolicy submissionPolicy;
 
     @Override
     public List<QcTask> selectTaskList(QcTask query)
     {
         applyScope(query);
-        return taskMapper.selectTaskList(query);
+        return decorate(taskMapper.selectTaskList(query));
+    }
+
+    @Override
+    public List<QcTask> selectTaskPage(QcTask query)
+    {
+        applyScope(query);
+        // PageHelper applies to the next query: permission lookups must finish first.
+        com.ruoyi.common.utils.PageUtils.startPage();
+        return decorate(taskMapper.selectTaskList(query));
+    }
+
+    private List<QcTask> decorate(List<QcTask> tasks)
+    {
+        for (QcTask task : tasks)
+        {
+            var latest = task.getSubId() == null ? null : new com.ca.report.it.domain.QcSubmission();
+            if (latest != null) { latest.setStatus(task.getStatus()); }
+            try { submissionPolicy.checkSubmit(task, latest); task.setCanSubmit(true); }
+            catch (com.ruoyi.common.exception.ServiceException e) { task.setCanSubmit(false); }
+            try { submissionPolicy.checkWithdraw(task, latest); task.setCanWithdraw(true); }
+            catch (com.ruoyi.common.exception.ServiceException e) { task.setCanWithdraw(false); }
+        }
+        return tasks;
     }
 
     @Override

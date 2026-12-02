@@ -39,9 +39,22 @@
 	<div class="qc-card qc-head" style="position:relative">
 		<h3 id="taskTitle"></h3>
 		<div class="qc-meta" id="taskMeta"></div>
+		<p class="qc-meta" th:if="${data.submission != null}">
+			当前查看第 <span th:text="${data.submission.versionNo}"></span> 轮，
+			本轮状态：<span th:text="${data.submission.status}"></span>；
+			最早留存提交时间：<span th:text="${#dates.format(data.earliestSubmissionTime,'yyyy-MM-dd HH:mm:ss')}"></span>
+		</p>
 		<div class="readonly-lock" id="lockTag" style="display:none">只读回显</div>
+		<p class="text-warning" th:if="${data['legacySnapshot'] == true}">此历史记录未保存表单快照，当前按现有字段展示，原始填报值保留在提交历史中。</p>
+		<p class="text-muted" th:if="${data['canSubmit'] != true}" th:text="${data['submitUnavailableReason']}"></p>
 	</div>
 	<div id="qcForm"></div>
+	<div class="qc-card" th:each="r : ${data['reviews']}">
+		<strong>本轮复核：<span th:text="${r['conclusion']}"></span></strong>
+		<p>扣分：<span th:text="${r['deductAmount']}"></span>；复核人：<span th:text="${r['reviewerName']}"></span></p>
+		<p th:if="${r['deductReason'] != null}" th:text="${r['deductReason']}"></p>
+		<p th:if="${r['comment'] != null}" th:text="${r['comment']}"></p>
+	</div>
 	<div class="qc-toolbar">
 		<button class="btn btn-default" onclick="backToList()">返 回</button>
 		<button class="btn btn-qc" id="btnSubmit" onclick="submitForm()">提 交</button>
@@ -51,6 +64,8 @@
 <script th:src="@{/qc/js/review-feedback.js}"></script>
 <script th:inline="javascript">
 	window._taskId = [[${data.task.taskId}]];
+	window._rowRevision = [[${data.task.rowRevision}]];
+	window._requestKey = [[${data.requestKey}]];
 	window._formJson = JSON.parse([[${data.formJson}]]);
 	window._values = JSON.parse([[${data.valuesJson != null ? data.valuesJson : '{}'}]]);
 	window._taskStatus = [[${data.task.status}]];
@@ -74,7 +89,8 @@
 
 	var forceReadOnly = [[${data['forceReadOnly'] != null ? data['forceReadOnly'] : false}]];
 	var overdueAllow = [[${overdueAllow != null ? overdueAllow : false}]];
-	var readOnly = forceReadOnly || (_taskStatus != '待填报' && _taskStatus != '已提交' && !(_taskStatus == '已逾期' && overdueAllow));
+	var canSubmit = [[${data['canSubmit'] == true}]];
+	var readOnly = forceReadOnly || !canSubmit;
 
 	function fieldByKey(key) {
 		for (var i = 0; i < fields.length; i++) if (fields[i].key === key) return fields[i];
@@ -289,7 +305,7 @@
 		document.getElementById('btnSubmit').disabled = true;
 		$.ajax({
 			url: ctx + 'qc/task/submit', type: 'post', dataType: 'json', contentType: 'application/json',
-			data: JSON.stringify({ taskId: _taskId, valuesJson: JSON.stringify(r.values) }),
+			data: JSON.stringify({ taskId: _taskId, rowRevision: _rowRevision, requestKey: _requestKey, valuesJson: JSON.stringify(r.values) }),
 			success: function(res) {
 				QcReviewFeedback.handle(res, function() {
 				var st = res.data && res.data.taskStatus ? res.data.taskStatus : '已提交';

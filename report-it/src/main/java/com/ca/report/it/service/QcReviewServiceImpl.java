@@ -1,7 +1,6 @@
 package com.ca.report.it.service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
 import org.apache.shiro.authz.UnauthorizedException;
@@ -79,11 +78,17 @@ public class QcReviewServiceImpl implements IQcReviewService
         {
             throw new ServiceException("复核结论非法");
         }
-        QcSubmission sub = submissionMapper.selectSubmissionById(subId);
-        if (sub == null)
+        QcSubmission found = submissionMapper.selectSubmissionById(subId);
+        if (found == null)
         {
             throw new ServiceException("提交记录不存在");
         }
+        // Same task lock as submit/withdraw; then perform a current read of the version.
+        QcTask task = taskMapper.selectTaskForUpdate(found.getTaskId());
+        QcSubmission latest = submissionMapper.selectLatestForUpdate(found.getTaskId());
+        QcSubmission sub = submissionMapper.selectSubmissionForUpdate(subId);
+        if (latest == null || !subId.equals(latest.getSubId()))
+        { throw new ServiceException("该提交已不是当前版本，请刷新复核列表"); }
         if (!"已提交".equals(sub.getStatus()) && !"待复核".equals(sub.getStatus()))
         {
             throw new ServiceException("该提交已复核完成，不可重复裁定");
@@ -99,7 +104,11 @@ public class QcReviewServiceImpl implements IQcReviewService
                 throw new ServiceException("扣分结论必须填写扣分理由");
             }
         }
-        QcTask task = taskMapper.selectTaskById(sub.getTaskId());
+        var item = itemMapper.selectItemForUpdate(task.getItemId());
+        if (sub.getRuleSnapshotJson() != null)
+        { item = com.alibaba.fastjson2.JSON.parseObject(sub.getRuleSnapshotJson(), com.ca.report.it.domain.QcItem.class); }
+        if (deductAmount != null && deductAmount.compareTo(item.getScore()) > 0)
+        { throw new ServiceException("扣分不能超过该事项满分"); }
 
         QcReview r = new QcReview();
         r.setSubId(subId);
@@ -120,11 +129,6 @@ public class QcReviewServiceImpl implements IQcReviewService
         tu.setStatus("已计分");
         taskMapper.updateTaskStatus(tu);
 
-        if ("扣分".equals(conclusion))
-        {
-            int year = Integer.parseInt(task.getPeriodKey().substring(0, 4));
-            scoringService.appendDeduct(task.getOrgId(), task.getItemId(), year, task.getPeriodKey(),
-                    task.getBatch(), deductReason, deductAmount.setScale(1, RoundingMode.HALF_UP), "review", "review");
-        }
+        scoringService.scoreOnReview(task, sub, "扣分".equals(conclusion) ? deductAmount : BigDecimal.ZERO, deductReason);
     }
 }

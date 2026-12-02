@@ -10,6 +10,7 @@ import com.ca.report.it.domain.QcItem;
 public interface QcItemMapper
 {
     public QcItem selectItemById(@Param("itemId") Long itemId);
+    public QcItem selectItemForUpdate(@Param("itemId") Long itemId);
 
     public QcItem selectItemByCode(@Param("code") String code);
 

@@ -8,6 +8,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <id     property="attId"    column="att_id"/>
         <result property="orgId" column="org_id"/>
         <result property="uploadedBy" column="uploaded_by"/>
+        <result property="taskId" column="task_id"/>
         <result property="bizType"  column="biz_type"/>
         <result property="bizId"    column="biz_id"/>
         <result property="fieldKey" column="field_key"/>
@@ -20,28 +21,35 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <select id="selectAttachmentById" parameterType="Long" resultMap="QcAttachmentResult">
-        select att_id, org_id, uploaded_by, biz_type, biz_id, field_key, file_name, file_path, file_size, mime, sha1, upload_time
+        select att_id, task_id, org_id, uploaded_by, biz_type, biz_id, field_key, file_name, file_path, file_size, mime, sha1, upload_time
         from qc_it_attachment where att_id = #{attId}
     </select>
 
     <select id="selectAttachmentForUpdate" parameterType="Long" resultMap="QcAttachmentResult">
-        select att_id, org_id, uploaded_by, biz_type, biz_id, field_key, file_name, file_path, file_size, mime, sha1, upload_time
+        select att_id, task_id, org_id, uploaded_by, biz_type, biz_id, field_key, file_name, file_path, file_size, mime, sha1, upload_time
         from qc_it_attachment where att_id = #{attId} for update
     </select>
 
     <select id="selectAttachmentsByBiz" resultMap="QcAttachmentResult">
-        select att_id, org_id, uploaded_by, biz_type, biz_id, field_key, file_name, file_path, file_size, mime, sha1, upload_time
-        from qc_it_attachment where biz_type = #{bizType} and biz_id = #{bizId}
+        select a.* from qc_it_attachment a
+        <choose>
+            <when test="bizType == 'submission'">join qc_it_submission_attachment r on r.att_id=a.att_id where r.sub_id=#{bizId}</when>
+            <otherwise>where a.biz_type=#{bizType} and a.biz_id=#{bizId}</otherwise>
+        </choose>
     </select>
 
     <insert id="insertAttachment" parameterType="com.ca.report.it.domain.QcAttachment" useGeneratedKeys="true" keyProperty="attId">
-        insert into qc_it_attachment (org_id, uploaded_by, biz_type, biz_id, field_key, file_name, file_path, file_size, mime, sha1)
-        values (#{orgId}, #{uploadedBy}, #{bizType}, #{bizId}, #{fieldKey}, #{fileName}, #{filePath}, #{fileSize}, #{mime}, #{sha1})
+        insert into qc_it_attachment (task_id,org_id, uploaded_by, biz_type, biz_id, field_key, file_name, file_path, file_size, mime, sha1)
+        values (#{taskId},#{orgId}, #{uploadedBy}, #{bizType}, #{bizId}, #{fieldKey}, #{fileName}, #{filePath}, #{fileSize}, #{mime}, #{sha1})
     </insert>
 
     <update id="linkAttachments">
         update qc_it_attachment set biz_type = #{bizType}, biz_id = #{bizId}
-        where att_id in
+        where biz_type='submission' and biz_id=0 and att_id in
         <foreach collection="attIds" item="attId" open="(" separator="," close=")">#{attId}</foreach>
     </update>
+
+    <insert id="referenceAttachment">
+        insert into qc_it_submission_attachment(sub_id,att_id,field_key) values(#{subId},#{attId},#{fieldKey})
+    </insert>
 </mapper>

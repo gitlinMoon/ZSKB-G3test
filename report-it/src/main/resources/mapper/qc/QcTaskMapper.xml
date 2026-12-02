@@ -4,6 +4,17 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ca.report.it.mapper.QcTaskMapper">
 
+    <!-- Shared work-list priority. submissionAlias is a fixed include property, never request input. -->
+    <sql id="workPriorityOrder">
+        order by t.org_id asc,
+                 case t.status
+                     when '待填报' then 0 when '待重报' then 1
+                     when '待复核' then 2 when '已提交' then 3
+                     when '已计分' then 4 when '已逾期' then 5
+                     else 6 end asc,
+                 t.due_date asc, ${submissionAlias}.submitted_time desc, t.task_id asc
+    </sql>
+
     <sql id="taskSelect">
         select t.task_id, t.org_id, t.item_id, t.form_id, t.period_key, t.batch, t.due_date,
                t.remind_at, t.status, t.assignee_id, t.create_time, t.row_revision,
@@ -31,7 +42,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="params.endDue != null and params.endDue != ''"> and t.due_date &lt;= #{params.endDue}</if>
             <if test="assigneeId != null"> and t.assignee_id = #{assigneeId}</if>
         </where>
-        order by t.due_date desc, o.org_code, i.no, t.task_id
+        <include refid="workPriorityOrder"><property name="submissionAlias" value="s"/></include>
     </select>
 
     <select id="selectTaskYears" resultType="String">

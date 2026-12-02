@@ -31,7 +31,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="orgCode != null and orgCode != ''"> and o.org_code like concat('%', #{orgCode}, '%')</if>
             <if test="itemCode != null and itemCode != ''"> and i.code like concat('%', #{itemCode}, '%')</if>
         </where>
-        order by s.submitted_time desc, s.sub_id desc
+        <include refid="com.ca.report.it.mapper.QcTaskMapper.workPriorityOrder"><property name="submissionAlias" value="s"/></include>
     </select>
 
     <select id="selectSubmissionReviews" resultType="map">

@@ -1,5 +1,9 @@
 # 2026-12-02 修复检查
 
+任务、提醒和复核列表统一排序：机构主键org_id升序→待填报/待重报/待复核/已提交/已计分/已逾期→截止日期升序→当前轮提交时间降序（无提交时间置后）→task_id升序；同任务多条提醒再按message_id降序。共享MyBatis SQL片段，别名是固定include参数，不接受请求输入。排序在分页前执行，未改变状态或截止判断。
+
+运行`./tools/verification/run-service-probe.ps1 -Probe WorkPriorityProbe`：9项真实Spring/MySQL/Controller检查，覆盖两个机构、全部状态、未知状态兜底、截止先于提交时间、空时间、相同时刻稳定顺序、当前轮排序及任务/消息分页无重复。39条任务及关联材料/复核/提醒均外层事务回滚，验收列表不留下自动夹具；结果.local/work-priority-results-20261202.json。
+
 最新验收环境已按用户确认清理自动回归数据，保留task458/459两条页面演示及历史。清理前完整备份、删除清单和精确扣分移除记录在.local/before-usability-cleanup-20261202.sql及usability-cleanup-manifest-20261202.json。不要直接重跑下列旧SubmissionVersionProbe/ReturnMessageProbe主流程：它们会创建持久测试任务，需独立备份、明确授权并在结束后清理，不能再留入用户验收列表；其历史结果不因清理失效，但旧夹具ID/期间不再保证存在，browser-finalize已不可重复运行。
 
 本次使用`./tools/verification/run-service-probe.ps1 -Probe UsabilityProbe`，21项真实服务/事务检查全部通过，所有修改在外层事务回滚，不新增任务/提交/提醒。覆盖重算权限、QC管理员与系统超级管理员区分、配置读写权限、启停/编辑持久化、两位输入和部门唯一绑定、规则文字所需字段、材料期间显示及清理结果。首次因夹具硬编码MMSQ表单F_P1失败，读取实际F_MMSQ后复验通过，业务代码未为用例改动，失败日志保留。

@@ -13,7 +13,8 @@
                rd.read_time as readTime, t.org_id as orgId,t.assignee_id as assigneeId,
                t.period_key as periodKey,t.batch,t.status as taskStatus,t.due_date as dueDate,
                i.code as itemCode,i.name as itemName,o.org_name as orgName,
-               source.version_no as sourceVersion,latest.version_no as latestVersion,latest.status as latestStatus
+               source.version_no as sourceVersion,latest.version_no as latestVersion,latest.status as latestStatus,
+               latest.submitted_time as submittedTime
         from qc_it_task_message m
         join qc_it_task t on t.task_id=m.task_id
         join qc_it_review r on r.review_id=m.review_id
@@ -30,7 +31,7 @@
             <if test="assigneeId != null">and t.assignee_id=#{assigneeId}</if>
             <if test="unread == true">and rd.message_id is null</if>
         </where>
-        order by m.message_id desc
+        <include refid="com.ca.report.it.mapper.QcTaskMapper.workPriorityOrder"><property name="submissionAlias" value="latest"/></include>, m.message_id desc
     </select>
     <select id="selectMessage" resultType="map">
         <include refid="messageSelect"/> where m.message_id=#{messageId}

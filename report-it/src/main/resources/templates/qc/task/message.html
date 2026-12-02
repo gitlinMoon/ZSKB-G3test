@@ -4,7 +4,7 @@
 <body class="gray-bg">
 <div class="container-div"><div class="row">
     <div class="col-sm-12 search-collapse">
-        <p>这里显示材料打回及补正进度。是否需要处理以“当前进度”为准，重报和复核后自动更新，无须手动确认。</p>
+        <p>这里显示材料打回及补正进度。按机构ID、任务状态、截止日期及最近提交时间排列。是否需要处理以“当前进度”为准，重报和复核后自动更新，无须手动确认。</p>
     </div>
     <div class="col-sm-12 select-table table-striped"><table id="bootstrap-table"></table></div>
 </div></div>
@@ -23,6 +23,8 @@ $(function() {
         {field:'correctionRequirement',title:'补正要求',escape:true},
         {field:'deductAmount',title:'本轮扣分'},
         {field:'progress',title:'当前进度',escape:true},
+        {field:'dueDate',title:'截止日期',formatter:function(v){return v?esc(String(v).substring(0,10)):'-';}},
+        {field:'submittedTime',title:'最近提交时间',formatter:function(v){return v?esc(String(v).replace('T',' ').substring(0,16)):'-';}},
         {field:'createTime',title:'提醒时间',formatter:esc},
         {title:'操作',formatter:function(v,r){
             return '<a class="btn btn-info btn-xs" onclick="openTask('+r.messageId+','+r.taskId+','+r.canSubmit+')">'+(r.canSubmit?'补正填报':'查看当前材料')+'</a>';

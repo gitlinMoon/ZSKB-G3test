@@ -108,12 +108,14 @@ public final class QcFormValidator
         checkCount(values, "bgbd_chk", "bgbd_chg", "抽查数不能大于季度变更数");
     }
 
-    /** 仅执行交接表单已明确写出的条件必传，不从提示文字推断其他规则。 */
+    /**
+     * 仅执行未与现有评分规则冲突的条件必传。
+     * RQJS缺培训记录由cond_missing扣分，不能在提交前拦截。
+     */
     public static boolean conditionalRequired(String key, JSONObject values, QcTask task)
     {
         switch (key)
         {
-            case "rqjs_train": return Boolean.TRUE.equals(values.get("rqjs_major"));
             case "pldc_ledger": return positive(values.get("pldc_cnt"));
             case "dwtg_ledger": return positive(values.get("dwtg_out")) || positive(values.get("dwtg_auth"));
             case "dwtg_audit": return task.getBatch() != null && task.getBatch().contains("审计");

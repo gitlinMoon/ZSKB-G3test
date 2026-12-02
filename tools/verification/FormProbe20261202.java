@@ -39,7 +39,12 @@ public class FormProbe20261202 {
         s=form("F_MM");v=valid(s);v.put("batch_type","invented");reject("unknown select option rejected",s,v,task("MM","普通批"));
         s=form("F_YSXM");v=valid(s);v.put("rows",JSONArray.of(JSONArray.of("one")));reject("table width mismatch rejected",s,v,task("YSXM","年初预算"));
         v=valid(s);v.put("rows",JSONArray.of(JSONArray.of(" ","","")));reject("blank table row rejected",s,v,task("YSXM","年初预算"));
-        s=JSON.parseObject(QcFormUtils.filterForItem(form("F_P1").toJSONString(),5));v=valid(s);v.put("rqjs_major",true);v.remove("rqjs_train");reject("major change requires training evidence",s,v,task("RQJS","季度"));
+        s=JSON.parseObject(QcFormUtils.filterForItem(form("F_P1").toJSONString(),5));v=valid(s);v.put("rqjs_major",true);v.remove("rqjs_train");
+        final var roleSchema=s;final var roleValues=v;
+        ok("missing major-change training reaches scoring instead of blocking submit",()->QcFormValidator.validate(roleSchema,roleValues,task("RQJS","季度")));
+        v=valid(s);v.put("rqjs_major",true);v.put("rqjs_train",new JSONArray());final var emptyTraining=v;
+        ok("empty major-change training reaches scoring",()->QcFormValidator.validate(roleSchema,emptyTraining,task("RQJS","季度")));
+        v=valid(s);v.put("rqjs_major",true);v.put("rqjs_train",JSONArray.of("1"));reject("provided training evidence still validates attachment IDs",s,v,task("RQJS","季度"));
         s=JSON.parseObject(QcFormUtils.filterForItem(form("F_P4").toJSONString(),20));v=valid(s);v.put("pldc_cnt",1);v.remove("pldc_ledger");reject("nonzero export requires ledger",s,v,task("PLDC","季度"));
         v=valid(s);v.remove("pldc_ledger");final var zeroSchema=s;final var zeroValues=v;ok("zero declaration allows missing optional ledger",()->QcFormValidator.validate(zeroSchema,zeroValues,task("PLDC","季度")));
         s=JSON.parseObject(QcFormUtils.filterForItem(form("F_P4").toJSONString(),21));v=valid(s);v.remove("dwtg_audit");reject("annual audit task requires audit attachment",s,v,task("DWTG","年度审计"));

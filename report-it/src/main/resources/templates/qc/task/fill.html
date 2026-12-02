@@ -86,7 +86,9 @@
 	function control(f) {
 		var v = window._values[f.key];
 		var req = f.required ? '<span class="req">*</span>' : '';
-		var tip = f.tip ? '<div class="qc-tip">' + esc(f.tip) + '</div>' : '';
+		var tipText = f.key === 'rqjs_train' && !f.required
+			? '有重大权限变化时应上传；缺少记录将按评分规则扣分。' : f.tip;
+		var tip = tipText ? '<div class="qc-tip">' + esc(tipText) + '</div>' : '';
 		var html = '<div class="qc-field" data-key="' + f.key + '" data-type="' + f.type + '"><label>' + esc(f.label) + req + '</label>';
 		switch (f.type) {
 			case 'text': case 'number': case 'date':

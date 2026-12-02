@@ -13,7 +13,6 @@ import com.alibaba.fastjson2.JSONObject;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.ShiroUtils;
 import com.ca.report.it.domain.QcFormDef;
-import com.ca.report.it.domain.QcOrg;
 import com.ca.report.it.domain.QcSubmission;
 import com.ca.report.it.domain.QcTask;
 import com.ca.report.it.mapper.QcAttachmentMapper;
@@ -21,6 +20,7 @@ import com.ca.report.it.mapper.QcFormDefMapper;
 import com.ca.report.it.mapper.QcSubmissionMapper;
 import com.ca.report.it.mapper.QcTaskMapper;
 import com.ca.report.it.util.QcFormUtils;
+import com.ca.report.it.util.QcFormValidator;
 
 /**
  * 填报与提交 Service 实现
@@ -116,6 +116,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
             throw new ServiceException("任务当前状态「" + task.getStatus() + "」不允许提交");
         }
         QcFormDef form = formMapper.selectFormById(task.getFormId());
+        if (form == null) { throw new ServiceException("表单定义不存在，请刷新后重试"); }
         JSONObject values;
         try
         {
@@ -127,7 +128,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         }
         // 合并包表单按事项过滤，校验与附件推导只针对本节字段
         JSONObject fj = JSON.parseObject(QcFormUtils.filterForItem(form.getFormJson(), task.getItemNo()));
-        validateRequired(fj, values);
+        QcFormValidator.validate(fj, values, task);
 
         QcSubmission sub = submissionMapper.selectSubmissionByTaskId(taskId);
         for (Object fo : fj.getJSONArray("fields"))
@@ -224,43 +225,8 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
     private QcTask checkReadable(Long taskId)
     {
         QcTask task = taskMapper.selectTaskById(taskId);
-        if (task == null)
-        {
-            throw new ServiceException("任务不存在");
-        }
-        if (!scopeService.isGroupAdmin())
-        {
-            QcOrg org = scopeService.currentOrg();
-            if (org == null || !org.getOrgId().equals(task.getOrgId()))
-            {
-                throw new ServiceException("无权访问其他机构任务");
-            }
-        }
+        scopeService.checkTaskAccess(task);
         return task;
     }
 
-    /** 服务端必填校验：required=true 的字段值非空（photo/file 为非空数组） */
-    private void validateRequired(JSONObject fj, JSONObject values)
-    {
-        List<String> missing = new ArrayList<>();
-        for (Object fo : fj.getJSONArray("fields"))
-        {
-            JSONObject field = (JSONObject) fo;
-            if (!Boolean.TRUE.equals(field.getBoolean("required")))
-            {
-                continue;
-            }
-            Object v = values.get(field.getString("key"));
-            boolean empty = (v == null) || (v instanceof JSONArray && ((JSONArray) v).isEmpty())
-                    || (v instanceof String && ((String) v).isEmpty());
-            if (empty)
-            {
-                missing.add(field.getString("label"));
-            }
-        }
-        if (!missing.isEmpty())
-        {
-            throw new ServiceException("必填项未填：" + String.join("、", missing));
-        }
-    }
 }

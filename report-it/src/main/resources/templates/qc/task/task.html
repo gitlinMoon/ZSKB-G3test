@@ -160,7 +160,7 @@
         });
 
         function openFill(taskId, readonly) {
-            $.modal.openTab("质控填报", prefix + "/fill/" + taskId + (readonly ? "?readonly=1" : ""));
+            $.modal.openTab("质控填报", prefix + (readonly ? "/view/" : "/fill/") + taskId);
         }
     </script>
 </body>

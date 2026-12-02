@@ -1,0 +1,19 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const html=fs.readFileSync('report-it/src/main/resources/templates/qc/task/fill.html','utf8');
+const task=fs.readFileSync('report-it/src/main/resources/templates/qc/task/task.html','utf8');
+function block(source,start){let from=source.indexOf(start);assert(from>=0,start);let brace=source.indexOf('{',from),depth=0;for(let i=brace;i<source.length;i++){if(source[i]==='{')depth++;if(source[i]==='}'&&!--depth)return source.slice(from,i+1);}throw Error(start);}
+let passed=0;
+function fixture(){let calls=[],modal=[],success=[],files={},rendered=0,button={disabled:false};let c={window:null,readOnly:false,submitting:false,pendingUploads:0,attIdsByField:files,ctx:'/',_taskId:7,collect:()=>({missing:[],values:{x:1}}),document:{getElementById:()=>button},FormData:class{append(){}},renderFiles:()=>rendered++,$:{ajax:x=>calls.push(x),modal:{msgError:x=>modal.push(x),msgWarning:x=>modal.push(x)},operate:{successTabCallback:x=>success.push(x)}}};c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync('report-it/src/main/resources/static/qc/js/review-feedback.js','utf8'),c);vm.runInContext(block(html,'window.submitForm = function'),c);vm.runInContext(block(html,'function uploadOne'),c);return {c,calls,modal,success,files,button,rendered:()=>rendered};}
+function test(name,f){f();passed++;console.log('PASS '+name);}
+test('submit business failure preserves page and releases busy state',()=>{let t=fixture();t.c.submitForm();assert(t.button.disabled);t.calls[0].success({code:500,msg:'bad <path>'});t.calls[0].complete();assert.equal(t.success.length,0);assert.equal(t.c.submitting,false);assert(!t.button.disabled);assert.equal(t.modal[0],'bad &lt;path&gt;');});
+test('submit business success invokes framework refresh and close',()=>{let t=fixture();t.c.submitForm();t.calls[0].success({code:0,data:{taskStatus:'已计分'}});assert.equal(t.success.length,1);assert(t.success[0].msg.includes('自动判分'));});
+test('upload in progress blocks submit',()=>{let t=fixture();t.c.pendingUploads=1;t.c.submitForm();assert.equal(t.calls.length,0);});
+test('duplicate submit blocked during pending request',()=>{let t=fixture();t.c.submitForm();t.c.submitForm();assert.equal(t.calls.length,1);});
+test('read-only submit blocked',()=>{let t=fixture();t.c.readOnly=true;t.c.submitForm();assert.equal(t.calls.length,0);});
+test('upload business failure never creates phantom attachment',()=>{let t=fixture();t.c.uploadOne({}, {key:'file'}, {});t.calls[0].success({code:500,msg:'denied'});t.calls[0].complete();assert.equal(t.c.pendingUploads,0);assert.equal(t.rendered(),0);assert.equal(t.files.file,undefined);});
+test('upload success renders only actual attachment',()=>{let t=fixture();t.c.uploadOne({}, {key:'file'}, {});t.calls[0].success({code:0,attId:4,url:'/qc/task/att/4',fileName:'fixture.txt'});t.calls[0].complete();assert.equal(t.files.file[0].attId,4);assert.equal(t.rendered(),1);});
+test('malformed success response never creates attachment',()=>{let t=fixture();t.c.uploadOne({}, {key:'file'}, {});t.calls[0].success({code:0});assert.equal(t.rendered(),0);assert.equal(t.modal.length,1);});
+test('transport failure never refreshes or closes',()=>{let t=fixture();t.c.submitForm();t.calls[0].error({status:403});t.calls[0].complete();assert.equal(t.success.length,0);assert(t.modal[0].includes('登录'));assert.equal(t.calls[0].dataType,'json');});
+test('view and fill buttons route to distinct server entries',()=>{let paths=[],c={prefix:'/qc/task',$:{modal:{openTab:(name,url)=>paths.push(url)}}};vm.createContext(c);vm.runInContext(block(task,'function openFill'),c);c.openFill(42,true);c.openFill(42,false);assert.deepEqual(paths,['/qc/task/view/42','/qc/task/fill/42']);});
+fs.writeFileSync('.local/form-feedback-results-20261202.json',JSON.stringify({passed,scope:'Actual template function branches, DOM and network mocked'},null,2));
+console.log('SUMMARY '+passed+' passed');

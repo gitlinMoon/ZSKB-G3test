@@ -120,8 +120,19 @@ public class QcTaskController extends BaseController
     @ResponseBody
     public AjaxResult submit(@RequestBody Map<String, Object> body)
     {
-        Long taskId = Long.valueOf(String.valueOf(body.get("taskId")));
-        String valuesJson = String.valueOf(body.get("valuesJson"));
+        Long taskId;
+        try
+        {
+            taskId = new java.math.BigDecimal(String.valueOf(body == null ? null : body.get("taskId"))).longValueExact();
+            if (taskId <= 0) { throw new NumberFormatException(); }
+        }
+        catch (ArithmeticException | NumberFormatException e)
+        {
+            throw new com.ruoyi.common.exception.ServiceException("请选择有效的填报任务");
+        }
+        if (!(body.get("valuesJson") instanceof String) || ((String) body.get("valuesJson")).isBlank())
+        { throw new com.ruoyi.common.exception.ServiceException("请填写有效的表单数据"); }
+        String valuesJson = (String) body.get("valuesJson");
         return AjaxResult.success(submissionService.submit(taskId, valuesJson));
     }
 

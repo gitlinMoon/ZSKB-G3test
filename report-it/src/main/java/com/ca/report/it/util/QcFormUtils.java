@@ -5,6 +5,7 @@ import java.util.Set;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.ruoyi.common.exception.ServiceException;
 
 /**
  * 合并包表单工具：按事项序号过滤出对应的节
@@ -61,6 +62,6 @@ public class QcFormUtils
             out.put("section_fields", oneSf);
             return out.toJSONString();
         }
-        return formJson;
+        throw new ServiceException("表单未配置当前事项，请联系管理员核对");
     }
 }

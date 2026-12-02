@@ -1,6 +1,5 @@
 package com.ca.report.it.service;
 
-import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -29,7 +28,9 @@ public class QcTaskServiceImpl implements IQcTaskService
     @Override
     public QcTask selectTaskById(Long taskId)
     {
-        return taskMapper.selectTaskById(taskId);
+        QcTask task = taskMapper.selectTaskById(taskId);
+        scopeService.checkTaskAccess(task);
+        return task;
     }
 
     /** 按登录人身份收敛查询范围 */
@@ -49,6 +50,7 @@ public class QcTaskServiceImpl implements IQcTaskService
             if (!scopeService.hasRole(QcScopeService.ROLE_LEADER))
             {
                 query.setAssigneeId(com.ruoyi.common.utils.ShiroUtils.getUserId());
+                if (!scopeService.hasRole(QcScopeService.ROLE_FILLER)) { query.setOrgId(-1L); }
             }
         }
     }

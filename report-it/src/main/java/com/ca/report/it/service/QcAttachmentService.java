@@ -47,7 +47,7 @@ public class QcAttachmentService
         }
         QcTask task = taskId == null ? null : taskMapper.selectTaskById(taskId);
         if (task == null) { throw new ServiceException("请选择有效的填报任务后上传"); }
-        checkOrg(task.getOrgId());
+        scopeService.checkTaskAccess(task);
         String baseDir = RuoYiConfig.getProfile() + "/qc/" + DateUtils.dateTimeNow("yyyyMM");
         String path = FileUploadUtils.upload(baseDir, file, ALLOWED);
         QcAttachment att = new QcAttachment();
@@ -77,6 +77,18 @@ public class QcAttachmentService
         Long orgId = linkedOrg(att);
         if (orgId == null) { throw new ServiceException("附件归属无法确认，请联系管理员核对"); }
         checkOrg(orgId);
+        if (att.getBizId() != null && att.getBizId() > 0)
+        {
+            if ("submission".equals(att.getBizType()))
+            {
+                var sub = submissionMapper.selectSubmissionById(att.getBizId());
+                scopeService.checkTaskAccess(sub == null ? null : taskMapper.selectTaskById(sub.getTaskId()));
+            }
+            else if ("zgzl".equals(att.getBizType()))
+            {
+                scopeService.checkLedgerAccess(zgzlMapper.selectZgzlById(att.getBizId()));
+            }
+        }
         if (att.getBizId() == null || att.getBizId() == 0L)
         {
             if (!ShiroUtils.getUserId().equals(att.getUploadedBy()))
@@ -117,6 +129,7 @@ public class QcAttachmentService
     /** 提交事务内锁定并检查附件，禁止不存在编号、跨机构和重挂他人材料。 */
     public void validateForSubmission(Long attId, QcTask task, Long subId, String fieldKey)
     {
+        scopeService.checkTaskAccess(task);
         QcAttachment att = attachmentMapper.selectAttachmentForUpdate(attId);
         if (att == null) { throw new ServiceException("附件不存在：" + attId); }
         boolean linked = att.getBizId() != null && att.getBizId() > 0;

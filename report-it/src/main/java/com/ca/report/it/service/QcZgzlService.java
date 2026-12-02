@@ -39,6 +39,11 @@ public class QcZgzlService
         {
             QcOrg org = scopeService.currentOrg();
             query.setOrgId(org == null ? -1L : org.getOrgId());
+            if (!scopeService.hasRole(QcScopeService.ROLE_LEADER))
+            {
+                query.setOwnerId(com.ruoyi.common.utils.ShiroUtils.getUserId());
+                if (!scopeService.hasRole(QcScopeService.ROLE_FILLER)) { query.setOrgId(-1L); }
+            }
         }
         return zgzlMapper.selectZgzlList(query);
     }

@@ -29,7 +29,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="periodKey != null and periodKey != ''"> and t.period_key like concat('%', #{periodKey}, '%')</if>
             <if test="params.beginDue != null and params.beginDue != ''"> and t.due_date &gt;= #{params.beginDue}</if>
             <if test="params.endDue != null and params.endDue != ''"> and t.due_date &lt;= #{params.endDue}</if>
-            <if test="assigneeId != null"> and (t.assignee_id = #{assigneeId} or t.assignee_id is null)</if>
+            <if test="assigneeId != null"> and t.assignee_id = #{assigneeId}</if>
         </where>
         order by t.due_date desc, o.org_code, i.no
     </select>

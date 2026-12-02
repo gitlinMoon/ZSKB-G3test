@@ -110,7 +110,7 @@
 					title: '提交状态',
 					align: 'center',
 					formatter: function(value, row, index) {
-						var map = {'已提交':'warning', '待复核':'danger', '复核通过':'success', '复核扣分':'primary'};
+						var map = {'已提交':'warning', '待复核':'danger', '复核通过':'success', '复核扣分':'primary', '已打回':'warning'};
 						return '<span class="label label-' + (map[value] || 'default') + '">' + value + '</span>';
 					}
 				},
@@ -126,7 +126,10 @@
 		            	actions.push('<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="viewSub(\'' + row.taskId + '\')"><i class="fa fa-eye"></i>查看</a> ');
 		            	if (row.subStatus === '已提交' || row.subStatus === '待复核') {
 		            		actions.push('<a class="btn btn-success btn-xs ' + confirmFlag + '" href="javascript:void(0)" onclick="doConfirm(\'' + row.subId + '\', \'通过\')"><i class="fa fa-check"></i>通过</a> ');
-		            		actions.push('<a class="btn btn-danger btn-xs ' + confirmFlag + '" href="javascript:void(0)" onclick="doDeduct(\'' + row.subId + '\')"><i class="fa fa-minus-circle"></i>扣分</a>');
+                            actions.push('<a class="btn btn-danger btn-xs ' + confirmFlag + '" href="javascript:void(0)" onclick="doDeduct(\'' + row.subId + '\')"><i class="fa fa-minus-circle"></i>扣分</a> ');
+                            if (row.canReturn) {
+                                actions.push('<a class="btn btn-warning btn-xs ' + confirmFlag + '" href="javascript:void(0)" onclick="doReturn(\'' + row.subId + '\')">打回补正</a>');
+                            }
 		            	}
 						return actions.join('');
 		            }
@@ -173,7 +176,7 @@
                     if (!reason) { $.modal.msgWarning('请填写扣分理由'); return; }
                     $.ajax({
                         url: ctx + 'qc/review/confirm', type: 'post', contentType: 'application/json',
-                        data: JSON.stringify({ subId: subId, conclusion: '扣分', deductAmount: parseFloat(amount), deductReason: reason }),
+                        data: JSON.stringify({ subId: subId, conclusion: '扣分', deductAmount: amount, deductReason: reason }),
                         dataType: 'json',
                         success: function(result) {
                             QcReviewFeedback.handle(result, function() {
@@ -185,10 +188,39 @@
                 }
             });
         }
+
+        function doReturn(subId) {
+            layer.open({type:1,area:['540px','90%'],title:'打回补正并裁定本轮分数',content:$('#returnTpl').html(),
+                btn:['裁定并打回','取消'],yes:function(index,layero) {
+                    var form=layero.find('#return-form');
+                    var reason=form.find('[name=returnReason]').val().trim();
+                    var requirement=form.find('[name=correctionRequirement]').val().trim();
+                    var amount=form.find('[name=deductAmount]').val();
+                    var deductReason=form.find('[name=deductReason]').val().trim();
+                    if(!reason || !requirement) { $.modal.msgWarning('请填写打回原因及补正要求'); return; }
+                    if(amount === '' || !isFinite(Number(amount)) || Number(amount)<0) { $.modal.msgWarning('请填写大于等于0的扣分值'); return; }
+                    if(Number(amount)>0 && !deductReason) { $.modal.msgWarning('扣分时请填写扣分理由'); return; }
+                    $.ajax({url:prefix+'/confirm',type:'post',contentType:'application/json',dataType:'json',
+                        data:JSON.stringify({subId:subId,conclusion:Number(amount)>0?'扣分':'通过',deductAmount:amount,
+                            deductReason:deductReason,returnForCorrection:true,returnReason:reason,correctionRequirement:requirement}),
+                        success:function(result){ QcReviewFeedback.handle(result,function(){
+                            layer.close(index); $.modal.msgSuccess('已裁定并发送补正提醒'); $.table.refresh();
+                        }); },error:QcReviewFeedback.handleError});
+                }});
+        }
+    </script>
+    <script type="text/html" id="returnTpl">
+        <div id="return-form" style="padding:16px 20px;">
+            <p>仅截止前可打回。本轮分数立即生效；补正重报后，在新裁定完成前保留本轮分数。</p>
+            <div class="form-group"><label>打回原因</label><textarea class="form-control" maxlength="1000" rows="2" name="returnReason"></textarea></div>
+            <div class="form-group"><label>补正要求</label><textarea class="form-control" maxlength="1000" rows="2" name="correctionRequirement"></textarea></div>
+            <div class="form-group"><label>本轮扣分值（不扣分填0）</label><input type="number" min="0" step="0.01" class="form-control" name="deductAmount" value="0"></div>
+            <div class="form-group"><label>扣分理由</label><textarea class="form-control" maxlength="512" rows="2" name="deductReason"></textarea></div>
+        </div>
     </script>
     <script type="text/html" id="deductTpl">
         <div id="deduct-form" style="padding:16px 20px;">
-            <div class="form-group"><label>扣分值</label><input type="number" step="0.1" min="0.1" class="form-control" name="deductAmount" placeholder="如 0.5"></div>
+            <div class="form-group"><label>扣分值</label><input type="number" step="0.01" min="0.01" class="form-control" name="deductAmount" placeholder="如 0.5"></div>
             <div class="form-group"><label>扣分理由</label><textarea class="form-control" rows="3" name="deductReason" placeholder="理由将进入年度得分明细"></textarea></div>
         </div>
     </script>

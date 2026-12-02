@@ -53,25 +53,25 @@
 				{
 					field: 'full_score',
 					title: '满分',
-					align: 'center'
+					align: 'center', formatter: scoreNumber
 				},
 				{
 					field: 'score',
 					title: '得分',
-					align: 'center'
+					align: 'center', formatter: scoreNumber
 				},
 				{
 					title: '扣分',
 					align: 'center',
 					formatter: function(value, row) {
-						return (parseFloat(row.full_score) - parseFloat(row.score)).toFixed(1);
+						return (parseFloat(row.full_score) - parseFloat(row.score)).toFixed(2);
 					}
 				},
 				{
 					title: '得分率',
 					align: 'center',
 					formatter: function(value, row) {
-						var rate = parseFloat(row.full_score) == 0 ? 0 : (parseFloat(row.score) / parseFloat(row.full_score) * 100).toFixed(1);
+						var rate = parseFloat(row.full_score) == 0 ? 0 : (parseFloat(row.score) / parseFloat(row.full_score) * 100).toFixed(2);
 						return rate + '%';
 					}
 				},
@@ -104,6 +104,10 @@
             location.href = prefix + "/export?year=" + currentYear();
         }
 
+        function scoreNumber(value) { return value == null ? '-' : Number(value).toFixed(2); }
+        function scoreEscape(value) {
+            return String(value == null ? '' : value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+        }
         function showDetail(orgId, orgCode) {
             $.ajax({ url: prefix + '/detail', type: 'post', contentType: 'application/json',
                 data: JSON.stringify({ year: parseInt(currentYear()), orgId: orgId }),
@@ -120,17 +124,17 @@
                             try {
                                 var arr = r.deduct_json ? JSON.parse(r.deduct_json) : [];
                                 $.each(arr, function(j, e) {
-                                    reasons.push('[' + (e.period || '') + ']' + (e.reason || '') + ' −' + e.points + '分');
+                                    reasons.push(scoreEscape('[' + (e.period || '') + ']' + (e.reason || '') + ' −' + scoreNumber(e.points) + '分'));
                                 });
                             } catch (err) {}
-                            html += '<tr><td>' + (r.item_code || '') + '</td><td>' + (r.item_name || '') + '</td>' +
-                                '<td>' + (r.full_score || '') + '</td><td>' + (r.final_score || '') + '</td>' +
+                            html += '<tr><td>' + scoreEscape(r.item_code) + '</td><td>' + scoreEscape(r.item_name) + '</td>' +
+                                '<td>' + scoreNumber(r.full_score) + '</td><td>' + scoreNumber(r.final_score) + '</td>' +
                                 '<td>' + (reasons.length ? reasons.join('<br>') : '—') + '</td></tr>';
                         });
                         html += '</tbody></table>';
                     }
                     html += '</div>';
-                    layer.open({ type: 1, area: ['760px', '620px'], title: orgCode + ' 得分明细（' + currentYear() + '年度）', content: html });
+                    layer.open({ type: 1, area: ['760px', '90%'], title: scoreEscape(orgCode) + ' 得分明细（' + currentYear() + '年度）', content: html });
                 },
                 error: function(xhr) { $.modal.msgError(xhr.responseJSON && xhr.responseJSON.msg ? xhr.responseJSON.msg : '查询失败'); }
             });

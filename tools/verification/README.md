@@ -7,12 +7,18 @@
 
 隔离Spring/MySQL权限验证另保存在`.local/ScopeProbe20261202.java`，只能对指定verify库运行；测试副本不覆盖，当前44项中42通过，V17/V18为仍未处理的原库100分/精度方向。浏览器测试仅写隔离库。
 
-候选`sql/qc_score_precision_20261202.sql`在独立副本验证过，尚未应用原库，也未完成Java/页面精度统一。执行前须参考工作区outputs中的迁移方案核对旧分范围；不要把“SQL存在”当作升级已完成。
+候选`sql/qc_score_precision_20261202.sql`已在migration和closeout_v2两个保留副本应用，Java评分统一两位、复核输入拒绝超过两位，未应用原库。MMSQ当前定义3.00、总分100；不批量重算旧年度结果，旧MMSQ2.50保持不变。Q02展示和新导出仍后排。
 
 `SubmissionVersionProbe.java`是本轮提交版本的真实Spring/MySQL回归，限定连接保留库`ca_report_verify_20261202_closeout_v2`，依赖其中既有verify_a_filler/verify_a_other/verify_a_leader/qc_local_admin夹具。先备份并仅在该测试库执行一次`sql/qc_submission_versions_20261202.sql`；原库未迁移。每次运行使用独立期间键，不覆盖旧测试，临时修改的QDB表单和年度截止参数在finally恢复。测试覆盖版本/快照、附件引用、请求防重、陈旧页面、撤回/复核竞争、有效分替换、逾期补交、权限及Controller分页；最新38项全部通过，输出`.local/submission-version-results-20261202.json`。
 
 编译/运行方式与FormProbe一致，额外加入所有应用模块target/classes及解包依赖；排除依赖目录中的report-it、ruoyi-common、ruoyi-system旧jar，避免重复Mapper。设置QC_LOG_PATH为工作区内独立日志目录。服务身份为Shiro测试Subject；分页用ServletRequest夹具和真实Controller/服务/SQL，不替代浏览器登录过滤链。
 
-新结构需要配套新程序；多轮数据写入后不能直接切回旧jar连接同一库。原库切换前必须备份并核对年度截止配置，旧记录无法恢复的表单/规则快照保持NULL。单项版本底座不代表合并包、打回提醒、开放期排程或邮件收报已完成。
+新结构需要配套新程序；多轮数据写入后不能直接切回旧jar连接同一库。原库切换前必须备份并核对年度截止配置，旧记录无法恢复的表单/规则快照保持NULL。单项版本及打回提醒不代表合并包、开放期排程或邮件收报已完成。
 
 迁移同时对齐旧A类“任务已计分、提交仍已提交、无人工裁定”记录为自动计分，避免误当待审；材料和分数不改，快照仍NULL。使用`SubmissionVersionProbe --legacy-only`单独验证旧自动计分记录可在期限内重报且不可作为待审再次裁定，2项通过；不覆盖上述38项结果文件。
+
+`ReturnMessageProbe.java`复用既有测试身份、上传和版本夹具，仅连接保留closeout_v2。须先在该测试库备份并执行`qc_return_messages_20261202.sql`及精度迁移。31项检查覆盖打回必填/权限/截止、0.25精度、裁定和消息事务、已读隔离、转派、重报撤回进度、分数替换、并发和消息/复核分页。运行`./tools/verification/run-service-probe.ps1 -Probe ReturnMessageProbe`，结果`.local/return-message-results-20261202.json`。
+
+同脚本可用`-Probe SubmissionVersionProbe`或加`-ProbeArguments @('--legacy-only')`。依赖已解包的`.local/verification-runtime/BOOT-INF/lib`，排除旧应用模块jar；所有应用模块优先使用当前target/classes。`return-feedback-check.cjs`执行真实复核/提醒/分数模板函数的11项检查（含失败保留、两位格式与扣分理由转义），DOM和网络为夹具；弹窗高度还需若依页签内浏览器实测。
+
+`ReturnMessageProbe --browser-finalize`仅用于本次已存在的`2026-verify-browser-submit`夹具：核对第4轮待审和原0.25仍生效，再由真实复核服务裁定通过。输出独立browser-finalize结果，不冒充第二次管理员浏览器操作，也不重复运行此一次性步骤。

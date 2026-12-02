@@ -47,12 +47,11 @@ public class QcReviewController extends BaseController
                               @RequestParam(value = "orgCode", required = false) String orgCode,
                               @RequestParam(value = "itemCode", required = false) String itemCode)
     {
-        startPage();
         Map<String, Object> query = new HashMap<>();
         query.put("q", q);
         query.put("orgCode", orgCode);
         query.put("itemCode", itemCode);
-        List<Map<String, Object>> list = reviewService.selectReviewList(query);
+        List<Map<String, Object>> list = reviewService.selectReviewPage(query);
         return getDataTable(list);
     }
 
@@ -83,7 +82,13 @@ public class QcReviewController extends BaseController
         }
         String deductReason = body.get("deductReason") == null ? null : String.valueOf(body.get("deductReason"));
         String comment = body.get("comment") == null ? null : String.valueOf(body.get("comment"));
-        reviewService.confirm(subId, conclusion, deductAmount, deductReason, comment);
+        Object returnFlag = body.get("returnForCorrection");
+        if (returnFlag != null && !(returnFlag instanceof Boolean))
+        { throw new ServiceException("打回标记格式错误"); }
+        reviewService.confirm(subId, conclusion, deductAmount, deductReason, comment,
+            Boolean.TRUE.equals(returnFlag),
+            body.get("returnReason") == null ? null : String.valueOf(body.get("returnReason")),
+            body.get("correctionRequirement") == null ? null : String.valueOf(body.get("correctionRequirement")));
         return AjaxResult.success();
     }
 }

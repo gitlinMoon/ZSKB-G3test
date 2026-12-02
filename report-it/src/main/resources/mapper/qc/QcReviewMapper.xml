@@ -5,13 +5,15 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 <mapper namespace="com.ca.report.it.mapper.QcReviewMapper">
 
     <insert id="insertReview" parameterType="com.ca.report.it.domain.QcReview" useGeneratedKeys="true" keyProperty="reviewId">
-        insert into qc_it_review (sub_id, reviewer_id, conclusion, deduct_amount, deduct_reason, comment)
-        values (#{subId}, #{reviewerId}, #{conclusion}, #{deductAmount}, #{deductReason}, #{comment})
+        insert into qc_it_review (sub_id, reviewer_id, conclusion, deduct_amount, deduct_reason, comment,
+                                  return_for_correction, return_reason, correction_requirement)
+        values (#{subId}, #{reviewerId}, #{conclusion}, #{deductAmount}, #{deductReason}, #{comment},
+                #{returnForCorrection}, #{returnReason}, #{correctionRequirement})
     </insert>
 
     <select id="selectReviewList" parameterType="map" resultType="map">
         select s.sub_id as subId, s.status as subStatus, s.submit_source as submitSource, s.submitted_time as submittedTime,
-               t.task_id as taskId, t.period_key as periodKey, t.batch, t.status as taskStatus,
+               t.task_id as taskId, t.period_key as periodKey, t.batch, t.status as taskStatus, t.due_date as dueDate,
                o.org_code as orgCode, o.org_name as orgName, i.code as itemCode, i.name as itemName, i.auto_level as autoLevel, i.score as itemScore,
                u.user_name as submitterName
         from qc_it_submission s
@@ -24,17 +26,19 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <choose>
                 <when test="q != null and q == 'pending'"> and s.status = '待复核'</when>
                 <when test="q != null and q == 'sampled'"> and i.auto_level = 'B' and s.status in ('已提交','待复核')</when>
-                <when test="q != null and q == 'done'"> and s.status in ('复核通过', '复核扣分')</when>
+                <when test="q != null and q == 'done'"> and s.status in ('复核通过', '复核扣分', '已打回')</when>
             </choose>
             <if test="orgCode != null and orgCode != ''"> and o.org_code like concat('%', #{orgCode}, '%')</if>
             <if test="itemCode != null and itemCode != ''"> and i.code like concat('%', #{itemCode}, '%')</if>
         </where>
-        order by s.submitted_time desc
+        order by s.submitted_time desc, s.sub_id desc
     </select>
 
     <select id="selectSubmissionReviews" resultType="map">
         select r.conclusion,r.deduct_amount as deductAmount,r.deduct_reason as deductReason,
-               r.comment,r.review_time as reviewTime,u.user_name as reviewerName
+               r.comment,r.review_time as reviewTime,u.user_name as reviewerName,
+               r.return_for_correction as returnForCorrection,r.return_reason as returnReason,
+               r.correction_requirement as correctionRequirement
         from qc_it_review r left join sys_user u on u.user_id=r.reviewer_id
         where r.sub_id=#{subId} order by r.review_id
     </select>

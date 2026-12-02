@@ -54,6 +54,11 @@
 		<p>扣分：<span th:text="${r['deductAmount']}"></span>；复核人：<span th:text="${r['reviewerName']}"></span></p>
 		<p th:if="${r['deductReason'] != null}" th:text="${r['deductReason']}"></p>
 		<p th:if="${r['comment'] != null}" th:text="${r['comment']}"></p>
+        <div th:if="${r['returnReason'] != null}">
+            <strong>本轮已打回，需补正重报</strong>
+            <p>打回原因：<span th:text="${r['returnReason']}"></span></p>
+            <p>补正要求：<span th:text="${r['correctionRequirement']}"></span></p>
+        </div>
 	</div>
 	<div class="qc-toolbar">
 		<button class="btn btn-default" onclick="backToList()">返 回</button>

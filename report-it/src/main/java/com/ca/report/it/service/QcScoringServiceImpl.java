@@ -200,7 +200,7 @@ public class QcScoringServiceImpl implements IQcScoringService
                     return null;
                 }
                 BigDecimal ratio = num.divide(den, 4, RoundingMode.HALF_UP);
-                BigDecimal points = fullScore.multiply(BigDecimal.ONE.subtract(ratio)).setScale(1, RoundingMode.HALF_UP);
+                BigDecimal points = fullScore.multiply(BigDecimal.ONE.subtract(ratio)).setScale(2, RoundingMode.HALF_UP);
                 if (points.compareTo(BigDecimal.ZERO) > 0)
                 {
                     return deductEntry(period, batch, c.getString("desc") + "（比率" + ratio + "）", points);
@@ -271,7 +271,7 @@ public class QcScoringServiceImpl implements IQcScoringService
             return null;
         }
         String periodKey = year + "年聚合";
-        return deductEntry(periodKey, "年度", yearRule.getString("desc"), per.multiply(missing).setScale(1, RoundingMode.HALF_UP));
+        return deductEntry(periodKey, "年度", yearRule.getString("desc"), per.multiply(missing).setScale(2, RoundingMode.HALF_UP));
     }
 
     /** HFTL 年度内两次演练日期间隔校验，不足 min 个月返回 false 转人工认定 */
@@ -359,7 +359,7 @@ public class QcScoringServiceImpl implements IQcScoringService
             e.put("type", type);
             arr.add(e);
         }
-        BigDecimal finalScore = item.getScore().subtract(sumDeducts(arr.toJSONString())).max(BigDecimal.ZERO).setScale(1, RoundingMode.HALF_UP);
+        BigDecimal finalScore = item.getScore().subtract(sumDeducts(arr.toJSONString())).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
         if (sd == null)
         {
             sd = new QcScoreDetail();
@@ -412,7 +412,7 @@ public class QcScoringServiceImpl implements IQcScoringService
         e.put("points", points == null ? BigDecimal.ZERO : points);
         e.put("type", type);
         arr.add(e);
-        BigDecimal finalScore = item.getScore().subtract(sumDeducts(arr.toJSONString())).max(BigDecimal.ZERO).setScale(1, RoundingMode.HALF_UP);
+        BigDecimal finalScore = item.getScore().subtract(sumDeducts(arr.toJSONString())).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
         if (sd == null)
         {
             sd = new QcScoreDetail();
@@ -459,7 +459,7 @@ public class QcScoringServiceImpl implements IQcScoringService
             return;
         }
         sd.setDeductJson(arr.toJSONString());
-        sd.setFinalScore(item.getScore().subtract(sumDeducts(arr.toJSONString())).max(BigDecimal.ZERO).setScale(1, RoundingMode.HALF_UP));
+        sd.setFinalScore(item.getScore().subtract(sumDeducts(arr.toJSONString())).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP));
         scoreMapper.updateScoreDetail(sd);
     }
 
@@ -519,7 +519,7 @@ public class QcScoringServiceImpl implements IQcScoringService
             e.put("type", "ledger");
             arr.add(e);
         }
-        BigDecimal finalScore = item.getScore().subtract(sumDeducts(arr.toJSONString())).max(BigDecimal.ZERO).setScale(1, RoundingMode.HALF_UP);
+        BigDecimal finalScore = item.getScore().subtract(sumDeducts(arr.toJSONString())).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
         if (sd == null)
         {
             sd = new QcScoreDetail();

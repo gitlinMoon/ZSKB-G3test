@@ -62,7 +62,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <update id="updateAssignee">
         update qc_it_task set assignee_id = #{assigneeId}, row_revision=row_revision+1
-        where org_id = #{orgId} and item_id = #{itemId} and status in ('待填报', '已逾期')
+        where org_id = #{orgId} and item_id = #{itemId} and status in ('待填报', '已逾期', '待重报')
     </update>
 
     <update id="updateTaskStatus" parameterType="com.ca.report.it.domain.QcTask">

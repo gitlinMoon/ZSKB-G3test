@@ -58,4 +58,10 @@ public class QcSubmissionPolicy
         if (pastDue(task)) { throw new ServiceException("已过事项截止日期，不能撤回"); }
         if (!pending(latest)) { throw new ServiceException("仅待复核材料可以撤回"); }
     }
+
+    public void checkReturn(QcTask task)
+    {
+        checkAnnualDeadline(task);
+        if (pastDue(task)) { throw new ServiceException("已过事项截止日期，不能打回；请直接完成本轮复核裁定"); }
+    }
 }

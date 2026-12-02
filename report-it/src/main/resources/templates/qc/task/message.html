@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head><th:block th:include="include :: header('填报提醒')" /></head>
+<body class="gray-bg">
+<div class="container-div"><div class="row">
+    <div class="col-sm-12 search-collapse">
+        <form id="message-form"><div class="select-list"><ul>
+            <li>范围：<select name="unread"><option value="false">全部提醒</option><option value="true">未读提醒</option></select></li>
+            <li><a class="btn btn-primary btn-sm" onclick="$.table.search()">查询</a></li>
+        </ul></div></form>
+        <p>已读仅表示看过提醒。补正进度随材料重报和复核自动更新，无须负责人确认。</p>
+    </div>
+    <div class="col-sm-12 select-table table-striped"><table id="bootstrap-table"></table></div>
+</div></div>
+<th:block th:include="include :: footer" />
+<script th:src="@{/qc/js/review-feedback.js}"></script>
+<script th:inline="javascript">
+var prefix=ctx+'qc/message';
+function esc(v) { return $('<div>').text(v == null ? '' : String(v)).html(); }
+$(function() {
+    $.table.init({url:prefix+'/list',modalName:'填报提醒',columns:[
+        {field:'readTime',title:'阅读',formatter:function(v){return v?'已读':'<b>未读</b>';}},
+        {field:'orgName',title:'机构',escape:true},
+        {field:'itemName',title:'事项',escape:true},
+        {field:'periodKey',title:'期间',escape:true},
+        {field:'sourceVersion',title:'打回轮次'},
+        {field:'returnReason',title:'打回原因',escape:true},
+        {field:'correctionRequirement',title:'补正要求',escape:true},
+        {field:'deductAmount',title:'本轮扣分'},
+        {field:'progress',title:'当前进度',escape:true},
+        {field:'createTime',title:'提醒时间',formatter:esc},
+        {title:'操作',formatter:function(v,r){
+            return '<a class="btn btn-info btn-xs" onclick="openTask('+r.messageId+','+r.taskId+','+r.canSubmit+')">'+(r.canSubmit?'补正填报':'查看当前材料')+'</a> '+
+                '<a class="btn btn-default btn-xs" onclick="readMessage('+r.messageId+')">标为已读</a>';
+        }}]});
+});
+function readMessage(id,done) {
+    $.ajax({url:prefix+'/read/'+id,type:'post',dataType:'json',success:function(result){
+        QcReviewFeedback.handle(result,function(){ $.table.refresh(); if(done) done(); });
+    },error:QcReviewFeedback.handleError});
+}
+function openTask(id,taskId,canSubmit) {
+    readMessage(id,function(){ $.modal.openTab('补正材料',ctx+'qc/task/'+(canSubmit?'fill/':'view/')+taskId); });
+}
+</script>
+</body></html>

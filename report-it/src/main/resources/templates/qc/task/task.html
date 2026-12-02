@@ -45,6 +45,7 @@
 									<option value="已提交">已提交</option>
 									<option value="待复核">待复核</option>
 									<option value="已计分">已计分</option>
+                                    <option value="待重报">待重报</option>
 									<option value="已逾期">已逾期</option>
 								</select>
 							</li>
@@ -71,7 +72,8 @@
 
         var statusMap = {
             '待填报': ['qc-b-wait', '待填报'], '已提交': ['qc-b-a', '已提交'],
-            '待复核': ['qc-b-warn', '待复核'], '已计分': ['qc-b-ok', '已计分'], '已逾期': ['qc-b-warn', '已逾期']
+            '待复核': ['qc-b-warn', '待复核'], '已计分': ['qc-b-ok', '已计分'], '已逾期': ['qc-b-warn', '已逾期'],
+            '待重报': ['qc-b-warn', '待重报']
         };
         var levelMap = { 'A': ['qc-b-a', 'A 自动判分'], 'B': ['qc-b-b', 'B 集团抽验'], 'C': ['qc-b-c', 'C 现场检查'] };
 

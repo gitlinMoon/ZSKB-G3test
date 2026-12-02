@@ -20,6 +20,16 @@ public class QcReview implements Serializable
     private String deductReason;
     private String comment;
     private Date reviewTime;
+    private boolean returnForCorrection;
+    private String returnReason;
+    private String correctionRequirement;
+
+    public boolean isReturnForCorrection() { return returnForCorrection; }
+    public void setReturnForCorrection(boolean value) { returnForCorrection = value; }
+    public String getReturnReason() { return returnReason; }
+    public void setReturnReason(String value) { returnReason = value; }
+    public String getCorrectionRequirement() { return correctionRequirement; }
+    public void setCorrectionRequirement(String value) { correctionRequirement = value; }
 
     public Long getReviewId() { return reviewId; }
     public void setReviewId(Long reviewId) { this.reviewId = reviewId; }

@@ -116,7 +116,16 @@ public class SubmissionVersionProbe {
             other=number("select user_id from sys_user where login_name='verify_a_other'");
             admin=number("select user_id from sys_user where login_name='qc_local_admin'");
             submissions=context.getBean(IQcSubmissionService.class);reviews=context.getBean(IQcReviewService.class);scoring=context.getBean(IQcScoringService.class);
-            user(filler);long main=task("main",20),att=upload(main);String firstKey=key(),firstValues=material(att,8);
+            user(filler);
+            if(args.length==1&&"--legacy-only".equals(args[0])){
+                long legacyAuto=number("select min(s.sub_id) from qc_it_submission s join qc_it_task t on t.task_id=s.task_id where s.form_snapshot_json is null and s.status='自动计分' and t.assignee_id=? and t.due_date>=curdate()",filler);
+                long legacyTaskId=number("select task_id from qc_it_submission where sub_id=?",legacyAuto);
+                check("39 migrated automatic material remains resubmittable before deadline",()->Boolean.TRUE.equals(submissions.getFillData(legacyTaskId).get("canSubmit")));
+                user(admin);check("40 migrated automatic material cannot be reviewed as pending",()->denied(()->{reviews.confirm(legacyAuto,"通过",null,null,null);return true;}));
+                System.out.println("SUMMARY "+results.size()+" legacy checks passed");
+                return;
+            }
+            long main=task("main",20),att=upload(main);String firstKey=key(),firstValues=material(att,8);
             var first=submissions.submit(main,firstValues,firstKey,0L);long s1=((Number)first.get("subId")).longValue();
             check("01 B submission enters review with v1 and snapshots",()->"待复核".equals(first.get("taskStatus"))&&number("select version_no from qc_it_submission where sub_id=?",s1)==1&&text("select form_snapshot_json from qc_it_submission where sub_id=?",s1)!=null);
             check("02 identical retry returns existing version despite old revision",()->Boolean.TRUE.equals(submissions.submit(main,firstValues,firstKey,0L).get("replayed"))&&number("select count(*) from qc_it_submission where task_id=?",main)==1);
@@ -208,7 +217,8 @@ public class SubmissionVersionProbe {
         }finally{
             if(db!=null&&originalForm!=null)db.update("update qc_it_form_def set form_json=?,version=? where form_id='F_QDB'",originalForm,originalVersion);
             if(db!=null&&insertedConfig!=null){db.update("delete from sys_config where config_id=?",insertedConfig);context.getBean(ISysConfigService.class).resetConfigCache();}
-            Files.writeString(root.resolve(".local/submission-version-results-20261202.json"),results.toJSONString(JSONWriter.Feature.PrettyFormat));
+            String output=args.length==1&&"--legacy-only".equals(args[0])?"submission-legacy-results-20261202.json":"submission-version-results-20261202.json";
+            Files.writeString(root.resolve(".local/"+output),results.toJSONString(JSONWriter.Feature.PrettyFormat));
             ThreadContext.unbindSubject();if(context!=null)context.close();
         }
         System.out.println("SUMMARY "+results.size()+" passed");

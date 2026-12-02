@@ -15,7 +15,7 @@ public interface IQcReviewService
 
     /**
      * 复核裁定：通过 / 扣分。
-     * 扣分追加进 qc_it_score_detail 并重算年度分；任务置已计分。
+     * 替换该期间有效结果并重算年度分，旧轮裁定保留；任务置已计分。
      */
     public void confirm(Long subId, String conclusion, BigDecimal deductAmount, String deductReason, String comment);
 }

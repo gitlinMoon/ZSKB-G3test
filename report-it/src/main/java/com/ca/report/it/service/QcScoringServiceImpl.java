@@ -27,7 +27,7 @@ import com.ca.report.it.mapper.QcSubmissionMapper;
  * 落 qc_it_score_detail（机构+事项+年度），无规则或需人工认定转待复核。
  *
  * deduct_json 条目结构：{period,batch,reason,points,type}
- * type=submit 本次提交扣分（重交按期间整体替换）/ agg 年度聚合（整体替换）/ review 人工复核扣分（只追加）
+ * type=submit 本次提交扣分 / agg 年度聚合 / review 人工裁定；新裁定按期间替换有效结果。
  */
 @Service
 @org.springframework.transaction.annotation.Transactional
@@ -318,9 +318,9 @@ public class QcScoringServiceImpl implements IQcScoringService
 
     /**
      * 写入扣分并重算年度分。
-     * type=submit：先移除同期间旧 submit 条目（重交重算），再追加；
+     * type=submit/review：移除同期间旧自动/人工/缺报条目，再写入新有效结果；
      * type=agg：移除全部旧 agg 条目再追加；
-     * type=review：只追加。
+     * 待复核的新轮不调用本方法替换旧结果。
      */
     private void upsert(QcTask task, QcItem item, String type, List<Map<String, Object>> entries)
     {

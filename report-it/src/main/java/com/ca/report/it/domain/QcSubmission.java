@@ -14,7 +14,7 @@ public class QcSubmission implements Serializable
     private Long taskId;
     private Integer formVersion;
     private String valuesJson;
-    /** 已提交/待复核/复核通过/复核扣分 */
+    /** 已提交（旧版）/待复核/自动计分/复核通过/复核扣分/已撤回 */
     private String status;
     /** dingtalk/pc/email */
     private String submitSource;

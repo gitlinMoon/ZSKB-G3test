@@ -14,3 +14,5 @@
 编译/运行方式与FormProbe一致，额外加入所有应用模块target/classes及解包依赖；排除依赖目录中的report-it、ruoyi-common、ruoyi-system旧jar，避免重复Mapper。设置QC_LOG_PATH为工作区内独立日志目录。服务身份为Shiro测试Subject；分页用ServletRequest夹具和真实Controller/服务/SQL，不替代浏览器登录过滤链。
 
 新结构需要配套新程序；多轮数据写入后不能直接切回旧jar连接同一库。原库切换前必须备份并核对年度截止配置，旧记录无法恢复的表单/规则快照保持NULL。单项版本底座不代表合并包、打回提醒、开放期排程或邮件收报已完成。
+
+迁移同时对齐旧A类“任务已计分、提交仍已提交、无人工裁定”记录为自动计分，避免误当待审；材料和分数不改，快照仍NULL。使用`SubmissionVersionProbe --legacy-only`单独验证旧自动计分记录可在期限内重报且不可作为待审再次裁定，2项通过；不覆盖上述38项结果文件。

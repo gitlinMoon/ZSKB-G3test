@@ -25,3 +25,13 @@ CREATE TABLE qc_it_submission_attachment (
 INSERT INTO qc_it_submission_attachment(sub_id,att_id,field_key)
 SELECT s.sub_id,a.att_id,a.field_key FROM qc_it_attachment a
 JOIN qc_it_submission s ON a.biz_type='submission' AND a.biz_id=s.sub_id;
+
+-- Old automatic scoring only updated task.status. Align the retained result,
+-- without inventing a historical form/rule snapshot or recomputing any score.
+UPDATE qc_it_submission s
+JOIN qc_it_task t ON t.task_id=s.task_id
+JOIN qc_it_item i ON i.item_id=t.item_id
+LEFT JOIN qc_it_review r ON r.sub_id=s.sub_id
+SET s.status='自动计分'
+WHERE s.form_snapshot_json IS NULL AND s.status='已提交'
+  AND t.status='已计分' AND i.auto_level='A' AND r.review_id IS NULL;

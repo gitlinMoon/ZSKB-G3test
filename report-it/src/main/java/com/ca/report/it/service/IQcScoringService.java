@@ -13,7 +13,7 @@ public interface IQcScoringService
 {
     /**
      * 提交后按 rule_json 判分。
-     * 返回任务最终状态：已计分 / 待复核 / 已提交（无规则的 B/C 级）。
+     * 返回任务最终状态：已计分 / 待复核；无机器规则交人工复核。
      */
     public String scoreOnSubmit(QcTask task, QcSubmission sub);
     public void scoreOnReview(QcTask task, QcSubmission sub, BigDecimal amount, String reason);

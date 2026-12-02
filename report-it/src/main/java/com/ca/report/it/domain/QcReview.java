@@ -23,6 +23,21 @@ public class QcReview implements Serializable
     private boolean returnForCorrection;
     private String returnReason;
     private String correctionRequirement;
+    private String actionType = "review";
+    private String correctionReason;
+    private String beforeResultJson;
+    private String requestKey;
+    private String requestHash;
+    public String getActionType() { return actionType; }
+    public void setActionType(String value) { actionType=value; }
+    public String getCorrectionReason() { return correctionReason; }
+    public void setCorrectionReason(String value) { correctionReason=value; }
+    public String getBeforeResultJson() { return beforeResultJson; }
+    public void setBeforeResultJson(String value) { beforeResultJson=value; }
+    public String getRequestKey() { return requestKey; }
+    public void setRequestKey(String value) { requestKey=value; }
+    public String getRequestHash() { return requestHash; }
+    public void setRequestHash(String value) { requestHash=value; }
 
     public boolean isReturnForCorrection() { return returnForCorrection; }
     public void setReturnForCorrection(boolean value) { returnForCorrection = value; }

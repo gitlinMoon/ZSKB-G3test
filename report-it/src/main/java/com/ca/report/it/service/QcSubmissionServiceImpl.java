@@ -58,7 +58,10 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         data.put("formId",task.getFormId()); data.put("formName",form==null?task.getItemName():form.getName());
         data.put("formJson",schema); data.put("valuesJson",sub==null?"{}":sub.getValuesJson());
         data.put("submission",sub); data.put("forceReadOnly",!editing);
-        data.put("reviews",sub==null?List.of():reviewMapper.selectSubmissionReviews(sub.getSubId()));
+        var reviews=sub==null?java.util.List.<Map<String,Object>>of():reviewMapper.selectSubmissionReviews(sub.getSubId());
+        for(var review:reviews)if(review.get("beforeResultJson")!=null)
+        { review.put("beforeResult",JSON.parseObject(String.valueOf(review.get("beforeResultJson")))); }
+        data.put("reviews",reviews);
         data.put("earliestSubmissionTime",submissionMapper.selectSubmissionHistory(taskId).stream()
                 .map(QcSubmission::getSubmittedTime).filter(Objects::nonNull).min(Date::compareTo).orElse(null));
         data.put("legacySnapshot",!editing && sub!=null && sub.getFormSnapshotJson()==null);

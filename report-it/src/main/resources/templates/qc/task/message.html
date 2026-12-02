@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh" xmlns:th="http://www.thymeleaf.org">
-<head><th:block th:include="include :: header('填报提醒')" /></head>
+<head><th:block th:include="include :: header('补正跟踪')" /></head>
 <body class="gray-bg">
 <div class="container-div"><div class="row">
     <div class="col-sm-12 search-collapse">
@@ -14,7 +14,7 @@
 var prefix=ctx+'qc/message';
 function esc(v) { return $('<div>').text(v == null ? '' : String(v)).html(); }
 $(function() {
-    $.table.init({url:prefix+'/list',modalName:'填报提醒',columns:[
+    $.table.init({url:prefix+'/list',modalName:'补正跟踪',columns:[
         {field:'orgName',title:'机构',escape:true},
         {field:'itemName',title:'事项',escape:true},
         {field:'periodLabel',title:'材料所属期',escape:true},

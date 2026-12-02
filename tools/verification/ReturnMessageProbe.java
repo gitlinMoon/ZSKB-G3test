@@ -105,7 +105,7 @@ public class ReturnMessageProbe extends SubmissionVersionProbe {
                 var unread=messages.selectMessages(true,false);
                 check("R29 unread filter uses current user receipts",()->unread.stream().allMatch(m->m.get("readTime")==null)&&unread.stream().noneMatch(m->((Number)m.get("messageId")).longValue()==mid));
                 user(admin);
-                var reviewPage=context.getBean(com.ca.report.it.controller.QcReviewController.class).list("pending",null,null);
+                var reviewPage=context.getBean(com.ca.report.it.controller.QcReviewController.class).list("pending",null,null,null);
                 check("R30 review controller pagination remains correct",()->reviewPage.getRows().size()==2&&reviewPage.getTotal()==reviews.selectReviewList(Map.of("q","pending")).size());
             } finally { RequestContextHolder.resetRequestAttributes();com.github.pagehelper.PageHelper.clearPage(); }
             user(number("select user_id from sys_user where login_name='verify_b_leader'"));

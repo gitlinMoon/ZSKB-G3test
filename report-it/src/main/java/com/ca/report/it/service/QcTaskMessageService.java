@@ -74,7 +74,8 @@ public class QcTaskMessageService
         long latest = ((Number)message.get("latestVersion")).longValue();
         String status = String.valueOf(message.get("latestStatus"));
         String progress;
-        if (latest > source && ("已提交".equals(status) || "待复核".equals(status))) { progress="已重报待复核"; }
+        if (latest == source && java.util.Set.of("复核通过","复核扣分","自动计分").contains(status)) { progress="本轮结果已更正，补正要求已取消"; }
+        else if (latest > source && ("已提交".equals(status) || "待复核".equals(status))) { progress="已重报待复核"; }
         else if (latest > source && "已撤回".equals(status)) { progress="重报已撤回，待重新提交"; }
         else if (latest > source && "已打回".equals(status)) { progress="新一轮已打回，请查看最新要求"; }
         else if (latest > source) { progress="新一轮已裁定"; }
@@ -88,10 +89,10 @@ public class QcTaskMessageService
         }
         catch (ServiceException e)
         {
-            if (latest == source || "已撤回".equals(status)) { progress="已截止，保留本轮裁定"; }
+            if ((latest == source && "已打回".equals(status)) || "已撤回".equals(status)) { progress="已截止，保留本轮裁定"; }
         }
         // A settled old reminder must not suggest that correction is still required.
-        boolean needsCorrection = latest == source || "已撤回".equals(status);
+        boolean needsCorrection = (latest == source && "已打回".equals(status)) || "已撤回".equals(status);
         message.put("progress",progress); message.put("canSubmit",canSubmit && needsCorrection);
     }
 }

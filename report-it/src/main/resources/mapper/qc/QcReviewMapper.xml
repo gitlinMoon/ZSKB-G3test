@@ -6,9 +6,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <insert id="insertReview" parameterType="com.ca.report.it.domain.QcReview" useGeneratedKeys="true" keyProperty="reviewId">
         insert into qc_it_review (sub_id, reviewer_id, conclusion, deduct_amount, deduct_reason, comment,
-                                  return_for_correction, return_reason, correction_requirement)
+                                  return_for_correction, return_reason, correction_requirement,
+                                  action_type,correction_reason,before_result_json,request_key,request_hash)
         values (#{subId}, #{reviewerId}, #{conclusion}, #{deductAmount}, #{deductReason}, #{comment},
-                #{returnForCorrection}, #{returnReason}, #{correctionRequirement})
+                #{returnForCorrection}, #{returnReason}, #{correctionRequirement},
+                #{actionType},#{correctionReason},#{beforeResultJson},#{requestKey},#{requestHash})
     </insert>
 
     <select id="selectReviewList" parameterType="map" resultType="map">
@@ -27,19 +29,26 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                 <when test="q != null and q == 'pending'"> and s.status = '待复核'</when>
                 <when test="q != null and q == 'sampled'"> and i.auto_level = 'B' and s.status in ('已提交','待复核')</when>
                 <when test="q != null and q == 'done'"> and s.status in ('复核通过', '复核扣分', '已打回')</when>
+                <when test="q != null and q == 'automatic'"> and s.status = '自动计分'</when>
             </choose>
             <if test="orgCode != null and orgCode != ''"> and o.org_code like concat('%', #{orgCode}, '%')</if>
             <if test="itemCode != null and itemCode != ''"> and i.code like concat('%', #{itemCode}, '%')</if>
+            <if test="autoLevel != null and autoLevel != ''"> and i.auto_level = #{autoLevel}</if>
         </where>
         <include refid="com.ca.report.it.mapper.QcTaskMapper.workPriorityOrder"><property name="submissionAlias" value="s"/></include>
     </select>
 
     <select id="selectSubmissionReviews" resultType="map">
-        select r.conclusion,r.deduct_amount as deductAmount,r.deduct_reason as deductReason,
+        select r.review_id as reviewId,r.conclusion,r.deduct_amount as deductAmount,r.deduct_reason as deductReason,
                r.comment,r.review_time as reviewTime,u.user_name as reviewerName,
                r.return_for_correction as returnForCorrection,r.return_reason as returnReason,
-               r.correction_requirement as correctionRequirement
+               r.correction_requirement as correctionRequirement,r.action_type as actionType,
+               r.correction_reason as correctionReason,r.before_result_json as beforeResultJson
         from qc_it_review r left join sys_user u on u.user_id=r.reviewer_id
         where r.sub_id=#{subId} order by r.review_id
+    </select>
+    <select id="selectCorrectionRequest" resultType="map">
+        select reviewer_id as reviewerId,request_hash as requestHash from qc_it_review
+        where sub_id=#{subId} and request_key=#{requestKey} for update
     </select>
 </mapper>

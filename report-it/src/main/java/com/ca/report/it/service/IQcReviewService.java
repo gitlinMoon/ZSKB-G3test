@@ -13,6 +13,10 @@ public interface IQcReviewService
 
     public List<Map<String, Object>> selectReviewList(Map<String, Object> params);
     public List<Map<String, Object>> selectReviewPage(Map<String, Object> params);
+    public Map<String,Object> getReviewMaterial(Long subId);
+    public void correct(Long subId, String conclusion, BigDecimal deductAmount, String deductReason, String comment,
+                        boolean returnForCorrection, String returnReason, String correctionRequirement,
+                        String correctionReason, Long rowRevision, String requestKey);
 
     /**
      * 复核裁定：通过 / 扣分。

@@ -52,10 +52,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <set>
             <if test="code != null and code != ''">code = #{code},</if>
             <if test="batch != null and batch != ''">batch = #{batch},</if>
-            <if test="months != null and months != ''">months = #{months},</if>
-            <if test="remindDay != null">remind_day = #{remindDay},</if>
+            months = #{months},
+            remind_day = #{remindDay},
             <if test="remindNote != null">remind_note = #{remindNote},</if>
-            <if test="deadlineDay != null">deadline_day = #{deadlineDay},</if>
+            deadline_day = #{deadlineDay},
             <if test="deadlineNextMonth != null and deadlineNextMonth != ''">deadline_next_month = #{deadlineNextMonth},</if>
             <if test="enabled != null and enabled != ''">enabled = #{enabled},</if>
         </set>

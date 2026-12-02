@@ -9,7 +9,7 @@ function fixture(){let requests=[],warnings=[],dialogs=[],closed=[],refreshes=0;
  vm.runInContext(read('static/qc/js/review-feedback.js'),c);vm.runInContext(read('static/qc/js/config-feedback.js'),c);return {c,requests,warnings,dialogs,closed,refreshes:()=>refreshes};
 }
 test('page scripts parse after server placeholders replaced',()=>{
- for(let p of ['qc/config/org','qc/config/item','qc/config/calendar','qc/task/message','qc/task/task','qc/task/fill','qc/review/review','qc/score/score']){
+ for(let p of ['qc/config/org','qc/config/item','qc/config/calendar','qc/task/message','qc/task/task','qc/task/fill','qc/review/review','qc/review/actions','qc/score/score']){
   const html=read('templates/'+p+'.html');for(let tag of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)){if(/text\/html/.test(tag[1]))continue;new vm.Script(tag[2].replace(/\[\[[\s\S]*?\]\]/g,'null'),{filename:p});}
  }
 });

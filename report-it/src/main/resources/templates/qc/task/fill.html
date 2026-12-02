@@ -46,7 +46,7 @@
 		</p>
 		<div class="readonly-lock" id="lockTag" style="display:none">只读回显</div>
 		<p class="text-warning" th:if="${data['legacySnapshot'] == true}">此历史记录未保存表单快照，当前按现有字段展示，原始填报值保留在提交历史中。</p>
-		<p class="text-muted" th:if="${data['canSubmit'] != true}" th:text="${data['submitUnavailableReason']}"></p>
+		<p class="text-muted" th:if="${data['canSubmit'] != true and data['forceReadOnly'] != true}" th:text="${data['submitUnavailableReason']}"></p>
 	</div>
 	<div id="qcForm"></div>
 	<div class="qc-card" th:each="r : ${data['reviews']}">
@@ -54,8 +54,16 @@
 		<p>扣分：<span th:text="${r['deductAmount']}"></span>；复核人：<span th:text="${r['reviewerName']}"></span></p>
 		<p th:if="${r['deductReason'] != null}" th:text="${r['deductReason']}"></p>
 		<p th:if="${r['comment'] != null}" th:text="${r['comment']}"></p>
+        <div th:if="${r['actionType'] == 'correction'}">
+            <strong>管理员结果更正</strong>
+            <p>更正原因：<span th:text="${r['correctionReason']}"></span></p>
+            <p th:if="${r['beforeResult'] != null}">更正前状态：<span th:text="${r['beforeResult']['submissionStatus']}"></span>；原期间扣分：
+                <span th:each="e : ${r['beforeResult']['periodDeductions']}" th:text="|${e['reason']} ${e['points']}分；|"></span>
+                <span th:if="${#lists.isEmpty(r['beforeResult']['periodDeductions'])}">无有效扣分记录</span>
+            </p>
+        </div>
         <div th:if="${r['returnReason'] != null}">
-            <strong>本轮已打回，需补正重报</strong>
+            <strong>当时的打回要求（当前处理进度以任务状态为准）</strong>
             <p>打回原因：<span th:text="${r['returnReason']}"></span></p>
             <p>补正要求：<span th:text="${r['correctionRequirement']}"></span></p>
         </div>
@@ -64,9 +72,33 @@
 		<button class="btn btn-default" onclick="backToList()">返 回</button>
 		<button class="btn btn-qc" id="btnSubmit" onclick="submitForm()">提 交</button>
 	</div>
+    <div class="qc-card" th:if="${reviewMode == true}">
+        <h4>材料复核裁定</h4>
+        <p th:if="${data['reviewUnavailableReason'] != ''}" th:text="${data['reviewUnavailableReason']}"></p>
+        <div th:if="${data['canReview'] == true}">
+            <p>请核对上方材料及附件后裁定。本轮分数将替换对应旧裁定，材料和历史保留。</p>
+            <button class="btn btn-success" th:onclick="|doConfirm(${data.submission.subId},'通过')|">通过</button>
+            <button class="btn btn-danger" th:onclick="|doDeduct(${data.submission.subId})|">扣分</button>
+            <button class="btn btn-warning" th:if="${data['canReturn'] == true}" th:onclick="|doReturn(${data.submission.subId})|">打回补正</button>
+        </div>
+        <div th:if="${data['canCorrect'] == true}">
+            <p>本轮已有判分。只有管理员主动发现需要调整时才更正，不产生额外待复核任务；原结果与更正原因将保留。</p>
+            <button class="btn btn-primary" th:onclick="|doCorrect(${data.submission.subId})|">更正本轮结果</button>
+        </div>
+    </div>
 </div>
 <th:block th:include="include :: footer" />
 <script th:src="@{/qc/js/review-feedback.js}"></script>
+<th:block th:if="${reviewMode == true}">
+    <script th:inline="javascript">
+        var prefix=ctx+'qc/review';
+        var reviewRevision=[[${data.task.rowRevision}]];
+        var correctionRequestKey=[[${data.correctionRequestKey}]];
+        var correctionCanReturn=[[${data['canReturn'] == true}]];
+    </script>
+    <script th:src="@{/qc/js/review-actions.js}"></script>
+    <th:block th:replace="~{qc/review/actions :: dialogs}" />
+</th:block>
 <script th:inline="javascript">
 	window._taskId = [[${data.task.taskId}]];
 	window._rowRevision = [[${data.task.rowRevision}]];

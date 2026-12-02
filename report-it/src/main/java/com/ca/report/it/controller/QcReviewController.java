@@ -45,20 +45,40 @@ public class QcReviewController extends BaseController
     @ResponseBody
     public TableDataInfo list(@RequestParam(value = "q", required = false) String q,
                               @RequestParam(value = "orgCode", required = false) String orgCode,
-                              @RequestParam(value = "itemCode", required = false) String itemCode)
+                              @RequestParam(value = "itemCode", required = false) String itemCode,
+                              @RequestParam(value = "autoLevel", required = false) String autoLevel)
     {
         Map<String, Object> query = new HashMap<>();
         query.put("q", q);
         query.put("orgCode", orgCode);
         query.put("itemCode", itemCode);
+        query.put("autoLevel", autoLevel);
         List<Map<String, Object>> list = reviewService.selectReviewPage(query);
         return getDataTable(list);
+    }
+
+    @GetMapping("/material/{subId}")
+    public String material(@org.springframework.web.bind.annotation.PathVariable Long subId,org.springframework.ui.ModelMap model)
+    {
+        model.addAttribute("data",reviewService.getReviewMaterial(subId));
+        model.addAttribute("reviewMode",true);
+        return "qc/task/fill";
     }
 
     @Log(title = "质控复核裁定", businessType = BusinessType.UPDATE)
     @PostMapping("/confirm")
     @ResponseBody
     public AjaxResult confirm(@RequestBody Map<String, Object> body)
+    {
+        return adjudicate(body,false);
+    }
+
+    @Log(title="质控结果更正",businessType=BusinessType.UPDATE)
+    @PostMapping("/correct") @ResponseBody
+    public AjaxResult correct(@RequestBody Map<String,Object> body)
+    { return adjudicate(body,true); }
+
+    private AjaxResult adjudicate(Map<String,Object> body,boolean correction)
     {
         Long subId;
         try
@@ -85,7 +105,18 @@ public class QcReviewController extends BaseController
         Object returnFlag = body.get("returnForCorrection");
         if (returnFlag != null && !(returnFlag instanceof Boolean))
         { throw new ServiceException("打回标记格式错误"); }
-        reviewService.confirm(subId, conclusion, deductAmount, deductReason, comment,
+        if(correction)
+        {
+            Long revision;
+            try { revision=new BigDecimal(String.valueOf(body.get("rowRevision"))).longValueExact();if(revision<0)throw new ArithmeticException(); }
+            catch(RuntimeException e){throw new ServiceException("更正版本无效，请刷新材料页面");}
+            reviewService.correct(subId,conclusion,deductAmount,deductReason,comment,Boolean.TRUE.equals(returnFlag),
+                body.get("returnReason")==null?null:String.valueOf(body.get("returnReason")),
+                body.get("correctionRequirement")==null?null:String.valueOf(body.get("correctionRequirement")),
+                body.get("correctionReason")==null?null:String.valueOf(body.get("correctionReason")),revision,
+                body.get("requestKey")==null?null:String.valueOf(body.get("requestKey")));
+        }
+        else reviewService.confirm(subId, conclusion, deductAmount, deductReason, comment,
             Boolean.TRUE.equals(returnFlag),
             body.get("returnReason") == null ? null : String.valueOf(body.get("returnReason")),
             body.get("correctionRequirement") == null ? null : String.valueOf(body.get("correctionRequirement")));

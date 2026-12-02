@@ -12,6 +12,7 @@ public interface QcReviewMapper
 {
     public int insertReview(QcReview review);
     public List<Map<String, Object>> selectSubmissionReviews(Long subId);
+    public Map<String,Object> selectCorrectionRequest(@Param("subId") Long subId,@Param("requestKey") String requestKey);
 
     public List<Map<String, Object>> selectReviewList(Map<String, Object> params);
 }

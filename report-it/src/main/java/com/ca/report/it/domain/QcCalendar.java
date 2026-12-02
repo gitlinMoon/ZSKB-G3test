@@ -21,6 +21,12 @@ public class QcCalendar implements Serializable
     /** 1=截止日跨月 */
     private String deadlineNextMonth;
     private String enabled;
+    private String targetLabel;
+    private String validationMessage;
+    public String getTargetLabel() { return targetLabel; }
+    public void setTargetLabel(String value) { targetLabel=value; }
+    public String getValidationMessage() { return validationMessage; }
+    public void setValidationMessage(String value) { validationMessage=value; }
 
     public Long getCalId() { return calId; }
     public void setCalId(Long calId) { this.calId = calId; }

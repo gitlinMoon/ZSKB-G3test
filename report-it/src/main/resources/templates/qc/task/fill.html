@@ -109,6 +109,7 @@
 	window._taskStatus = [[${data.task.status}]];
 	window._atts = [[${data['attachments'] != null ? data['attachments'] : null}]] || [];
     window._uploadMaxSize = [[${data.uploadMaxSize}]];
+    window._itemCode = [[${data.taskInfo['itemCode']}]];
 </script>
 <script th:inline="javascript">
 (function(){
@@ -138,13 +139,23 @@
 
 	function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
+	function fieldLabel(f) {
+		if (window._itemCode === 'MM') {
+			if (f.key === 'systems') return '所更换的系统';
+			if (f.key === 'done_date') return '密码更换日期';
+			if (f.key === 'rec') return '更换记录附件（证明材料）';
+		}
+		if (window._itemCode === 'MMSQ' && f.key === 'shots') return '各系统密码策略截图（证明材料）';
+		return f.label;
+	}
+
 	function control(f) {
 		var v = window._values[f.key];
 		var req = f.required ? '<span class="req">*</span>' : '';
 		var tipText = f.key === 'rqjs_train' && !f.required
 			? '有重大权限变化时应上传；缺少记录将按评分规则扣分。' : f.tip;
 		var tip = tipText ? '<div class="qc-tip">' + esc(tipText) + '</div>' : '';
-		var html = '<div class="qc-field" data-key="' + f.key + '" data-type="' + f.type + '"><label>' + esc(f.label) + req + '</label>';
+		var html = '<div class="qc-field" data-key="' + f.key + '" data-type="' + f.type + '"><label>' + esc(fieldLabel(f)) + req + '</label>';
 		switch (f.type) {
 			case 'text': case 'number': case 'date':
 				html += '<input type="' + (f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text')
@@ -154,12 +165,17 @@
 				html += '<textarea class="form-control" rows="3" data-role="v">' + esc(v) + '</textarea>';
 				break;
 			case 'select':
-				html += '<select class="form-control" style="max-width:300px" data-role="v"><option value=""></option>';
+				html += '<select class="form-control" style="max-width:300px" data-role="v"><option value="">请选择</option>';
 				(f.options || []).forEach(function(o){ html += '<option ' + (v === o ? 'selected' : '') + '>' + esc(o) + '</option>'; });
 				html += '</select>';
 				break;
 			case 'boolean':
-				html += '<span class="qc-check"><input type="checkbox" data-role="v" ' + (v === true ? 'checked' : '') + '> 是</span>';
+				if (window._itemCode === 'MMSQ') {
+					html += '<label class="qc-check"><input type="radio" name="qc-bool-' + esc(f.key) + '" data-role="v" value="true" ' + (v === true ? 'checked' : '') + '> 是</label>';
+					html += '<label class="qc-check"><input type="radio" name="qc-bool-' + esc(f.key) + '" data-role="v" value="false" ' + (v === false ? 'checked' : '') + '> 否</label>';
+				} else {
+					html += '<span class="qc-check"><input type="checkbox" data-role="v" ' + (v === true ? 'checked' : '') + '> 是</span>';
+				}
 				break;
 			case 'photo':
 				html += '<input type="file" accept=".bmp,.gif,.jpg,.jpeg,.png" multiple data-role="file" ' + (readOnly ? 'disabled' : '') + '>';
@@ -298,6 +314,14 @@
 		}
 	}
 
+	function booleanValue(el) {
+		if (window._itemCode === 'MMSQ') {
+			var answer = el.querySelector('[data-role=v]:checked');
+			return answer ? answer.value === 'true' : null;
+		}
+		return el.querySelector('[data-role=v]').checked;
+	}
+
 	function collect() {
 		var values = {};
 		var missing = [];
@@ -309,28 +333,29 @@
 					var inp = el.querySelector('[data-role=v]');
 					var val = inp.value.trim();
 					if (val !== '') values[f.key] = val;
-					if (f.required && val === '') { inp.classList.add('qc-err'); missing.push(f.label); }
+					if (f.required && val === '') { inp.classList.add('qc-err'); missing.push(fieldLabel(f)); }
 					break;
 				case 'textarea':
 					var ta = el.querySelector('[data-role=v]');
 					var tv = ta.value.trim();
 					if (tv !== '') values[f.key] = tv;
-					if (f.required && tv === '') { ta.classList.add('qc-err'); missing.push(f.label); }
+					if (f.required && tv === '') { ta.classList.add('qc-err'); missing.push(fieldLabel(f)); }
 					break;
 				case 'boolean':
-					var cb = el.querySelector('[data-role=v]');
-					values[f.key] = cb.checked;
+					var answer = booleanValue(el);
+					if (answer !== null) values[f.key] = answer;
+					if (f.required && answer === null) missing.push(fieldLabel(f));
 					break;
 				case 'photo': case 'file':
 					var ids = [];
 					el.querySelectorAll('.qf-item').forEach(function(it) { ids.push(parseInt(it.getAttribute('data-att'))); });
 					values[f.key] = ids;
-					if (f.required && !ids.length) { missing.push(f.label); }
+					if (f.required && !ids.length) { missing.push(fieldLabel(f)); }
 					break;
 				case 'table':
 					var rows = tableToRows(el.querySelector('[data-role=tbody]'));
 					values[f.key] = rows;
-					if (f.required && !rows.length) { missing.push(f.label); }
+					if (f.required && !rows.length) { missing.push(fieldLabel(f)); }
 					break;
 			}
 		});

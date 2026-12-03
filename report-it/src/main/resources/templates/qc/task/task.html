@@ -21,7 +21,7 @@
 					<div class="select-list">
 						<ul>
 							<li th:if="${orgs != null}">
-								机构：<select name="orgId">
+								机构：<select name="orgId" id="taskOrg">
 									<option value="">所有</option>
 									<option th:each="o : ${orgs}" th:value="${o.orgId}" th:text="${o.orgCode} + ' ' + ${o.orgName}"></option>
 								</select>
@@ -79,9 +79,10 @@
         var levelMap = { 'A': ['qc-b-a', 'A 自动判分'], 'B': ['qc-b-b', 'B 集团抽验'], 'C': ['qc-b-c', 'C 现场检查'] };
 
         $(function() {
+            $('#taskOrg').select2({ placeholder: '所有机构', allowClear: true, width: '320px' });
             $('#itemCode').select2({ placeholder: '所有', allowClear: true, width: '200px' });
             $('#task-form').on('reset', function() {
-                setTimeout(function() { $('#itemCode').trigger('change'); }, 50);
+                setTimeout(function() { $('#itemCode, #taskOrg').trigger('change'); }, 50);
             });
             var options = {
                 url: prefix + "/list",

@@ -27,6 +27,8 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
     @Autowired private QcScopeService scopeService;
     @Autowired private IQcScoringService scoringService;
     @Autowired private QcSubmissionPolicy policy;
+    @org.springframework.beans.factory.annotation.Value("${spring.servlet.multipart.max-file-size:10MB}")
+    private String uploadMaxSize;
 
     @Override
     public Map<String, Object> getFillData(Long taskId) { return getFillData(taskId, null, true); }
@@ -50,13 +52,15 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         }
         Map<String, Object> data = new HashMap<>();
         Map<String, Object> info = new HashMap<>();
-        info.put("orgCode",task.getOrgCode()); info.put("itemCode",task.getItemCode());
+        info.put("orgCode",task.getOrgCode()); info.put("orgName",task.getOrgName()); info.put("itemCode",task.getItemCode());
+        info.put("packageName",form!=null && "package".equals(form.getType()) ? form.getName() : "");
         info.put("itemName",task.getItemName()); info.put("periodKey",task.getPeriodLabel());
         info.put("dueDate",task.getDueDate()==null?"":com.ruoyi.common.utils.DateUtils.parseDateToStr("yyyy-MM-dd",task.getDueDate()));
         info.put("status",task.getStatus());
         data.put("taskInfo",info); data.put("task",task);
         data.put("formId",task.getFormId()); data.put("formName",form==null?task.getItemName():form.getName());
         data.put("formJson",schema); data.put("valuesJson",sub==null?"{}":sub.getValuesJson());
+        data.put("uploadMaxSize",uploadMaxSize);
         data.put("submission",sub); data.put("forceReadOnly",!editing);
         var reviews=sub==null?java.util.List.<Map<String,Object>>of():reviewMapper.selectSubmissionReviews(sub.getSubId());
         for(var review:reviews)if(review.get("beforeResultJson")!=null)

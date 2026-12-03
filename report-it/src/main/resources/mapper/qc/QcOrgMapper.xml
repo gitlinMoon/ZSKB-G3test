@@ -30,6 +30,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="selectEnabledOrgs" resultMap="QcOrgResult">
         select org_id, dept_id, org_code, org_name, leader_id, status
         from qc_it_org where status = '0'
+        order by org_code, org_id
     </select>
 
     <select id="selectOrgList" parameterType="com.ca.report.it.domain.QcOrg" resultMap="QcOrgResult">

@@ -9,6 +9,8 @@ import org.springframework.web.multipart.MultipartFile;
 import com.ruoyi.common.config.RuoYiConfig;
 import com.ruoyi.common.constant.Constants;
 import com.ruoyi.common.exception.file.FileSizeLimitExceededException;
+import com.ruoyi.common.exception.file.FileNameLengthLimitExceededException;
+import com.ruoyi.common.exception.file.InvalidExtensionException;
 import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.common.utils.file.FileUploadUtils;
@@ -49,7 +51,14 @@ public class QcAttachmentService
         if (task == null) { throw new ServiceException("请选择有效的填报任务后上传"); }
         scopeService.checkTaskAccess(task);
         String baseDir = RuoYiConfig.getProfile() + "/qc/" + DateUtils.dateTimeNow("yyyyMM");
-        String path = FileUploadUtils.upload(baseDir, file, ALLOWED);
+        String path;
+        try { path = FileUploadUtils.upload(baseDir, file, ALLOWED); }
+        catch (InvalidExtensionException e)
+        { throw new ServiceException("不支持该文件格式，请上传以下格式：" + String.join("、", ALLOWED)); }
+        catch (FileNameLengthLimitExceededException e)
+        { throw new ServiceException("文件名过长，请缩短至" + FileUploadUtils.DEFAULT_FILE_NAME_LENGTH + "个字符以内后重新上传"); }
+        catch (FileSizeLimitExceededException e)
+        { throw new ServiceException("文件超过服务端大小限制，请压缩或拆分后上传；服务端单文件上限为" + (FileUploadUtils.DEFAULT_MAX_SIZE / 1024 / 1024) + "MB"); }
         QcAttachment att = new QcAttachment();
         att.setTaskId(taskId);
         att.setOrgId(task.getOrgId());
@@ -97,6 +106,18 @@ public class QcAttachmentService
         }
         att.setFilePath(StringUtils.replaceOnce(att.getFilePath(), Constants.RESOURCE_PREFIX, RuoYiConfig.getProfile()));
         return att;
+    }
+
+    public record Preview(QcAttachment attachment, String contentType) { }
+
+    /** Preview and download share exactly the same current task/institution authorization. */
+    public Preview resolveForPreview(Long attId)
+    {
+        QcAttachment attachment = resolveForDownload(attId);
+        if (attachment == null) { throw new ServiceException("附件不存在，请刷新材料后重试"); }
+        String contentType = com.ca.report.it.util.QcAttachmentPreview.contentType(
+                attachment.getFilePath(), attachment.getFileName());
+        return new Preview(attachment, contentType);
     }
 
     private void checkOrg(Long orgId)

@@ -2,6 +2,7 @@
 <html lang="zh" xmlns:th="http://www.thymeleaf.org">
 <head>
 	<th:block th:include="include :: header('事项分配')" />
+    <th:block th:include="include :: select2-css" />
 	<style>
 		.qc-assign-table th, .qc-assign-table td{vertical-align:middle!important}
 		.qc-assign-table td select{min-width:160px}
@@ -62,11 +63,13 @@
     	</div>
     </div>
     <th:block th:include="include :: footer" />
+    <th:block th:include="include :: select2-js" />
     <script th:inline="javascript">
         var orgId = [[${orgId}]];
         var prefix = ctx + "qc/assign";
 
         $(function() {
+            $('#orgSel').select2({ width: '380px' });
             $("#orgSel").on("change", function() {
                 location.href = prefix + "?orgId=" + $(this).val();
             });

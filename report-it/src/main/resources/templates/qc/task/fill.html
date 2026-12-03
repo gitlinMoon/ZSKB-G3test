@@ -38,6 +38,7 @@
 <div class="qc-wrap">
 	<div class="qc-card qc-head" style="position:relative">
 		<h3 id="taskTitle"></h3>
+        <p class="qc-meta" id="taskSubtitle"></p>
 		<div class="qc-meta" id="taskMeta"></div>
 		<p class="qc-meta" th:if="${data.submission != null}">
 			当前查看第 <span th:text="${data.submission.versionNo}"></span> 轮，
@@ -107,6 +108,7 @@
 	window._values = JSON.parse([[${data.valuesJson != null ? data.valuesJson : '{}'}]]);
 	window._taskStatus = [[${data.task.status}]];
 	window._atts = [[${data['attachments'] != null ? data['attachments'] : null}]] || [];
+    window._uploadMaxSize = [[${data.uploadMaxSize}]];
 </script>
 <script th:inline="javascript">
 (function(){
@@ -160,11 +162,13 @@
 				html += '<span class="qc-check"><input type="checkbox" data-role="v" ' + (v === true ? 'checked' : '') + '> 是</span>';
 				break;
 			case 'photo':
-				html += '<input type="file" accept="image/*" multiple data-role="file" ' + (readOnly ? 'disabled' : '') + '>';
+				html += '<input type="file" accept=".bmp,.gif,.jpg,.jpeg,.png" multiple data-role="file" ' + (readOnly ? 'disabled' : '') + '>';
+				html += '<div class="qc-tip">图片支持 JPG、PNG、GIF、BMP；单个文件不超过 ' + esc(window._uploadMaxSize || '10MB') + '。</div>';
 				html += '<div class="qc-filelist" data-role="list"></div>' + tip;
 				return html + '</div>';
 			case 'file':
 				html += '<input type="file" multiple data-role="file" ' + (readOnly ? 'disabled' : '') + '>';
+				html += '<div class="qc-tip">支持常用图片、Word、Excel、PPT、PDF、TXT、压缩包及 MP4/AVI/RMVB；单个文件不超过 ' + esc(window._uploadMaxSize || '10MB') + '。</div>';
 				html += '<div class="qc-filelist" data-role="list"></div>' + tip;
 				return html + '</div>';
 			case 'table':
@@ -204,7 +208,12 @@
 		list.innerHTML = '';
 		(attIdsByField[f.key] || []).forEach(function(it, idx) {
 			var isImg = /\.(png|jpg|jpeg|gif|bmp)$/i.test(it.name || '');
-			var inner = isImg ? '<img src="' + it.link + '">' : '<i class="fa fa-paperclip"></i> <a href="' + it.link + '" target="_blank">' + esc(it.name) + '</a>';
+            var canPreview = isImg || /\.pdf$/i.test(it.name || '');
+            var downloadUrl = ctx + 'qc/task/att/' + Number(it.attId);
+            var previewUrl = downloadUrl + '/preview';
+            var inner = isImg ? '<a href="' + previewUrl + '" target="_blank" rel="noopener noreferrer" title="预览图片"><img src="' + previewUrl + '" alt="' + esc(it.name) + '"></a> ' : '<i class="fa fa-paperclip"></i> ';
+            inner += '<a href="' + downloadUrl + '" target="_blank" rel="noopener noreferrer">' + esc(it.name) + '</a>';
+            if (canPreview) { inner += ' <a href="' + previewUrl + '" target="_blank" rel="noopener noreferrer">预览</a>'; }
 			list.innerHTML += '<span class="qf-item" data-att="' + it.attId + '">' + inner
 				+ (readOnly ? '' : ' <a href="javascript:void(0)" style="color:#E5484D" onclick="qcDelAtt(this)">×</a>') + '</span>';
 		});
@@ -261,12 +270,7 @@
 		groups.forEach(function(g) {
 			var card = document.createElement('div');
 			card.className = 'qc-card';
-			if (g.sec) {
-				card.innerHTML = '<div class="qc-sec-title">' + esc(g.sec.item_no + ' ' + g.sec.item_name)
-					+ '<small>' + esc(g.sec.category || '') + '</small></div>';
-			} else {
-				card.innerHTML = '<div class="qc-sec-title">填报内容</div>';
-			}
+			card.innerHTML = '<div class="qc-sec-title">填报内容</div>';
 			g.fields.forEach(function(f) {
 				card.insertAdjacentHTML('beforeend', control(f));
 				var el = card.querySelector('[data-key="' + f.key + '"]');
@@ -370,11 +374,16 @@
 })();
 </script>
 <script th:inline="javascript">
+    function fillHeading(t) {
+        return { title: t.orgName || '机构名称未设置',
+            subtitle: (t.itemName || '填报事项') + (t.packageName ? ' · ' + t.packageName : '') };
+    }
 	$(function(){
 		var t = [[${data.taskInfo}]];
-		document.getElementById('taskTitle').textContent = (t.orgCode ? t.orgCode + ' · ' : '') + [[${data.formName}]];
-        document.getElementById('taskMeta').textContent = '材料所属期 ' + (t.periodKey || '') + '｜事项 '
-            + (t.itemCode || '') + ' ' + (t.itemName || '') + '｜截止 ' + (t.dueDate || '')
+        var heading = fillHeading(t);
+		document.getElementById('taskTitle').textContent = heading.title;
+        document.getElementById('taskSubtitle').textContent = heading.subtitle;
+        document.getElementById('taskMeta').textContent = '材料所属期 ' + (t.periodKey || '') + '｜截止 ' + (t.dueDate || '')
             + '｜状态 ' + (t.status || '');
 	});
 </script>

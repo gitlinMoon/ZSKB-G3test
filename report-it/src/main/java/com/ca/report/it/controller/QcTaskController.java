@@ -177,7 +177,26 @@ public class QcTaskController extends BaseController
     {
         QcAttachment att = attachmentService.upload(file, fieldKey, taskId);
         return AjaxResult.success().put("attId", att.getAttId()).put("url", "/qc/task/att/" + att.getAttId())
-                .put("fileName", att.getFileName());
+                .put("fileName", att.getFileName())
+                .put("previewUrl", com.ca.report.it.util.QcAttachmentPreview.supportsName(att.getFileName())
+                        ? "/qc/task/att/" + att.getAttId() + "/preview" : null);
+    }
+
+    @GetMapping("/att/{attId}/preview")
+    public void preview(@PathVariable Long attId, HttpServletResponse response) throws Exception
+    {
+        var preview = attachmentService.resolveForPreview(attId);
+        var attachment = preview.attachment();
+        response.setContentType(preview.contentType());
+        String name = FileUtils.percentEncode(attachment.getFileName());
+        response.setHeader("Content-Disposition", "inline; filename=\"" + name + "\"; filename*=utf-8''" + name);
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        response.setHeader("Cache-Control", "private, no-store, max-age=0");
+        response.setHeader("Pragma", "no-cache");
+        response.setHeader("Referrer-Policy", "no-referrer");
+        response.setHeader("X-Frame-Options", "SAMEORIGIN");
+        try (OutputStream stream = response.getOutputStream())
+        { FileUtils.writeBytes(attachment.getFilePath(), stream); }
     }
 
     @GetMapping("/att/{attId}")

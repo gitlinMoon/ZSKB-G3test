@@ -33,6 +33,9 @@ public class QcConfigService
     public QcItem item(Long id)
     { checkAdmin(); var item=items.selectItemById(id); if(item==null)throw new ServiceException("事项不存在，请刷新列表"); return item; }
 
+    public List<Map<String,Object>> leaderCandidates()
+    { checkAdmin(); return orgs.selectLeaderCandidates(); }
+
     @Transactional
     public void saveOrg(QcOrg org)
     {
@@ -46,6 +49,10 @@ public class QcConfigService
         var bound=orgs.selectOrgByDeptId(org.getDeptId());
         if(bound!=null && !bound.getOrgId().equals(org.getOrgId()))
         { throw new ServiceException("该部门已绑定其他机构"); }
+        if(org.getLeaderId()!=null && leaderCandidates().stream().noneMatch(user ->
+                org.getLeaderId().equals(((Number)user.get("userId")).longValue()) &&
+                org.getDeptId().equals(((Number)user.get("deptId")).longValue())))
+        { throw new ServiceException("负责人须为绑定部门内启用且具备机构负责人角色的用户，请重新选择；暂不指定可留空"); }
         if(org.getOrgId()!=null)
         {
             if(!org(org.getOrgId()).getOrgCode().equals(org.getOrgCode()))

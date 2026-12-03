@@ -46,6 +46,7 @@
     <script th:src="@{/qc/js/config-feedback.js}"></script>
     <script th:inline="javascript">
         var depts = [[${depts}]];
+        var leaders = [[${leaders}]];
         var prefix = ctx + "qc/config/org";
 
         $(function() {
@@ -74,7 +75,8 @@
 					title: '负责人',
 					align: 'center',
 					formatter: function(value) {
-						return value == null ? '-' : value;
+                        var user = leaders.find(function(u) { return String(u.userId) === String(value); });
+                        return value == null ? '-' : (user ? QcConfig.escape(user.userName + '（' + user.loginName + '）') : '原负责人不可选（编号 ' + Number(value) + '）');
 					}
 				},
 				{
@@ -113,12 +115,29 @@
             return html;
         }
 
+        function leaderOptions(deptId, picked) {
+            var available = leaders.filter(function(u) { return String(u.deptId) === String(deptId); });
+            var html = '<option value="">暂不指定</option>';
+            available.forEach(function(u) {
+                html += '<option value="' + Number(u.userId) + '"' + (String(u.userId) === String(picked) ? ' selected' : '') + '>' + QcConfig.escape(u.userName + '（' + u.loginName + '）') + '</option>';
+            });
+            if (picked && !available.some(function(u) { return String(u.userId) === String(picked); })) {
+                html += '<option selected disabled value="' + Number(picked) + '">原负责人不可选，请重新选择或暂不指定</option>';
+            }
+            return html;
+        }
+
+        function changeLeaderDepartment(select) {
+            var form = $(select).closest('#org-form-dialog');
+            form.find('#of-leader').html(leaderOptions(select.value, null));
+        }
+
         function formHtml(row) {
             return '<div id="org-form-dialog" style="padding:16px 20px;">' +
                 '<div class="form-group"><label>机构编号</label><input class="form-control" id="of-code" maxlength="16" value="' + QcConfig.escape(row ? row.orgCode : '') + '"' + (row ? ' readonly' : '') + '></div>' +
                 '<div class="form-group"><label>机构名称</label><input class="form-control" id="of-name" maxlength="64" value="' + QcConfig.escape(row ? row.orgName : '') + '"></div>' +
-                '<div class="form-group"><label>绑定部门 <i style="color:#999">(用于权限关联，每个部门只能绑一个机构)</i></label><select class="form-control" id="of-dept">' + deptOptions(row ? row.deptId : '') + '</select></div>' +
-                '<div class="form-group"><label>负责人 sys_user_id <i style="color:#999">(留空=暂不指定)</i></label><input type="number" class="form-control" id="of-leader" value="' + (row && row.leaderId != null ? row.leaderId : '') + '"></div>' +
+                '<div class="form-group"><label>绑定部门 <i style="color:#999">(用于权限关联，每个部门只能绑一个机构)</i></label><select class="form-control" id="of-dept" onchange="changeLeaderDepartment(this)">' + deptOptions(row ? row.deptId : '') + '</select></div>' +
+                '<div class="form-group"><label>负责人</label><select class="form-control" id="of-leader">' + leaderOptions(row ? row.deptId : (depts.length ? depts[0].deptId : ''), row ? row.leaderId : null) + '</select><p class="help-block">仅可选择绑定部门内启用的机构负责人；更换部门后请重新选择。选择人员不会自动授予角色。</p></div>' +
                 '<div class="form-group"><label>状态</label><div>' +
                 '<label class="radio-inline"><input type="radio" name="of-status" value="0"' + (!row || '0' === row.status ? ' checked' : '') + '> 正常</label>' +
                 '<label class="radio-inline"><input type="radio" name="of-status" value="1"' + (row && '1' === row.status ? ' checked' : '') + '> 停用</label>' +
@@ -148,6 +167,7 @@
 
         function submitOrg(index, layero, row) {
             var f = layero.find('#org-form-dialog');
+            if (f.find('#of-leader option:selected').prop('disabled')) { $.modal.msgWarning('原负责人已不符合条件，请重新选择或暂不指定'); return; }
             var body = {
                 orgId: row ? row.orgId : null,
                 orgCode: f.find('#of-code').val(), orgName: f.find('#of-name').val(),

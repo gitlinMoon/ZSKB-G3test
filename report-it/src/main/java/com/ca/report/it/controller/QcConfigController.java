@@ -61,6 +61,7 @@ public class QcConfigController extends BaseController
         com.ruoyi.common.core.domain.entity.SysDept query = new com.ruoyi.common.core.domain.entity.SysDept();
         query.setStatus("0");
         model.addAttribute("depts", deptService.selectDeptList(query));
+        model.addAttribute("leaders", configService.leaderCandidates());
         return prefix + "/org";
     }
 

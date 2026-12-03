@@ -1,5 +1,7 @@
 # 2026-12-02 修复检查
 
+2026-12-03追加：`LeaderReviewFilterProbe`16项真实服务检查通过，负责人选单仅输出用户ID/部门/姓名/登录名，验证同部门有效负责人可保存、跨机构/填写人/不存在/停用/删除/停用角色拒绝、可清空，及按任务状态筛选和A级/B级组合。所有写入外层回滚。运行`run-service-probe.ps1 -Probe LeaderReviewFilterProbe`；结果`.local/leader-review-filter-results-20261203.json`。初次用JdbcTemplate改夹具后MyBatis同事务一级缓存未清，已在夹具切换状态后清缓存再验，不修改生产资格规则。页面脚本检查更新为12＋8项；未新做验证码浏览器登录。范围默认全部，其后已计分/待复核/待重报/已提交；级别只A/B，旧automatic/done/sampled请求暂兼容但页面不再提供。
+
 S1管理员修复：`S1AdminProbe`19项真实服务检查通过（排程对象/日期/启停/清空提醒/重复批次、材料详情权限、截止禁打回、A级异常待复核/全部及级别筛选）；`ReviewCorrectionProbe`19项通过（自动和人工结果主动更正、原因/原事实留存、旧分替换、重试幂等、陈旧页/旧轮拒绝、截止后仅更正分数、取消误打回的跟踪状态）。所有夹具外层事务回滚，不新增验收任务。需先备份，仅在测试库应用`sql/qc_review_corrections_20261202.sql`。运行入口为run-service-probe.ps1的同名-Probe参数。
 
 `return-feedback-check.cjs`已改为执行实际review-actions.js，现17项通过，增加更正输入/防重复/网络重试/标准来源刷新；`s1-feedback-check.cjs`8项覆盖真实日历函数、启用0/停用1、自定义批次、无效旧对象、提醒最小值及材料裁定入口。原10项脚本语法/配置和12项填报函数回归通过；排序9项复跑通过。构建重编译target/classes时不要同时运行探针；本批首次排序复跑曾遇类文件重编译竞争，构建结束后顺序重跑通过，失败日志保留。

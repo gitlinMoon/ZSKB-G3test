@@ -21,4 +21,6 @@ public interface QcOrgMapper
 
     public int updateOrg(QcOrg org);
     public int updateOrgDetails(QcOrg org);
+
+    public List<java.util.Map<String, Object>> selectLeaderCandidates();
 }

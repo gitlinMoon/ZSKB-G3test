@@ -85,9 +85,9 @@ public class QcReviewServiceImpl implements IQcReviewService
     private void validateFilters(Map<String,Object> params)
     {
         Object q=params.get("q"),level=params.get("autoLevel");
-        if(q!=null&&!java.util.Set.of("","all","pending","sampled","done","automatic").contains(String.valueOf(q)))
+        if(q!=null&&!java.util.Set.of("","all","scored","pending","resubmit","submitted","sampled","done","automatic").contains(String.valueOf(q)))
         { throw new ServiceException("复核范围无效"); }
-        if(level!=null&&!java.util.Set.of("","A","B","C").contains(String.valueOf(level)))
+        if(level!=null&&!java.util.Set.of("","A","B").contains(String.valueOf(level)))
         { throw new ServiceException("事项级别无效"); }
     }
 

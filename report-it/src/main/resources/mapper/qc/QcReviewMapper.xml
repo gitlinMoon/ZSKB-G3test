@@ -26,7 +26,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <where>
             s.version_no=(select max(v.version_no) from qc_it_submission v where v.task_id=t.task_id)
             <choose>
-                <when test="q != null and q == 'pending'"> and s.status = '待复核'</when>
+                <when test="q != null and q == 'scored'"> and t.status = '已计分'</when>
+                <when test="q != null and q == 'pending'"> and t.status = '待复核'</when>
+                <when test="q != null and q == 'resubmit'"> and t.status = '待重报'</when>
+                <when test="q != null and q == 'submitted'"> and t.status = '已提交'</when>
                 <when test="q != null and q == 'sampled'"> and i.auto_level = 'B' and s.status in ('已提交','待复核')</when>
                 <when test="q != null and q == 'done'"> and s.status in ('复核通过', '复核扣分', '已打回')</when>
                 <when test="q != null and q == 'automatic'"> and s.status = '自动计分'</when>

@@ -73,8 +73,9 @@ public class WorkPriorityProbe extends SubmissionVersionProbe {
                     var reminderQuery=new HashMap<String,Object>();reminderQuery.put("userId",admin);
                     var reminders=context.getBean(QcTaskMessageMapper.class).selectMessages(reminderQuery);
                     check("S04 reminder uses current task priority and latest submission time",()->messageIds(reminders).equals(wanted));
-                    var reviews=context.getBean(IQcReviewService.class).selectReviewList(Map.of("q","pending"));
+                    var reviews=context.getBean(IQcReviewService.class).selectReviewList(Map.of("q","all"));
                     check("S05 review queue uses the same work priority",()->messageIds(reviews).equals(wanted));
+                    check("S05b pending review follows task status filter",()->messageIds(context.getBean(IQcReviewService.class).selectReviewList(Map.of("q","pending"))).equals(sorted.stream().filter(e->e.priority()==2).map(Expected::id).toList()));
                     List<Long> pagedTasks=new ArrayList<>();
                     for(int page=1;page<=8;page++){
                         request(page,5);QcTask filter=new QcTask();filter.setPeriodKey(label);

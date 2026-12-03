@@ -50,6 +50,8 @@
 		<p class="text-warning" th:if="${data['legacySnapshot'] == true}">此历史记录未保存表单快照，当前按现有字段展示，原始填报值保留在提交历史中。</p>
 		<p class="text-muted" th:if="${data['canSubmit'] != true and data['forceReadOnly'] != true}" th:text="${data['submitUnavailableReason']}"></p>
 	</div>
+	<div class="alert alert-warning" role="note"><strong>请如实提报，会抽查证明材料。</strong></div>
+	<div class="alert alert-warning" th:if="${data.taskInfo['itemCode'] == 'ZHLC'}" role="note"><strong>每批至少提交5例样本，并覆盖新增、变更、禁用；不足5例仍可提交，由管理员复核。</strong></div>
 	<div id="qcForm"></div>
 	<div class="qc-card" th:each="r : ${data['reviews']}">
 		<strong>本轮复核：<span th:text="${r['conclusion']}"></span></strong>
@@ -155,6 +157,9 @@
 		var req = f.required ? '<span class="req">*</span>' : '';
 		var tipText = f.key === 'rqjs_train' && !f.required
 			? '有重大权限变化时应上传；缺少记录将按评分规则扣分。' : f.tip;
+		if (window._itemCode === 'ZHLC' && f.key === 'zhlc_oa') {
+			tipText = (tipText ? tipText + ' ' : '') + '无单据的口头变更会按规则扣分。';
+		}
 		var tip = tipText ? '<div class="qc-tip">' + esc(tipText) + '</div>' : '';
 		var html = '<div class="qc-field" data-key="' + f.key + '" data-type="' + f.type + '"><label>' + esc(fieldLabel(f)) + req + '</label>';
 		switch (f.type) {

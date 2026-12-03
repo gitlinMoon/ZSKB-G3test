@@ -34,7 +34,7 @@ public class FillTemplateRenderProbe {
     static Map<String,Object> data(boolean submitted,boolean review,boolean correction) {
         var d=new HashMap<String,Object>();
         d.put("task",Map.of("taskId",92,"rowRevision",1,"status",submitted?"待复核":"待填报"));
-        d.put("taskInfo",Map.of("orgName","模板回归机构","itemName","表格事项","periodKey","2026-Q1","dueDate","2026-12-20","packageName","季度巡检包"));
+        d.put("taskInfo",Map.of("orgName","模板回归机构","itemName","表格事项","periodKey","2026-Q1","dueDate","2026-12-20","packageName","季度巡检包","itemCode","ZHLC"));
         d.put("formJson","{\"fields\":[{\"key\":\"records\",\"type\":\"table\",\"columns\":[\"项目\",\"说明\"]}]}");
         d.put("valuesJson",submitted?"{\"records\":[[\"材料\",\"说明\"]]}":"{}");
         d.put("requestKey","fixture-request");d.put("uploadMaxSize","10MB");d.put("reviews",List.of());d.put("attachments",List.of());
@@ -64,6 +64,8 @@ public class FillTemplateRenderProbe {
             if(!html.contains("window._taskId = 92")||html.contains("th:inline=")||html.contains("[[${"))throw new AssertionError("Unrendered template: "+scenario);
             var title=java.util.regex.Pattern.compile("var t = (\\{[^\\r\\n]+\\});").matcher(html);
             if(!title.find()||!"模板回归机构".equals(com.alibaba.fastjson2.JSON.parseObject(title.group(1)).getString("orgName")))throw new AssertionError("Task title data missing");
+            if(!html.contains("请如实提报，会抽查证明材料。")||html.indexOf("请如实提报，会抽查证明材料。")>html.indexOf("id="+(char)34+"qcForm"))throw new AssertionError("Common declaration notice missing or misplaced");
+            if(!html.contains("不足5例仍可提交，由管理员复核。"))throw new AssertionError("ZHLC sample notice missing");
             if(review&&!html.contains("id=\"returnTpl\""))throw new AssertionError("Review dialogs missing");
             Files.writeString(output.resolve(scenario+".html"),html);
             results.add(Map.of("scenario",scenario,"passed",true));System.out.println("PASS full Thymeleaf render "+scenario);

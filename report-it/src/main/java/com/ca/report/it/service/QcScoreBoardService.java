@@ -60,6 +60,13 @@ public class QcScoreBoardService
     {
         if (!scopeService.isGroupAdmin())
         {
+            if(scopeService.hasRole(QcScopeService.ROLE_LEADER))
+            {
+                List<Map<String,Object>> rows=new ArrayList<>();
+                for(QcOrg managed:scopeService.managedOrgs())
+                { if(orgId==null || orgId.equals(managed.getOrgId())) { rows.addAll(scoreMapper.selectOrgSummary(year,managed.getOrgId())); } }
+                return rows;
+            }
             QcOrg org = scopeService.currentOrg();
             return scoreMapper.selectOrgSummary(year, org == null ? -1L : org.getOrgId());
         }
@@ -133,8 +140,7 @@ public class QcScoreBoardService
         {
             return;
         }
-        QcOrg org = scopeService.currentOrg();
-        if (org == null || !org.getOrgId().equals(orgId))
+        if (!scopeService.canReadOrg(orgId))
         {
             throw new ServiceException("无权查看其他机构得分");
         }
@@ -148,12 +154,16 @@ public class QcScoreBoardService
         }
         else if (!scopeService.isGroupAdmin())
         {
+            if(scopeService.hasRole(QcScopeService.ROLE_LEADER))
+            { if(scopeService.managedOrgs().isEmpty()) { throw new ServiceException("无导出权限"); } }
+            else {
             QcOrg org = scopeService.currentOrg();
             if (org == null)
             {
                 throw new ServiceException("无导出权限");
             }
             orgId = org.getOrgId();
+            }
         }
         try (SXSSFWorkbook wb = new SXSSFWorkbook())
         {

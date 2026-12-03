@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('SubmissionVersionProbe','ReturnMessageProbe','UsabilityProbe','WorkPriorityProbe','S1AdminProbe','ReviewCorrectionProbe','LeaderReviewFilterProbe')][string]$Probe = 'ReturnMessageProbe',
+    [ValidateSet('SubmissionVersionProbe','ReturnMessageProbe','UsabilityProbe','WorkPriorityProbe','S1AdminProbe','ReviewCorrectionProbe','LeaderReviewFilterProbe','LeaderScopeProbe')][string]$Probe = 'ReturnMessageProbe',
     [string[]]$ProbeArguments = @()
 )
 $ErrorActionPreference = 'Stop'

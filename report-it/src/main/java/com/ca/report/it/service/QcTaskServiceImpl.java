@@ -60,8 +60,14 @@ public class QcTaskServiceImpl implements IQcTaskService
     /** 按登录人身份收敛查询范围 */
     private void applyScope(QcTask query)
     {
+        query.getParams().remove("managedOrgIds");
         if (!scopeService.isGroupAdmin())
         {
+            if(scopeService.hasRole(QcScopeService.ROLE_LEADER))
+            {
+                query.getParams().put("managedOrgIds",scopeService.managedOrgIds());
+                return;
+            }
             com.ca.report.it.domain.QcOrg org = scopeService.currentOrg();
             if (org == null)
             {

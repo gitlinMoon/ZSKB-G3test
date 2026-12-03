@@ -35,8 +35,23 @@ public class QcZgzlService
 
     public List<QcZgzl> selectZgzlList(QcZgzl query)
     {
+        applyScope(query);
+        return zgzlMapper.selectZgzlList(query);
+    }
+
+    public List<QcZgzl> selectZgzlPage(QcZgzl query)
+    {
+        applyScope(query);
+        com.ruoyi.common.utils.PageUtils.startPage();
+        return zgzlMapper.selectZgzlList(query);
+    }
+
+    private void applyScope(QcZgzl query)
+    {
+        query.setManagedOrgIds(null);
         if (!scopeService.isGroupAdmin())
         {
+            if(scopeService.hasRole(QcScopeService.ROLE_LEADER)) { query.setManagedOrgIds(scopeService.managedOrgIds()); return; }
             QcOrg org = scopeService.currentOrg();
             query.setOrgId(org == null ? -1L : org.getOrgId());
             if (!scopeService.hasRole(QcScopeService.ROLE_LEADER))
@@ -45,7 +60,6 @@ public class QcZgzlService
                 if (!scopeService.hasRole(QcScopeService.ROLE_FILLER)) { query.setOrgId(-1L); }
             }
         }
-        return zgzlMapper.selectZgzlList(query);
     }
 
     /** 新增条目；集团侧必须指定机构，机构侧锁定本机构 */
@@ -129,32 +143,15 @@ public class QcZgzlService
         {
             return orgMapper.selectEnabledOrgs();
         }
-        List<QcOrg> one = new java.util.ArrayList<>();
-        QcOrg org = scopeService.currentOrg();
-        if (org != null && scopeService.hasRole(QcScopeService.ROLE_LEADER))
-        {
-            one.add(org);
-        }
-        return one;
+        return scopeService.managedOrgs();
     }
 
     private Long resolveOrg(Map<String, Object> body)
     {
-        if (scopeService.isGroupAdmin())
-        {
-            Long orgId = longOf(body.get("orgId"));
-            if (orgId == null)
-            {
-                throw new ServiceException("请选择所属机构");
-            }
-            return orgId;
-        }
-        QcOrg org = scopeService.currentOrg();
-        if (org == null || !scopeService.hasRole(QcScopeService.ROLE_LEADER))
-        {
-            throw new ServiceException("无权维护整改台账");
-        }
-        return org.getOrgId();
+        Long orgId=longOf(body.get("orgId"));
+        if(orgId==null) { throw new ServiceException("请选择所属机构"); }
+        checkManageScope(orgId);
+        return orgId;
     }
 
     private void checkManageScope(Long orgId)
@@ -163,8 +160,7 @@ public class QcZgzlService
         {
             return;
         }
-        QcOrg org = scopeService.currentOrg();
-        if (org == null || !org.getOrgId().equals(orgId) || !scopeService.hasRole(QcScopeService.ROLE_LEADER))
+        if (!scopeService.canManageOrg(orgId))
         {
             throw new ServiceException("无权操作其他机构的整改条目");
         }

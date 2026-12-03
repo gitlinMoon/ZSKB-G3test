@@ -47,13 +47,7 @@ public class QcAssignmentService
         {
             return orgMapper.selectEnabledOrgs();
         }
-        List<QcOrg> one = new ArrayList<>();
-        QcOrg org = scopeService.currentOrg();
-        if (org != null && scopeService.hasRole(QcScopeService.ROLE_LEADER))
-        {
-            one.add(org);
-        }
-        return one;
+        return scopeService.managedOrgs();
     }
 
     /** 分配页数据：可填事项、现有分配、本机构可选填写人 */
@@ -145,8 +139,7 @@ public class QcAssignmentService
         {
             return;
         }
-        QcOrg org = scopeService.currentOrg();
-        if (org == null || !org.getOrgId().equals(orgId) || !scopeService.hasRole(QcScopeService.ROLE_LEADER))
+        if (!scopeService.canManageOrg(orgId))
         {
             throw new ServiceException("无权分配该机构事项");
         }

@@ -35,6 +35,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <include refid="taskSelect"/>
         <where>
             <if test="orgId != null"> and t.org_id = #{orgId}</if>
+            <if test="params.managedOrgIds != null">and t.org_id in
+                <foreach collection="params.managedOrgIds" item="managedId" open="(" separator="," close=")">#{managedId}</foreach>
+            </if>
             <if test="status != null and status != ''"> and t.status = #{status}</if>
             <if test="itemCode != null and itemCode != ''"> and i.code = #{itemCode}</if>
             <if test="periodKey != null and periodKey != ''"> and t.period_key like concat('%', #{periodKey}, '%')</if>

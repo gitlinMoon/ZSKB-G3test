@@ -70,6 +70,8 @@ public class QcTaskController extends BaseController
     {
         model.addAttribute("overdueAllow", overdueSubmitAllowed());
         model.addAttribute("items", itemMapper.selectEnabledItems());
+        if (!scopeService.isGroupAdmin() && scopeService.hasRole(com.ca.report.it.service.QcScopeService.ROLE_LEADER))
+        { model.addAttribute("orgs",scopeService.managedOrgs()); }
         // 机构/期间过滤下拉仅集团管理员可见；机构用户服务端已锁定本机构
         if (scopeService.isGroupAdmin())
         {

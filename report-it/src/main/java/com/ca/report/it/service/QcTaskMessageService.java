@@ -36,17 +36,24 @@ public class QcTaskMessageService
     }
 
     public List<Map<String,Object>> selectMessages(boolean unread, boolean paged)
+    { return selectMessages(unread,paged,null); }
+
+    public List<Map<String,Object>> selectMessages(boolean unread, boolean paged, Long orgId)
     {
         Map<String,Object> query = new HashMap<>();
         query.put("userId",ShiroUtils.getUserId()); query.put("unread",unread);
+        query.put("orgId",orgId);
         if (!scope.isGroupAdmin())
         {
+            if(scope.hasRole(QcScopeService.ROLE_LEADER)) { query.put("managedOrgIds",scope.managedOrgIds()); }
+            else {
             var org = scope.currentOrg();
             query.put("orgId",org == null ? -1L : org.getOrgId());
             if (!scope.hasRole(QcScopeService.ROLE_LEADER))
             {
                 query.put("assigneeId",ShiroUtils.getUserId());
                 if (!scope.hasRole(QcScopeService.ROLE_FILLER)) { query.put("orgId",-1L); }
+            }
             }
         }
         // Start pagination after scope lookups, not before them.

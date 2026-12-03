@@ -50,9 +50,8 @@ public class QcConfigService
         if(bound!=null && !bound.getOrgId().equals(org.getOrgId()))
         { throw new ServiceException("该部门已绑定其他机构"); }
         if(org.getLeaderId()!=null && leaderCandidates().stream().noneMatch(user ->
-                org.getLeaderId().equals(((Number)user.get("userId")).longValue()) &&
-                org.getDeptId().equals(((Number)user.get("deptId")).longValue())))
-        { throw new ServiceException("负责人须为绑定部门内启用且具备机构负责人角色的用户，请重新选择；暂不指定可留空"); }
+                org.getLeaderId().equals(((Number)user.get("userId")).longValue())))
+        { throw new ServiceException("负责人须为启用且具备机构负责人角色的用户，请重新选择；暂不指定可留空"); }
         if(org.getOrgId()!=null)
         {
             if(!org(org.getOrgId()).getOrgCode().equals(org.getOrgCode()))

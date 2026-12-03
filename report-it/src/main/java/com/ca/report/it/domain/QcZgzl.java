@@ -7,6 +7,9 @@ import java.util.Date;
  */
 public class QcZgzl
 {
+    private java.util.List<Long> managedOrgIds;
+    public java.util.List<Long> getManagedOrgIds() { return managedOrgIds; }
+    public void setManagedOrgIds(java.util.List<Long> ids) { this.managedOrgIds=ids; }
     private Long zgzlId;
     private Long orgId;
     private String source;

@@ -31,6 +31,7 @@ public class QcScoreController extends BaseController
 
     @Autowired
     private QcScoreBoardService scoreBoardService;
+    @Autowired private com.ca.report.it.service.QcScopeService scope;
 
     @GetMapping
     public String score(@RequestParam(value = "year", required = false) Integer year, ModelMap model)
@@ -40,18 +41,19 @@ public class QcScoreController extends BaseController
             year = LocalDate.now().getYear();
         }
         model.addAttribute("year", year);
+        model.addAttribute("orgs",scope.managedOrgs());
         return prefix + "/score";
     }
 
     @PostMapping("/summary")
     @ResponseBody
-    public TableDataInfo summary(@RequestParam(value = "year", required = false) Integer year)
+    public TableDataInfo summary(@RequestParam(value = "year", required = false) Integer year,@RequestParam(value="orgId",required=false) Long orgId)
     {
         if (year == null)
         {
             year = LocalDate.now().getYear();
         }
-        List<Map<String, Object>> list = scoreBoardService.summary(year, null);
+        List<Map<String, Object>> list = scoreBoardService.summary(year, orgId);
         TableDataInfo rsp = new TableDataInfo(list, list.size());
         rsp.setCode(0);
         return rsp;

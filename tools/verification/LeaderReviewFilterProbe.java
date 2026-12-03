@@ -38,9 +38,12 @@ public class LeaderReviewFilterProbe extends SubmissionVersionProbe {
                 check("L02 candidate output has no credential fields and excludes filler",()->candidates.stream().noneMatch(u->((Number)u.get("userId")).longValue()==filler)&&candidates.stream().allMatch(u->u.keySet().equals(Set.of("userId","deptId","userName","loginName"))));
                 var edited=config.org(org);edited.setLeaderId(leader);config.saveOrg(edited);
                 check("L03 valid same-department leader saves",()->config.org(org).getLeaderId()==leader);
-                for(long invalid:List.of(-1L,foreign,filler)) {
+                edited.setLeaderId(foreign);config.saveOrg(edited);
+                check("L03b cross-department leader visible and selectable without changing user department",()->config.org(org).getLeaderId()==foreign&&config.leaderCandidates().stream().anyMatch(u->((Number)u.get("userId")).longValue()==foreign)&&number("select dept_id from sys_user where user_id=?",foreign)!=edited.getDeptId());
+                edited.setLeaderId(leader);config.saveOrg(edited);
+                for(long invalid:List.of(-1L,filler)) {
                     edited.setLeaderId(invalid);
-                    check("L04 rejects missing foreign or filler leader "+invalid,()->denied(()->{config.saveOrg(edited);return true;})&&config.org(org).getLeaderId()==leader);
+                    check("L04 rejects missing or filler leader "+invalid,()->denied(()->{config.saveOrg(edited);return true;})&&config.org(org).getLeaderId()==leader);
                 }
                 edited.setLeaderId(leader);db.update("update sys_user set status='1' where user_id=?",leader);
                 clearMapperCache();
@@ -49,6 +52,9 @@ public class LeaderReviewFilterProbe extends SubmissionVersionProbe {
                 clearMapperCache();
                 check("L06 deleted user rejected",()->denied(()->{config.saveOrg(edited);return true;}));
                 db.update("update sys_user set del_flag='0' where user_id=?",leader);
+                db.update("update sys_user set dept_id=null where user_id=?",leader);clearMapperCache();
+                config.saveOrg(edited);
+                check("L06b leader without department may be selected",()->config.org(org).getLeaderId()==leader);
                 db.update("update sys_role set status='1' where role_key='qc_leader'");
                 clearMapperCache();
                 check("L07 disabled leader role rejected",()->denied(()->{config.saveOrg(edited);return true;}));

@@ -102,8 +102,7 @@ public class QcAttachmentService
     private void checkOrg(Long orgId)
     {
         if (scopeService.isGroupAdmin()) { return; }
-        var org = scopeService.currentOrg();
-        if (org == null || !org.getOrgId().equals(orgId))
+        if (!scopeService.canReadOrg(orgId))
         { throw new ServiceException("无权访问其他机构附件"); }
     }
 

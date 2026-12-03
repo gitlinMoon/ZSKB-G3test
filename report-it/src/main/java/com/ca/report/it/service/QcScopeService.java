@@ -11,7 +11,7 @@ import com.ca.report.it.mapper.QcOrgMapper;
 import com.ruoyi.common.exception.ServiceException;
 
 /**
- * 质控数据权限：集团管理员看全部；机构角色按登录人所在部门（qc_it_org.dept_id）限定本机构。
+ * 集团看全部；负责人按机构leader_id授权多家机构；填写人按部门及授派任务授权。
  */
 @Service("qcScopeService")
 public class QcScopeService
@@ -34,6 +34,31 @@ public class QcScopeService
         return ShiroUtils.getSubject().hasRole(roleKey);
     }
 
+    /** Managed institutions are explicitly assigned, never inferred from a leader's department. */
+    public java.util.List<QcOrg> managedOrgs()
+    {
+        if (isGroupAdmin()) { return orgMapper.selectEnabledOrgs(); }
+        if (!hasRole(ROLE_LEADER)) { return java.util.Collections.emptyList(); }
+        return orgMapper.selectManagedOrgs(ShiroUtils.getUserId());
+    }
+
+    public boolean canManageOrg(Long orgId)
+    { return orgId != null && (isGroupAdmin() || managedOrgs().stream().anyMatch(o -> orgId.equals(o.getOrgId()))); }
+
+    public boolean canReadOrg(Long orgId)
+    {
+        if (isGroupAdmin()) { return true; }
+        if (hasRole(ROLE_LEADER)) { return canManageOrg(orgId); }
+        QcOrg own=currentOrg();
+        return hasRole(ROLE_FILLER) && own!=null && own.getOrgId().equals(orgId);
+    }
+
+    public java.util.List<Long> managedOrgIds()
+    {
+        var ids=managedOrgs().stream().map(QcOrg::getOrgId).collect(java.util.stream.Collectors.toList());
+        return ids.isEmpty() ? java.util.List.of(-1L) : ids;
+    }
+
     /** 登录人所在机构；集团侧部门（无映射）返回 null */
     public QcOrg currentOrg()
     {
@@ -50,10 +75,14 @@ public class QcScopeService
     {
         if (task == null) { throw new ServiceException("任务不存在"); }
         if (isGroupAdmin()) { return; }
+        if (hasRole(ROLE_LEADER))
+        {
+            if(canManageOrg(task.getOrgId())) { return; }
+            throw new ServiceException("无权访问该填报任务");
+        }
         QcOrg org = currentOrg();
         if (org == null || !org.getOrgId().equals(task.getOrgId()))
         { throw new ServiceException("无权访问该填报任务"); }
-        if (hasRole(ROLE_LEADER)) { return; }
         if (!hasRole(ROLE_FILLER) || !ShiroUtils.getUserId().equals(task.getAssigneeId()))
         { throw new ServiceException("仅可访问分配给自己的填报任务"); }
     }
@@ -63,10 +92,14 @@ public class QcScopeService
     {
         if (ledger == null) { throw new ServiceException("整改条目不存在"); }
         if (isGroupAdmin()) { return; }
+        if (hasRole(ROLE_LEADER))
+        {
+            if(canManageOrg(ledger.getOrgId())) { return; }
+            throw new ServiceException("无权访问该整改条目");
+        }
         QcOrg org = currentOrg();
         if (org == null || !org.getOrgId().equals(ledger.getOrgId()))
         { throw new ServiceException("无权访问该整改条目"); }
-        if (hasRole(ROLE_LEADER)) { return; }
         if (!hasRole(ROLE_FILLER) || !ShiroUtils.getUserId().equals(ledger.getOwnerId()))
         { throw new ServiceException("仅可访问分配给自己的整改条目"); }
     }

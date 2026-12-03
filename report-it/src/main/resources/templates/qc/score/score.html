@@ -10,6 +10,7 @@
 				<form id="score-form">
 					<div class="select-list">
 						<ul>
+                            <li th:if="${orgs != null and !orgs.isEmpty()}">机构：<select name="orgId" id="scoreOrg"><option value="">全部</option><option th:each="o : ${orgs}" th:value="${o.orgId}" th:text="${o.orgCode} + ' ' + ${o.orgName}"></option></select></li>
 							<li>
 								年度：
 								<select name="year" id="yearSel">
@@ -103,7 +104,8 @@
         }
 
         function doExport() {
-            location.href = prefix + "/export?year=" + currentYear();
+            var orgId = $('#scoreOrg').val();
+            location.href = prefix + "/export?year=" + currentYear() + (orgId ? '&orgId=' + encodeURIComponent(orgId) : '');
         }
 
         function scoreNumber(value) { return value == null ? '-' : Number(value).toFixed(2); }

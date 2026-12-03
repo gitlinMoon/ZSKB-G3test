@@ -13,13 +13,16 @@ import com.ruoyi.common.core.page.TableDataInfo;
 public class QcTaskMessageController extends BaseController
 {
     @Autowired private QcTaskMessageService service;
+    @Autowired private com.ca.report.it.service.QcScopeService scope;
 
     @GetMapping
-    public String index() { return "qc/task/message"; }
+    public String index(org.springframework.ui.ModelMap model) { model.addAttribute("orgs",scope.managedOrgs()); return "qc/task/message"; }
 
     @PostMapping("/list") @ResponseBody
-    public TableDataInfo list(@RequestParam(defaultValue="false") boolean unread)
-    { return getDataTable(service.selectMessages(unread,true)); }
+    public TableDataInfo list(@RequestParam(defaultValue="false") boolean unread, @RequestParam(required=false) Long orgId)
+    { return getDataTable(service.selectMessages(unread,true,orgId)); }
+
+    public TableDataInfo list(boolean unread) { return list(unread,null); }
 
     @PostMapping("/read/{messageId}") @ResponseBody
     public AjaxResult read(@PathVariable Long messageId)

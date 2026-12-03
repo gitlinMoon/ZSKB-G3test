@@ -4,6 +4,7 @@
 <body class="gray-bg">
 <div class="container-div"><div class="row">
     <div class="col-sm-12 search-collapse">
+        <form id="message-form" th:if="${orgs != null and !orgs.isEmpty()}"><div class="select-list"><ul><li>机构：<select name="orgId"><option value="">全部</option><option th:each="o : ${orgs}" th:value="${o.orgId}" th:text="${o.orgCode} + ' ' + ${o.orgName}"></option></select></li><li><a class="btn btn-primary btn-sm" onclick="$.table.search()">搜索</a></li></ul></div></form>
         <p>这里显示材料打回及补正进度。按机构ID、任务状态、截止日期及最近提交时间排列。是否需要处理以“当前进度”为准，重报和复核后自动更新，无须手动确认。</p>
     </div>
     <div class="col-sm-12 select-table table-striped"><table id="bootstrap-table"></table></div>

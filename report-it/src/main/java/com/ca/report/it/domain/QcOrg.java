@@ -14,6 +14,12 @@ public class QcOrg extends BaseEntity
     private String orgCode;
     private String orgName;
     private Long leaderId;
+    private String leaderName;
+    private String leaderLoginName;
+    public String getLeaderName() { return leaderName; }
+    public void setLeaderName(String name) { leaderName=name; }
+    public String getLeaderLoginName() { return leaderLoginName; }
+    public void setLeaderLoginName(String name) { leaderLoginName=name; }
     private String status;
 
     public Long getOrgId() { return orgId; }

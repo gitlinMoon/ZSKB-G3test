@@ -42,8 +42,7 @@ public class QcZgzlController extends BaseController
     @ResponseBody
     public TableDataInfo list(QcZgzl query)
     {
-        startPage();
-        List<QcZgzl> list = zgzlService.selectZgzlList(query);
+        List<QcZgzl> list = zgzlService.selectZgzlPage(query);
         return getDataTable(list);
     }
 

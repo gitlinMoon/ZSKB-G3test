@@ -277,7 +277,7 @@
 				if (f.type === 'table') {
 					var rows = (window._values[f.key] || []);
 					var tbody = el.querySelector('[data-role=tbody]');
-					if (!rows.length) rows = [ (f.columns || []).map(function(){ return ''; }) ];
+					if (!rows.length) rows.push((f.columns || []).map(function(){ return ''; }));
 					rows.forEach(function(cells) {
 						var tr = document.createElement('tr');
 						cells.forEach(function(c) { tr.insertCell(-1).innerHTML = '<input type="text" value="' + esc(c) + '">'; });

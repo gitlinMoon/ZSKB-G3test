@@ -98,6 +98,8 @@ public final class QcFormValidator
                         }
                         if (!any) { throw invalid(label, "请删除空白行或填写内容"); }
                     }
+                    if ("MM".equals(task.getItemCode()) && "system_changes".equals(key))
+                    { validateMmSystemChanges(label, (JSONArray) value); }
                     break;
                 default: throw new ServiceException("表单包含暂不支持的字段类型，请联系管理员");
             }
@@ -123,6 +125,27 @@ public final class QcFormValidator
             case "samples": return "SJXG".equals(task.getItemCode()) && task.getBatch() != null
                     && (task.getBatch().contains("样本") || task.getBatch().contains("年终"));
             default: return false;
+        }
+    }
+
+    /** MM逐系统记录仅验证填写完整、日期有效；不在这里执行间隔或异常判定。 */
+    private static void validateMmSystemChanges(String label, JSONArray rows)
+    {
+        for (int i = 0; i < rows.size(); i++)
+        {
+            JSONArray row = rows.getJSONArray(i);
+            String prefix = "第" + (i + 1) + "行：";
+            if (row.size() != 2) { throw invalid(label, prefix + "须填写一个系统及一个密码更换日期"); }
+            if (row.getString(0).isBlank()) { throw invalid(label, prefix + "所更换的系统不能为空"); }
+            String date = row.getString(1);
+            try
+            {
+                if (!date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))
+                { throw new DateTimeParseException("date", "", 0); }
+                LocalDate.parse(date);
+            }
+            catch (DateTimeParseException e)
+            { throw invalid(label, prefix + "密码更换日期须为有效日期，格式为yyyy-MM-dd"); }
         }
     }
 

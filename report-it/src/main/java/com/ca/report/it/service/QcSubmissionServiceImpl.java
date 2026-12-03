@@ -59,7 +59,18 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         info.put("status",task.getStatus());
         data.put("taskInfo",info); data.put("task",task);
         data.put("formId",task.getFormId()); data.put("formName",form==null?task.getItemName():form.getName());
-        data.put("formJson",schema); data.put("valuesJson",sub==null?"{}":sub.getValuesJson());
+        String valuesJson = sub == null ? "{}" : sub.getValuesJson();
+        if (editing && "MM".equals(task.getItemCode()) && sub != null)
+        {
+            JSONObject values = JSON.parseObject(valuesJson);
+            if (QcMmFormSupport.prepareLegacyRowsForEditing(JSON.parseObject(schema), values))
+            {
+                // 只改变本次编辑回显，不更新旧材料、表单快照或有效分。
+                valuesJson = values.toJSONString();
+                data.put("mmLegacyRows", true);
+            }
+        }
+        data.put("formJson",schema); data.put("valuesJson",valuesJson);
         data.put("uploadMaxSize",uploadMaxSize);
         data.put("submission",sub); data.put("forceReadOnly",!editing);
         var reviews=sub==null?java.util.List.<Map<String,Object>>of():reviewMapper.selectSubmissionReviews(sub.getSubId());

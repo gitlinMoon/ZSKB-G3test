@@ -85,6 +85,23 @@ public class AttachmentPreviewProbe extends SubmissionVersionProbe {
             attachments=context.getBean(QcAttachmentService.class);var controller=context.getBean(QcTaskController.class);
             user(filler);new TransactionTemplate(context.getBean(PlatformTransactionManager.class)).executeWithoutResult(tx->{try {
                 long taskId=task("preview",20,"RQJS");
+                check("P00c MIME column accommodates complete Office types",()->number("select character_maximum_length from information_schema.columns where table_schema=database() and table_name='qc_it_attachment' and column_name='mime'")>=255);
+                for(String format:List.of("xlsx","docx","pptx")) {
+                    var officeBytes=new ByteArrayOutputStream();String officeMime;
+                    if("xlsx".equals(format)) {
+                        try(var book=new org.apache.poi.xssf.usermodel.XSSFWorkbook()){book.createSheet("填报材料").createRow(0).createCell(0).setCellValue("实际Excel上传验证");book.write(officeBytes);}
+                        officeMime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+                    } else if("docx".equals(format)) {
+                        try(var document=new org.apache.poi.xwpf.usermodel.XWPFDocument()){document.createParagraph().createRun().setText("实际Word上传验证");document.write(officeBytes);}
+                        officeMime="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+                    } else {
+                        try(var deck=new org.apache.poi.xslf.usermodel.XMLSlideShow()){deck.createSlide();deck.write(officeBytes);}
+                        officeMime="application/vnd.openxmlformats-officedocument.presentationml.presentation";
+                    }
+                    byte[] payload=officeBytes.toByteArray();long officeId=uploadBytes(taskId,"真实材料."+format,officeMime,payload);
+                    var officeResponse=new Response();controller.download(officeId,officeResponse.servlet());
+                    check("P00d real "+format+" stores full MIME and downloads original bytes",()->officeMime.equals(text("select mime from qc_it_attachment where att_id=?",officeId))&&officeMime.equals(officeResponse.mime)&&Arrays.equals(payload,officeResponse.bytes.toByteArray()));
+                }
                 long beforeInvalid=number("select count(*) from qc_it_attachment");
                 check("P00 Markdown and SQL reject with readable business message and no record",()->businessMessage(()->{uploadBytes(taskId,"说明.md","text/markdown",new byte[]{1});return true;}).contains("不支持该文件格式")&&businessMessage(()->{uploadBytes(taskId,"1130.sql","text/plain",new byte[]{1});return true;}).contains("pdf")&&beforeInvalid==number("select count(*) from qc_it_attachment"));
                 check("P00b overlong file name gives readable business message",()->businessMessage(()->{uploadBytes(taskId,"a".repeat(101)+".txt","text/plain",new byte[]{1});return true;}).contains("文件名过长")&&beforeInvalid==number("select count(*) from qc_it_attachment"));

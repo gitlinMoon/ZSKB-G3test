@@ -375,14 +375,15 @@
 </script>
 <script th:inline="javascript">
     function fillHeading(t) {
-        return { title: t.orgName || '机构名称未设置',
-            subtitle: (t.itemName || '填报事项') + (t.packageName ? ' · ' + t.packageName : '') };
+        return { title: (t.orgName || '机构名称未设置') + ' · ' + (t.itemName || '填报事项') + (t.packageName ? ' · ' + t.packageName : ''),
+            subtitle: '' };
     }
 	$(function(){
 		var t = [[${data.taskInfo}]];
         var heading = fillHeading(t);
 		document.getElementById('taskTitle').textContent = heading.title;
         document.getElementById('taskSubtitle').textContent = heading.subtitle;
+        document.getElementById('taskSubtitle').style.display = 'none';
         document.getElementById('taskMeta').textContent = '材料所属期 ' + (t.periodKey || '') + '｜截止 ' + (t.dueDate || '')
             + '｜状态 ' + (t.status || '');
 	});

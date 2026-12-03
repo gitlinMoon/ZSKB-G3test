@@ -1,5 +1,7 @@
 # 2026-12-02 修复检查
 
+12/3 Office上传补验：先备份并仅在测试库应用qc_attachment_mime_20261203.sql（mime 64→255）。AttachmentPreviewProbe现23项，新增真实POI生成的xlsx/docx/pptx上传、完整标准MIME保存和下载字节一致性；原预览与权限回归保留。结果仍写attachment-preview-results-20261203.json，本批日志office-upload-test-20261203.log。业务夹具回滚，自身上传文件清理。此前19项没有覆盖实际Office MIME，不足证明xlsx上传可用。
+
 12/3全局体验首批：`GlobalPresentationProbe`8项只读真实服务检查，验证集团管理员任务/分配选单均含全部启用机构及CA012、按机构代码稳定排序、负责人绑定范围不变、填写人无扩权、标题机构名/事项/所属包元数据与配置上传上限。`AttachmentPreviewProbe`19项真实上传/服务/Controller检查，覆盖支持图片/PDF、伪后缀/客户端伪MIME/不支持格式、未提交及跨人/跨机构权限、inline响应头和字节、原下载兼容；所有业务夹具事务回滚，自身文件结束删除。请求/响应为夹具，未浏览器验实际PDF阅读器或完整Shiro HTTP链。PDF只校验签名，不代表材料内容有效。运行器支持两探针；结果分别为.local/global-presentation-results-20261203.json及attachment-preview-results-20261203.json。
 
 `presentation-feedback-check.cjs`7项执行实际标题、上传提示、附件链接函数与选单搜索接线；form-feedback12、usability13、return-feedback17复跑通过。得分明细37项/双滚动/多批次展示按用户要求后排，本批不改计分/汇总SQL；MM全年批次计数未区分未来截止的风险单列后续业务核对，不能归为已解决的展示问题。

@@ -33,6 +33,7 @@ public class QcSampleReviewService
     @Autowired private QcAnnualMaterialMapper annualMaterials;
     @Autowired private QcAnnualRecordVerdictMapper annualVerdicts;
     @Autowired private QcAnnualResultResolver annualResults;
+    @Autowired private QcYearService yearService;
     @Autowired(required=false) private Clock clock=Clock.systemUTC();
 
     private Long actor()
@@ -193,8 +194,11 @@ public class QcSampleReviewService
                 Map<String,Object> record=new HashMap<>(raw);
                 Long recordId=number(raw.get("recordId")),subId=number(raw.get("subId"));
                 var effective=annualVerdicts.selectEffectiveRecord(recordId,subId);
-                Long source=effective==null?null:number(effective.get("reviewTaskId"));
+                var sourceReview=annualMaterials.selectRecordReviewSource(recordId,subId);
+                Long source=sourceReview==null?null:number(sourceReview.get("reviewTaskId"));
+                if (effective!=null) { source=number(effective.get("reviewTaskId")); }
                 record.put("inherited",source!=null && !source.equals(review.getReviewTaskId()));
+                record.put("awaitingSourceReview",source!=null && !source.equals(review.getReviewTaskId()) && effective==null);
                 record.put("canReview",!historical && !scoreFrozen && (source==null || source.equals(review.getReviewTaskId())));
                 record.put("effectiveDeduct",effective==null?raw.get("initialDeduct"):effective.get("recordDeduct"));
                 record.put("priorVerdict",effective);
@@ -253,7 +257,7 @@ public class QcSampleReviewService
         return new QcAttachmentService.Preview(attachment,QcAttachmentPreview.contentType(attachment.getFilePath(),attachment.getFileName()));
     }
 
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void decide(Long reviewTaskId,String conclusion,BigDecimal deductAmount,String deductReason,String comment,
                        String correctionReason,Long rowRevision,String requestKey)
     {
@@ -292,6 +296,7 @@ public class QcSampleReviewService
         if(year==null || year.get("scoreFrozenAt")!=null)throw new ServiceException("本年度分数已冻结，不能修改裁定");
         if(!rowRevision.equals(review.getRowRevision()))throw new ServiceException("裁定结果已变化，请刷新后操作");
         if(!Set.of("PENDING","COMPLETED").contains(review.getStatus()))throw new ServiceException("任务尚未分派，不能裁定");
+        if(yearService.isDynamicTaskCancelled(frozen.getTaskId()))throw new ServiceException("该整改义务已因源裁定更正撤销，不能继续裁定");
         if("COMPLETED".equals(review.getStatus()) && correctionReason==null)throw new ServiceException("修改已完成的裁定必须填写更正原因");
         Map<String,Object> verdict=new HashMap<>();verdict.put("reviewTaskId",reviewTaskId);verdict.put("reviewerId",ShiroUtils.getUserId());
         verdict.put("rowRevision",rowRevision);verdict.put("nextRevision",Math.addExact(rowRevision,1L));
@@ -301,11 +306,13 @@ public class QcSampleReviewService
         verdict.put("createdAt",Date.from(clock.instant()));
         if(verdicts.insertVerdict(verdict)!=1 || verdicts.applyVerdict(verdict)!=1)
         { throw new ServiceException("裁定保存失败，请刷新后重试"); }
+        if (!"ZGZL".equals(config.getSourceKind()))
+        { yearService.beginSource(config.getAssessmentYear(), frozen.getTaskId(), "VERDICT", number(verdict.get("verdictId"))); }
         // The freeze and legacy annual score remain immutable. New annual aggregation consumes this effective total.
     }
 
     /** New annual decisions address real record IDs; inherited material cannot be re-adjudicated here. */
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void decideAnnual(Long reviewTaskId,List<Map<String,Object>> recordDecisions,String comment,
                              String correctionReason,Long rowRevision,String requestKey)
     {
@@ -376,6 +383,14 @@ public class QcSampleReviewService
                 quality=quality.add(new BigDecimal(String.valueOf(prior.get("recordDeduct"))));
                 continue;
             }
+            var sourceReview=annualMaterials.selectRecordReviewSourceForUpdate(recordId,subId);
+            if(prior==null && sourceReview!=null && !reviewTaskId.equals(number(sourceReview.get("reviewTaskId"))))
+            {
+                // The earliest selected snapshot owns this exact version even while awaiting assignment/review.
+                // A later task can review its new records without taking over or duplicating the earlier decision.
+                quality=quality.add(new BigDecimal(String.valueOf(snapshot.get("initialDeduct"))));
+                continue;
+            }
             expected.add(recordId);var decision=requested.get(recordId);
             if(decision==null || !subId.equals(number(decision.get("subId"))))
             { throw new ServiceException("请逐条裁定本轮新增或未复核记录，不得改动继承的旧记录"); }
@@ -409,6 +424,7 @@ public class QcSampleReviewService
             { throw new ServiceException("记录定档失败，请刷新后重试"); }
         }
         if(verdicts.applyVerdict(verdict)!=1)throw new ServiceException("年度裁定状态已变化，请刷新");
+        yearService.beginSource(config.getAssessmentYear(), frozen.getTaskId(), "VERDICT", number(verdict.get("verdictId")));
     }
 
     private static String text(String value,String name,int max)

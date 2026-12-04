@@ -4,7 +4,10 @@
     <sql id="yearColumns">assessment_year as year,score_frozen_at as scoreFrozenAt,
         manifest_sealed_at as manifestSealedAt,expected_count as expectedCount,
         manifest_hash as manifestHash,last_end_at as lastEndAt,plan_json as planJson</sql>
-    <insert id="ensureYear">insert ignore into qc_it_workflow_year(assessment_year) values(#{year})</insert>
+    <!-- Duplicate-key UPDATE takes the write fence directly; INSERT IGNORE leaves shared
+         duplicate-key locks that can deadlock when two callers subsequently upgrade to FOR UPDATE. -->
+    <insert id="ensureYear">insert into qc_it_workflow_year(assessment_year) values(#{year})
+        on duplicate key update assessment_year=values(assessment_year)</insert>
     <select id="selectYear" resultType="map">
         select <include refid="yearColumns"/> from qc_it_workflow_year where assessment_year=#{year}
     </select>
@@ -86,6 +89,83 @@
     </insert>
     <update id="freezeYear">
         update qc_it_workflow_year set score_frozen_at=#{now}
+        where assessment_year=#{year} and manifest_sealed_at is not null and score_frozen_at is null
+    </update>
+    <!-- Every actual non-ZGZL freeze/current verdict must have a processing receipt.
+         A stale verdict receipt cannot stand in for its corrected effective version. -->
+    <select id="selectSourceEvidence" resultType="map">
+        select w.assessment_year as year,t.task_id as sourceTaskId,t.org_id as orgId,t.item_id as sourceItemId,
+            'FREEZE' as sourceKind,f.freeze_id as versionId,f.initial_deduct as sourceDeduct,
+            f.processed_at as sourceAt
+        from qc_it_workflow_task w join qc_it_task t on t.task_id=w.task_id
+        join qc_it_item i on i.item_id=t.item_id join qc_it_task_freeze f on f.task_id=w.task_id
+        where w.assessment_year=#{year} and i.code!='ZGZL' and w.source_kind!='ZGZL'
+        union all
+        select w.assessment_year,t.task_id,t.org_id,t.item_id,'VERDICT',v.verdict_id,v.total_deduct,v.created_at
+        from qc_it_workflow_task w join qc_it_task t on t.task_id=w.task_id
+        join qc_it_item i on i.item_id=t.item_id join qc_it_task_freeze f on f.task_id=w.task_id
+        join qc_it_sample_review_task r on r.freeze_id=f.freeze_id and r.status='COMPLETED'
+        join qc_it_sample_verdict v on v.verdict_id=r.effective_verdict_id and v.review_task_id=r.review_task_id
+        where w.assessment_year=#{year} and i.code!='ZGZL' and w.source_kind!='ZGZL'
+    </select>
+    <sql id="sourceEventColumns">event_id as eventId,assessment_year as year,source_task_id as sourceTaskId,
+        org_id as orgId,source_item_id as sourceItemId,source_kind as sourceKind,source_version_id as versionId,
+        source_deduct as sourceDeduct,status,outcome_json as outcomeJson,outcome_hash as outcomeHash,
+        created_at as createdAt,resolved_at as resolvedAt</sql>
+    <select id="selectSourceEvents" resultType="map">
+        select <include refid="sourceEventColumns"/> from qc_it_dynamic_source_event where assessment_year=#{year} order by event_id
+    </select>
+    <select id="selectSourceEvent" resultType="map">
+        select <include refid="sourceEventColumns"/> from qc_it_dynamic_source_event where event_id=#{eventId}
+    </select>
+    <select id="selectSourceEventByVersion" resultType="map">
+        select <include refid="sourceEventColumns"/> from qc_it_dynamic_source_event where source_kind=#{kind} and source_version_id=#{versionId}
+    </select>
+    <insert id="insertSourceEvent" useGeneratedKeys="true" keyProperty="eventId" parameterType="map">
+        insert into qc_it_dynamic_source_event(assessment_year,source_task_id,org_id,source_item_id,source_kind,
+            source_version_id,source_deduct,status,created_at)
+        values(#{year},#{sourceTaskId},#{orgId},#{sourceItemId},#{sourceKind},#{versionId},#{sourceDeduct},'PENDING',#{now})
+    </insert>
+    <update id="resolveSourceEvent" parameterType="map">
+        update qc_it_dynamic_source_event set status='RESOLVED',outcome_json=#{outcomeJson},outcome_hash=#{outcomeHash},resolved_at=#{now}
+        where event_id=#{eventId} and status='PENDING'
+    </update>
+    <sql id="obligationColumns">obligation_id as obligationId,org_id as orgId,source_item_id as sourceItemId,
+        source_task_id as sourceTaskId,issue_key as issueKey,target_item_id as targetItemId,target_year as targetYear,
+        latest_source_event_id as latestSourceEventId,status,issued_at as issuedAt,due_date as dueDate,
+        task_id as taskId,details_json as detailsJson,created_at as createdAt,updated_at as updatedAt</sql>
+    <select id="selectObligations" resultType="map">
+        select <include refid="obligationColumns"/> from qc_it_dynamic_obligation where target_year=#{year} order by obligation_id
+    </select>
+    <select id="selectObligation" resultType="map">
+        select <include refid="obligationColumns"/> from qc_it_dynamic_obligation where obligation_id=#{obligationId}
+    </select>
+    <select id="selectObligationByKey" resultType="map">
+        select <include refid="obligationColumns"/> from qc_it_dynamic_obligation
+        where org_id=#{orgId} and source_item_id=#{sourceItemId} and issue_key=#{issueKey}
+    </select>
+    <select id="selectObligationEvents" resultType="map">
+        select log_id as logId,source_event_id as sourceEventId,obligation_id as obligationId,
+            action,details_json as detailsJson,created_at as createdAt
+        from qc_it_dynamic_obligation_event where source_event_id=#{sourceEventId} order by log_id
+    </select>
+    <insert id="insertObligation" useGeneratedKeys="true" keyProperty="obligationId" parameterType="map">
+        insert into qc_it_dynamic_obligation(org_id,source_item_id,source_task_id,issue_key,target_item_id,target_year,
+            latest_source_event_id,status,issued_at,due_date,details_json,created_at,updated_at)
+        values(#{orgId},#{sourceItemId},#{sourceTaskId},#{issueKey},#{targetItemId},#{targetYear},#{eventId},
+            #{status},#{issuedAt},#{dueDate},#{detailsJson},#{now},#{now})
+    </insert>
+    <update id="updateObligation" parameterType="map">
+        update qc_it_dynamic_obligation set latest_source_event_id=#{eventId},status=#{status},task_id=#{taskId},
+            issued_at=#{issuedAt},due_date=#{dueDate},details_json=#{detailsJson},updated_at=#{now} where obligation_id=#{obligationId}
+    </update>
+    <insert id="insertObligationEvent" parameterType="map">
+        insert into qc_it_dynamic_obligation_event(source_event_id,obligation_id,action,details_json,created_at)
+        values(#{eventId},#{obligationId},#{action},#{detailsJson},#{now})
+    </insert>
+    <update id="refreshManifest" parameterType="map">
+        update qc_it_workflow_year set expected_count=#{expectedCount},manifest_hash=#{manifestHash},
+            last_end_at=#{lastEndAt},plan_json=#{planJson}
         where assessment_year=#{year} and manifest_sealed_at is not null and score_frozen_at is null
     </update>
 </mapper>

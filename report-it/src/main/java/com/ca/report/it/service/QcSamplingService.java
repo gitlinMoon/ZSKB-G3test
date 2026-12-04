@@ -94,6 +94,8 @@ public class QcSamplingService
         QcSampleBatch batch = lockBatch(policyVersion, finalEndAt);
         if ("SEALED".equals(batch.getStatus())) { return batch; }
         if (!"OPEN".equals(batch.getStatus())) { throw new ServiceException("抽样批次状态异常"); }
+        if (samplingMapper.countUnsealedPriorAnnualCohorts(policyVersion, finalEndAt) > 0)
+        { throw new ServiceException("此前年度阶段尚未完成抽样，请先补齐前次抽样；无需等待前次复核完成"); }
         // Workflow-only current read checks every registered task without ever locking a task row.
         // No task lock is requested below, so a concurrent freeze(task -> workflow -> freeze) cannot cycle.
         List<Map<String,Object>> registered = samplingMapper.selectCohortForUpdate(policyVersion, finalEndAt);
@@ -120,6 +122,17 @@ public class QcSamplingService
             { throw new ServiceException("抽样清单与已注册任务不一致，请联系运维核对"); }
             // Only the freeze row is locked here; latest submissions can never substitute for it.
             var freeze = workflowMapper.selectFreezeForUpdate(taskId);
+            if ("ZGZL".equals(row.get("sourceKind")) && row.get("sourceId") instanceof Number source
+                    && samplingMapper.selectCancelledObligationForUpdate(source.longValue()) != null)
+            {
+                // Preserve the original roster/audit identity while excluding a cancelled obligation.
+                // An unfrozen cancelled task must never hold back other valid tasks sharing its cutoff.
+                member.setFreezeId(freeze == null ? null : freeze.getFreezeId());
+                member.setEligible(false);
+                roster.append(taskId).append(":CANCELLED:").append(member.getOrgId()).append(':')
+                        .append(member.getItemId()).append(':').append(member.getAssessmentYear()).append('\n');
+                continue;
+            }
             if (freeze == null)
             { throw new ServiceException("该批次仍有任务未完成冻结初判，暂不抽样，完成后重试"); }
             Long frozenSubId = freeze.getFrozenSubId();

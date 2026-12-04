@@ -47,7 +47,8 @@
           and status in ('PENDING','COMPLETED')
     </update>
     <insert id="ensureYear">
-        insert ignore into qc_it_workflow_year(assessment_year) values(#{year})
+        insert into qc_it_workflow_year(assessment_year) values(#{year})
+        on duplicate key update assessment_year=values(assessment_year)
     </insert>
     <select id="selectYear" resultType="map">
         select assessment_year as assessmentYear,score_frozen_at as scoreFrozenAt

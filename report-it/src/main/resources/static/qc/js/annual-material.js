@@ -27,7 +27,7 @@
         if(!records.length)$('<p>').text('尚未登记业务记录。').appendTo('#annualRecords');
         records.forEach(function(record,index){
             var card=$('<div>').addClass('annual-record');
-            var state=record.locked?'已复核定档':record.pendingReview?'待抽验，材料暂时锁定':record.withdrawn?'已撤回':'已登记';
+            var state=record.locked?'已复核定档':record.pendingReview?'待抽验，材料暂时锁定':record.awaitingStageArchive?'阶段归档中，本条暂时锁定':record.withdrawn?'已撤回':'已登记';
             $('<h4>').text('记录 '+(index+1)+' · '+state).appendTo(card);
             var form=JSON.parse(record.formJson||record.formSnapshotJson||'{}'),values=JSON.parse(record.valuesJson||'{}');
             (form.fields||[]).forEach(function(field){showValue(card,field,values,record.attachments);});

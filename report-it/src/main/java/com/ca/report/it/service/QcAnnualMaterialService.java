@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.*;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -107,19 +108,34 @@ public class QcAnnualMaterialService {
         task.setItemNo(item.getNo());task.setItemCode(item.getCode());
     }
     private void writable(QcTask task,QcWorkflowTask w) {
+        writable(task,w,clock.instant());
+    }
+    private void writable(QcTask task,QcWorkflowTask w,Instant acceptedAt) {
         if(!"ANNUAL_COUNT".equals(w.getScoringMode()) || !"FINAL".equals(w.getAssessmentPhase()))
             throw new ServiceException("阶段任务仅供快照查看，请从年度材料入口填写");
-        var state=window(w).stateAt(clock);
+        var state=window(w).stateAt(acceptedAt);
         if(state==QcWorkflowWindow.State.NOT_OPEN)throw new ServiceException("年度材料填报尚未开放");
         if(state==QcWorkflowWindow.State.CLOSED || workflows.selectFreezeForUpdate(task.getTaskId())!=null)
             throw new ServiceException("年度材料已到收口截止，不能新增、撤回或修改");
-        if(annual.countDueUnfrozenStages(task.getTaskId(),Date.from(clock.instant()))>0)
-            throw new ServiceException("前一阶段材料正在归档，请稍后重试，避免将新材料混入已截止快照");
     }
     private void recordWritable(QcAnnualRecord record) {
+        recordWritable(record,clock.instant());
+    }
+    private void recordWritable(QcAnnualRecord record,Instant acceptedAt) {
         if(record.getLockedSubId()!=null)throw new ServiceException("本条材料已复核定档，不能撤回、补传或替换");
+        if(awaitingStageArchive(record,acceptedAt))
+            throw new ServiceException("本条材料已达到阶段截止，正在归档，暂不能修改或撤回；可以继续新增其他记录");
         if(!annual.selectBlockingSnapshotsForUpdate(record.getRecordId(),record.getLatestSubId()).isEmpty())
             throw new ServiceException("本条材料已进入冻结抽验，等待复核期间不能修改");
+    }
+    /** Use current reads after the year/anchor locks, even if registration or another writer just committed. */
+    private boolean awaitingStageArchive(QcAnnualRecord record,Instant acceptedAt) {
+        for(Date end:annual.selectDueUnfrozenStageEndsForUpdate(record.getCollectionTaskId(),Date.from(acceptedAt))) {
+            var event=annual.selectLatestEventBeforeForUpdate(record.getRecordId(),end);
+            if(event!=null && "SUBMIT".equals(event.get("action"))
+                    && Objects.equals(record.getLatestSubId(),((Number)event.get("subId")).longValue()))return true;
+        }
+        return false;
     }
     private static void revision(Long expected,Long actual,String label) {
         if(expected==null || expected<0 || !expected.equals(actual))throw new ServiceException(label+"已变化，请刷新后操作");
@@ -160,8 +176,10 @@ public class QcAnnualMaterialService {
             LocalDate event;
             try{event=LocalDate.parse(values.getString(collection.getEventDateField()));}
             catch(RuntimeException e){throw new ServiceException("请填写有效业务发生日期");}
-            if(event.getYear()!=collection.getAssessmentYear() || event.isAfter(LocalDate.now(clock.withZone(QcWorkflowWindow.BUSINESS_ZONE))))
-                throw new ServiceException("业务发生日期须属于当前考核年度，且不能晚于今天");
+            LocalDate from=coverageStart(collection.getAssessmentYear()),through=coverageEnd(collection.getAssessmentYear());
+            if(event.isBefore(from) || event.isAfter(through)
+                    || event.isAfter(LocalDate.now(clock.withZone(QcWorkflowWindow.BUSINESS_ZONE))))
+                throw new ServiceException("业务发生日期须在本考核周期（"+from+"至"+through+"）内，且不能晚于今天");
         }
         SortedMap<Long,String> fileIds=new TreeMap<>();
         for(Object raw:formJson.getJSONArray("fields")) {
@@ -174,10 +192,15 @@ public class QcAnnualMaterialService {
             }
         }
         QcSubmission latest=submissions.selectLatestForUpdate(collectionTaskId);
+        // Validate at the authoritative acceptance instant, after validation/locking work that may cross midnight.
+        // Legacy submitted_time is DATETIME(0): truncate, never round, so the event and submission
+        // share the same stored second and a pre-midnight acceptance cannot round past the cutoff.
+        Instant acceptedAt=clock.instant().truncatedTo(ChronoUnit.SECONDS);writable(task,workflow,acceptedAt);
+        if(record!=null)recordWritable(record,acceptedAt);
         QcSubmission sub=new QcSubmission();sub.setTaskId(collectionTaskId);sub.setVersionNo(latest==null?1:Math.addExact(latest.getVersionNo(),1));
         sub.setRequestKey(requestKey);sub.setRequestHash(requestHash);sub.setFormVersion(form.getVersion());sub.setFormSnapshotJson(schema);
         sub.setRuleSnapshotJson(JSONObject.of("workflowVersion",2,"scoringMode","ANNUAL_COUNT","recordRule",JSON.parseObject(collection.getRecordRuleJson())).toJSONString());
-        sub.setValuesJson(values.toJSONString());sub.setStatus("已提交");sub.setSubmitSource("pc");sub.setSubmittedBy(ShiroUtils.getUserId());sub.setSubmittedTime(Date.from(clock.instant()));
+        sub.setValuesJson(values.toJSONString());sub.setStatus("已提交");sub.setSubmitSource("pc");sub.setSubmittedBy(ShiroUtils.getUserId());sub.setSubmittedTime(Date.from(acceptedAt));
         if(annual.insertSystemSubmission(sub)!=1)throw new ServiceException("年度材料保存失败");
         for(var file:fileIds.entrySet())attachments.referenceAttachment(sub.getSubId(),file.getKey(),file.getValue());
         if(!fileIds.isEmpty())attachments.linkAttachments("submission",sub.getSubId(),new ArrayList<>(fileIds.keySet()));
@@ -188,7 +211,7 @@ public class QcAnnualMaterialService {
             record.setLatestSubId(sub.getSubId());record.setWithdrawn(false);record.setRecordRevision(Math.addExact(record.getRecordRevision(),1L));
             if(annual.updateRecord(record)!=1)throw new ServiceException("业务记录已定档，请刷新后重试");
         }
-        event(record,"SUBMIT");task.setStatus("已提交");tasks.updateTaskStatus(task);task.setRowRevision(task.getRowRevision()+1);
+        event(record,"SUBMIT",acceptedAt);task.setStatus("已提交");tasks.updateTaskStatus(task);task.setRowRevision(task.getRowRevision()+1);
         return saved(record,sub.getSubId(),task,false);
     }
 
@@ -198,20 +221,21 @@ public class QcAnnualMaterialService {
         if(annual.selectCollectionForUpdate(collectionTaskId)==null)throw new ServiceException("年度材料规则尚未配置");
         writable(task,workflow);QcAnnualRecord record=recordId==null?null:annual.selectRecordForUpdate(recordId);
         if(record==null || !collectionTaskId.equals(record.getCollectionTaskId()))throw new ServiceException("业务记录不存在或不属于当前事项");
-        revision(recordRevision,record.getRecordRevision(),"业务记录");recordWritable(record);
+        revision(recordRevision,record.getRecordRevision(),"业务记录");
         if(Boolean.TRUE.equals(record.getWithdrawn()))throw new ServiceException("该记录已撤回");
+        Instant acceptedAt=clock.instant().truncatedTo(ChronoUnit.SECONDS);writable(task,workflow,acceptedAt);recordWritable(record,acceptedAt);
         record.setWithdrawn(true);record.setRecordRevision(Math.addExact(record.getRecordRevision(),1));
         if(annual.updateRecord(record)!=1)throw new ServiceException("业务记录已定档，不能撤回");
-        event(record,"WITHDRAW");
+        event(record,"WITHDRAW",acceptedAt);
         boolean any=false;
         for(Long id:annual.selectRecordIdsForUpdate(collectionTaskId)) {
             if(!Boolean.TRUE.equals(annual.selectRecordForUpdate(id).getWithdrawn())){any=true;break;}
         }
         task.setStatus(any?"已提交":"待填报");tasks.updateTaskStatus(task);
     }
-    private void event(QcAnnualRecord record,String action) {
+    private void event(QcAnnualRecord record,String action,Instant acceptedAt) {
         Map<String,Object> event=new HashMap<>();event.put("recordId",record.getRecordId());event.put("recordRevision",record.getRecordRevision());
-        event.put("subId",record.getLatestSubId());event.put("action",action);event.put("effectiveAt",Date.from(clock.instant()));event.put("actorId",ShiroUtils.getUserId());
+        event.put("subId",record.getLatestSubId());event.put("action",action);event.put("effectiveAt",Date.from(acceptedAt));event.put("actorId",ShiroUtils.getUserId());
         if(annual.insertEvent(event)!=1)throw new ServiceException("业务记录版本留痕失败");
     }
     private Map<String,Object> saved(QcAnnualRecord record,Long subId,QcTask task,boolean replay) {
@@ -232,13 +256,13 @@ public class QcAnnualMaterialService {
         boolean open=Set.of(QcWorkflowWindow.State.OPEN,QcWorkflowWindow.State.GRACE).contains(window(workflow).stateAt(clock));
         boolean canWrite=open && workflows.selectFreeze(collectionTaskId)==null && !scope.isSystemAdmin();
         String reason=!open?"尚未开放或已到年度最终截止":"";
-        if(canWrite && annual.countDueUnfrozenStages(collectionTaskId,Date.from(clock.instant()))>0){canWrite=false;reason="前一阶段正在归档，请稍后重试";}
         List<Map<String,Object>> rows=annual.selectRecords(collectionTaskId);
         for(var row:rows) {
             row.put("formJson",row.get("formSnapshotJson"));
             boolean locked=row.get("lockedSubId")!=null;
             boolean pending=annual.countPendingReviewForRecordVersion(((Number)row.get("recordId")).longValue(),((Number)row.get("subId")).longValue())>0;
-            row.put("canEdit",canWrite&&!locked&&!pending);row.put("locked",locked);row.put("pendingReview",pending);
+            boolean archiving=annual.countDueUnfrozenStagesForRecord(((Number)row.get("recordId")).longValue(),((Number)row.get("subId")).longValue(),Date.from(clock.instant()))>0;
+            row.put("canEdit",canWrite&&!locked&&!pending&&!archiving);row.put("locked",locked);row.put("pendingReview",pending);row.put("awaitingStageArchive",archiving);
             List<Map<String,Object>> files=new ArrayList<>();
             for(var a:attachments.selectAttachmentsByBiz("submission",((Number)row.get("subId")).longValue())) {
                 Map<String,Object> file=new HashMap<>();file.put("attId",a.getAttId());file.put("fieldKey",a.getFieldKey());file.put("fileName",a.getFileName());
@@ -248,6 +272,8 @@ public class QcAnnualMaterialService {
         }
         Map<String,Object> data=new HashMap<>();data.put("collection",collection);data.put("task",task);data.put("workflow",workflow);data.put("records",rows);
         data.put("canWrite",canWrite);data.put("writeUnavailableReason",reason);data.put("requestKey",UUID.randomUUID().toString());
+        data.put("assessmentCoverageStart",coverageStart(collection.getAssessmentYear()).toString());
+        data.put("assessmentCoverageEnd",coverageEnd(collection.getAssessmentYear()).toString());
         QcFormDef form=forms.selectFormById(task.getFormId());
         if(form==null)throw new ServiceException("年度记录表单不存在");
         data.put("formJson",QcFormUtils.filterForItem(form.getFormJson(),task.getItemNo()));
@@ -271,8 +297,6 @@ public class QcAnnualMaterialService {
         if(missing>0)entries.add(JSONObject.of("op","annual_missing_record","reason","年度缺少有效业务记录","missing",missing,"per",collection.getMissingPerRecord(),"points",missingDeduct));
         for(var row:records) {
             long recordId=((Number)row.get("recordId")).longValue(),subId=((Number)row.get("subId")).longValue();
-            if(!annual.selectBlockingSnapshotsForUpdate(recordId,subId).isEmpty())
-                throw new ServiceException("此前阶段抽验尚未完成，暂缓下一阶段快照，完成后自动重试");
             if(row.get("lockedSubId")!=null && ((Number)row.get("lockedSubId")).longValue()!=subId)
                 throw new ServiceException("已定档记录版本与阶段快照不一致，请联系运维核对");
             var recordInitial=QcInitialScoring.evaluate(collection.getRecordRuleJson(),workflow.getFullScoreSnapshot(),JSON.parseObject(String.valueOf(row.get("valuesJson"))),true);
@@ -328,4 +352,6 @@ public class QcAnnualMaterialService {
         try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));}
         catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
     }
+    private static LocalDate coverageStart(int assessmentYear){return LocalDate.of(assessmentYear-1,11,5);}
+    private static LocalDate coverageEnd(int assessmentYear){return LocalDate.of(assessmentYear,11,4);}
 }

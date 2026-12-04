@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.sql.Connection;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.*;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.ca.report.it.domain.QcExpectedItemPlan;
 import com.ca.report.it.mapper.*;
 import com.ruoyi.common.exception.ServiceException;
@@ -57,13 +59,309 @@ public class QcYearService
         return state;
     }
 
+    /** An explicit DYNAMIC declaration is required; ordinary fixed-year fixtures are unchanged. */
+    public boolean hasDynamicPlan(int year)
+    { validateYear(year);return years.selectExpectedItems(year).stream().anyMatch(row->"DYNAMIC".equals(row.get("scoringMode"))); }
+
+    /** Called in the same RC transaction as an actual freeze/verdict, never in a later best-effort transaction. */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public Long beginSource(int year,Long sourceTaskId,String kind,Long versionId)
+    {
+        if(!hasDynamicPlan(year))return null;
+        requireCurrentReads();lock(year);
+        var sourceWorkflow=sourceTaskId==null?null:workflows.selectWorkflow(sourceTaskId);
+        if(sourceWorkflow!=null && "ZGZL".equals(sourceWorkflow.getSourceKind()) && Objects.equals(sourceWorkflow.getAssessmentYear(),year))return null;
+        if(sourceTaskId==null || versionId==null || !Set.of("FREEZE","VERDICT").contains(Objects.toString(kind,"")))
+        { throw new ServiceException("整改来源必须引用真实冻结或当前有效裁定"); }
+        var evidence=sourceEvidence(year,sourceTaskId,kind,versionId);
+        if(evidence==null)throw new ServiceException("整改来源不属于本年机构任务的真实有效版本，或来源为ZGZL自身");
+        var existing=years.selectSourceEventByVersion(kind,versionId);
+        if(existing!=null)
+        {
+            if(!number(existing,"sourceTaskId").equals(sourceTaskId) || number(existing,"year").intValue()!=year)
+            { throw new ServiceException("整改来源版本已用于其他任务"); }
+            return number(existing,"eventId");
+        }
+        var row=new HashMap<>(evidence);row.put("now",Date.from(clock.instant()));
+        if(years.insertSourceEvent(row)!=1)throw new ServiceException("整改来源待处理登记失败");
+        return number(row,"eventId");
+    }
+
+    /** Read-only worklist, also finds receipts missed before the explicit manifest was prepared. */
+    public List<Map<String,Object>> pendingDynamicSources(int year)
+    {
+        if(!hasDynamicPlan(year))return List.of();
+        var events=new HashMap<String,Map<String,Object>>();
+        for(var event:years.selectSourceEvents(year))events.put(sourceKey(event),event);
+        var result=new ArrayList<Map<String,Object>>();
+        for(var evidence:years.selectSourceEvidence(year))
+        {
+            var event=events.get(sourceKey(evidence));
+            if(event==null || !"RESOLVED".equals(event.get("status")))
+            { var row=new HashMap<>(evidence);row.put("eventId",event==null?null:event.get("eventId"));row.put("effectiveDeduct",effectiveSourceDeduct(evidence));result.add(row); }
+            events.remove(sourceKey(evidence));
+        }
+        for(var old:events.values())if("PENDING".equals(old.get("status")))
+        {var row=new HashMap<>(old);row.put("superseded",true);result.add(row);}
+        return result;
+    }
+
+    /** Concrete stable issue identity is supplied by the source-specific processor, not a random task/request key. */
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public Long recordObligation(Long eventId,String issueKey,Long targetItemId,String detailsJson)
+    {
+        requireCurrentReads();var source=lockedSource(eventId,true);
+        if(issueKey==null || !issueKey.matches("[A-Za-z0-9_.:/-]{1,160}"))throw new ServiceException("整改问题须有稳定非空来源标识");
+        var target=items.selectItemById(targetItemId);
+        if(target==null || !"ZGZL".equals(target.getCode()) || !"0".equals(target.getStatus()))throw new ServiceException("整改目标须为有效ZGZL事项");
+        JSONObject detail=parseDetail(detailsJson);String normalized=detail.toJSONString();
+        Long org=number(source,"orgId"),sourceItem=number(source,"sourceItemId");int sourceYear=number(source,"year").intValue();
+        var old=years.selectObligationByKey(org,sourceItem,issueKey);
+        if(old!=null && !number(old,"sourceTaskId").equals(number(source,"sourceTaskId")))
+        {throw new ServiceException("同一整改问题标识已属于另一来源任务，不能串联覆盖或撤销其他任务的事实");}
+        Date now=Date.from(clock.instant());
+        var priorAction=old==null?null:action(source,eventId,number(old,"obligationId"),"UPSERT");
+        if(priorAction!=null)
+        {
+            if(!targetItemId.equals(number(old,"targetItemId")) || !Objects.equals(JSON.parseObject(String.valueOf(priorAction.get("detailsJson"))).getString("details"),normalized))
+            {throw new ServiceException("同一来源问题重试内容不同，请使用新的有效裁定版本");}
+            return number(old,"obligationId");
+        }
+        if(!"PENDING".equals(source.get("status")) || sourceEvidence(sourceYear,number(source,"sourceTaskId"),String.valueOf(source.get("sourceKind")),number(source,"versionId"))==null)
+        {throw new ServiceException("来源已完成处理或已被更正，不能登记新的整改事实");}
+        if(effectiveSourceDeduct(source).signum()<=0)throw new ServiceException("无有效扣分的来源不能新增整改义务");
+        if(old!=null)
+        {
+            lockTargetAfterSource(sourceYear,number(old,"targetYear").intValue());
+            if(!number(old,"targetItemId").equals(targetItemId))throw new ServiceException("同一问题不能静默更换整改事项");
+            if("CANCELLED".equals(old.get("status")))throw new ServiceException("已撤销问题不能静默重新下发，须建立明确的新事实标识");
+            old.put("eventId",eventId);old.put("detailsJson",normalized);old.put("now",now);
+            if(years.updateObligation(old)!=1)throw new ServiceException("整改来源更正登记失败");
+            audit(eventId,number(old,"obligationId"),"UPSERT",JSONObject.of("details",normalized,"previousSourceEventId",old.get("latestSourceEventId")));
+            return number(old,"obligationId");
+        }
+        LocalDate issued=LocalDate.now(clock.withZone(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE));
+        if(issued.getYear()!=sourceYear)throw new ServiceException("来源年已过，不得补造当年下发日期，请先核对跨年处理");
+        LocalDate due=issued.plusDays(30),cutoff=LocalDate.of(sourceYear,11,10);boolean deferred=due.isAfter(cutoff);
+        int targetYear=deferred?sourceYear+1:sourceYear;validateYear(targetYear);lockTargetAfterSource(sourceYear,targetYear);
+        if(deferred)due=LocalDate.of(targetYear,1,1).plusDays(30);
+        var row=new HashMap<String,Object>();row.put("orgId",org);row.put("sourceItemId",sourceItem);row.put("sourceTaskId",source.get("sourceTaskId"));
+        row.put("issueKey",issueKey);row.put("targetItemId",targetItemId);row.put("targetYear",targetYear);row.put("eventId",eventId);
+        row.put("status",deferred?"DEFERRED":"ACTIVE");row.put("issuedAt",deferred?null:now);row.put("dueDate",java.sql.Date.valueOf(due));
+        row.put("detailsJson",normalized);row.put("now",now);
+        if(years.insertObligation(row)!=1)throw new ServiceException("整改义务登记失败");
+        audit(eventId,number(row,"obligationId"),"UPSERT",JSONObject.of("details",normalized,"status",row.get("status"),"targetYear",targetYear,"dueDate",due.toString()));
+        return number(row,"obligationId");
+    }
+
+    /** The processor must prove outcomes with matching issue receipts; positive deductions cannot be acknowledged as empty. */
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public void resolveSource(Long eventId,List<Long> effectiveObligationIds,String reason)
+    {
+        requireCurrentReads();var source=lockedSource(eventId,true);reason=reason(reason);
+        if(effectiveObligationIds==null)throw new ServiceException("须提供明确的整改义务处理结果");
+        var ids=new TreeSet<Long>();for(Long id:effectiveObligationIds)if(id==null || id<=0 || !ids.add(id))throw new ServiceException("整改义务结果含无效或重复编号");
+        if("RESOLVED".equals(source.get("status")))
+        {
+            var prior=JSON.parseObject(String.valueOf(source.get("outcomeJson")));var priorIds=new TreeSet<Long>();
+            for(Object id:prior.getJSONArray("obligationIds"))priorIds.add(((Number)id).longValue());
+            if(ids.equals(priorIds) && reason.equals(prior.getString("reason")) && outcomeHash(prior.toJSONString()).equals(source.get("outcomeHash")))return;
+            throw new ServiceException("来源已经处理，不能用不同结果覆盖历史");
+        }
+        boolean current=sourceEvidence(number(source,"year").intValue(),number(source,"sourceTaskId"),String.valueOf(source.get("sourceKind")),number(source,"versionId"))!=null;
+        if(current && effectiveSourceDeduct(source).signum()>0 && ids.isEmpty())throw new ServiceException("正扣分来源未登记具体整改义务，不能标记处理完成");
+        if(!current && !ids.isEmpty())throw new ServiceException("已被更正替代的来源不能确认新的有效义务");
+        Set<Long> actions=new HashSet<>();for(var event:years.selectObligationEvents(eventId))if("UPSERT".equals(event.get("action")))actions.add(number(event,"obligationId"));
+        for(Long id:ids)
+        {
+            var obligation=years.selectObligation(id);
+            if(obligation==null || !actions.contains(id) || !number(source,"orgId").equals(number(obligation,"orgId"))
+                    || !number(source,"sourceItemId").equals(number(obligation,"sourceItemId")) || "CANCELLED".equals(obligation.get("status")))
+            { throw new ServiceException("整改处理结果须引用本来源实际登记的同机构同事项有效义务"); }
+        }
+        if(current && effectiveSourceDeduct(source).signum()==0)
+        {
+            for(var obligation:allSourceObligations(source))if(!"CANCELLED".equals(obligation.get("status")) && number(obligation,"sourceTaskId").equals(number(source,"sourceTaskId")))
+            { throw new ServiceException("无扣分更正仍有该源任务的有效整改义务，须先撤销并留痕"); }
+        }
+        String outcome=JSONObject.of("outcome",current?(ids.isEmpty()?"NO_ISSUE":"OBLIGATIONS"):"SUPERSEDED","obligationIds",ids,"reason",reason).toJSONString();
+        String hash=outcomeHash(outcome);
+        var update=new HashMap<String,Object>();update.put("eventId",eventId);update.put("outcomeJson",outcome);update.put("outcomeHash",hash);update.put("now",Date.from(clock.instant()));
+        if(years.resolveSourceEvent(update)!=1)throw new ServiceException("整改来源完成登记失败");
+    }
+
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public void cancelObligation(Long eventId,Long obligationId,String cancellationReason)
+    {
+        requireCurrentReads();var source=lockedSource(eventId,false);cancellationReason=reason(cancellationReason);
+        if(!"VERDICT".equals(source.get("sourceKind")) || effectiveSourceDeduct(source).signum()!=0)
+        { throw new ServiceException("仅真实有效裁定更正为零后可撤销衍生整改义务"); }
+        var obligation=years.selectObligation(obligationId);
+        if(obligation==null || !number(obligation,"orgId").equals(number(source,"orgId")) || !number(obligation,"sourceItemId").equals(number(source,"sourceItemId"))
+                || !number(obligation,"sourceTaskId").equals(number(source,"sourceTaskId")))
+        { throw new ServiceException("不能撤销其他机构或其他源事项的整改义务"); }
+        lockTargetAfterSource(number(source,"year").intValue(),number(obligation,"targetYear").intValue());
+        if("CANCELLED".equals(obligation.get("status")))
+        { if(action(source,eventId,obligationId,"CANCEL")!=null)return;throw new ServiceException("整改义务已经由其他来源撤销"); }
+        obligation.put("eventId",eventId);obligation.put("status","CANCELLED");obligation.put("now",Date.from(clock.instant()));
+        if(years.updateObligation(obligation)!=1)throw new ServiceException("整改义务撤销失败");
+        audit(eventId,obligationId,"CANCEL",JSONObject.of("reason",cancellationReason,"preservedTaskId",obligation.get("taskId")));
+    }
+
+    /** First lock in the specialized workflow registration path; generic registration remains closed. */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void lockForDynamicRegistration(int year,Long obligationId)
+    {
+        requireCurrentReads();var hint=years.selectObligation(obligationId);
+        if(hint==null)throw new ServiceException("整改任务缺少真实来源义务");
+        var source=years.selectSourceEvent(number(hint,"latestSourceEventId"));
+        if(source==null)throw new ServiceException("整改义务缺少来源处理记录");
+        int sourceYear=number(source,"year").intValue();
+        if(sourceYear==year)lock(year);
+        else {validateYear(sourceYear);years.ensureYear(sourceYear);years.lockYear(sourceYear);lockTargetAfterSource(sourceYear,year);}
+        var obligation=years.selectObligation(obligationId);
+        if(number(obligation,"targetYear").intValue()!=year || !"ACTIVE".equals(obligation.get("status")) || obligation.get("issuedAt")==null)
+        { throw new ServiceException("该整改义务尚未正式下发、已撤销或年度不符"); }
+        var plan=dynamicPlan(year,number(obligation,"orgId"),number(obligation,"targetItemId"));
+        if(plan==null)throw new ServiceException("目标年度须先明确登记DYNAMIC事项计划，不能临时绕开固定批次数");
+    }
+
+    /** January issuance is explicit and idempotent. A late worker records the actual issue date and restarts 30 days. */
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public void activateDeferredObligation(Long obligationId)
+    {
+        requireCurrentReads();var hint=years.selectObligation(obligationId);
+        if(hint==null)throw new ServiceException("待下发整改义务不存在");
+        var source=years.selectSourceEvent(number(hint,"latestSourceEventId"));
+        if(source==null || !"RESOLVED".equals(source.get("status")))throw new ServiceException("整改来源尚未完成处理");
+        int sourceYear=number(source,"year").intValue(),targetYear=number(hint,"targetYear").intValue();
+        years.lockYear(sourceYear);lockTargetAfterSource(sourceYear,targetYear);
+        var obligation=years.selectObligation(obligationId);
+        if("ACTIVE".equals(obligation.get("status")))return;
+        if(!"DEFERRED".equals(obligation.get("status")))throw new ServiceException("该义务不是待下年正式下发状态");
+        LocalDate today=LocalDate.now(clock.withZone(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE));
+        if(today.getYear()!=targetYear || today.isBefore(LocalDate.of(targetYear,1,1)))throw new ServiceException("尚未到目标年度下发时间");
+        obligation.put("status","ACTIVE");obligation.put("issuedAt",Date.from(clock.instant()));obligation.put("dueDate",java.sql.Date.valueOf(today.plusDays(30)));
+        obligation.put("eventId",obligation.get("latestSourceEventId"));obligation.put("now",Date.from(clock.instant()));
+        if(years.updateObligation(obligation)!=1)throw new ServiceException("下年度整改正式下发失败");
+        audit(number(obligation,"latestSourceEventId"),obligationId,"ISSUE",JSONObject.of("issuedOn",today.toString(),"dueDate",today.plusDays(30).toString()));
+    }
+
+    /** Call after inserting the real workflow, in the same year-locked RC transaction. */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void registerDynamicTask(int year,Long taskId,Long obligationId)
+    {
+        lockForDynamicRegistration(year,obligationId);var obligation=years.selectObligation(obligationId);
+        var row=years.selectWorkflows(year).stream().filter(t->number(t,"taskId").equals(taskId)).findFirst()
+                .orElseThrow(()->new ServiceException("动态任务工作流未完整保存"));
+        validateDynamicWorkflow(year,row);
+        if(!number(row,"sourceId").equals(obligationId))throw new ServiceException("整改任务来源义务不一致");
+        if(obligation.get("taskId")!=null)
+        { if(number(obligation,"taskId").equals(taskId))return;throw new ServiceException("整改义务已绑定其他任务"); }
+        obligation.put("taskId",taskId);obligation.put("eventId",obligation.get("latestSourceEventId"));obligation.put("now",Date.from(clock.instant()));
+        if(years.updateObligation(obligation)!=1)throw new ServiceException("整改任务绑定失败");
+        var control=years.selectYear(year);
+        if(control.get("manifestSealedAt")!=null)
+        {
+            if(!sha(canonical(years.selectExpectedItems(year),years.selectExpectedTasks(year)).toJSONString()).equals(control.get("manifestHash")))
+            {throw new ServiceException("现有年度清单校验失败，不能借动态追加覆盖固定计划");}
+            var copy=new HashMap<>(row);copy.put("configHash",configHash(row));
+            if(years.insertExpectedTask(copy)!=1)throw new ServiceException("动态年度应报登记失败");
+            refreshDynamicManifest(year);
+        }
+        audit(number(obligation,"latestSourceEventId"),obligationId,"REGISTER",JSONObject.of("taskId",taskId,"targetYear",year,"manifestHash",years.selectYear(year).get("manifestHash")));
+    }
+
+    public boolean isDynamicTaskCancelled(Long taskId)
+    {
+        var workflow=taskId==null?null:workflows.selectWorkflow(taskId);
+        if(workflow==null || !"ZGZL".equals(workflow.getSourceKind()) || workflow.getSourceId()==null)return false;
+        var obligation=years.selectObligation(workflow.getSourceId());
+        return obligation!=null && "CANCELLED".equals(obligation.get("status"));
+    }
+
+    private Map<String,Object> lockedSource(Long eventId,boolean allowResolved)
+    {
+        var hint=eventId==null?null:years.selectSourceEvent(eventId);
+        if(hint==null)throw new ServiceException("整改来源处理记录不存在");
+        lock(number(hint,"year").intValue());var source=years.selectSourceEvent(eventId);
+        if(!allowResolved && !"PENDING".equals(source.get("status")))throw new ServiceException("整改来源已经处理完成");
+        if(!allowResolved && sourceEvidence(number(source,"year").intValue(),number(source,"sourceTaskId"),String.valueOf(source.get("sourceKind")),number(source,"versionId"))==null)
+        { throw new ServiceException("整改来源已被后续有效裁定替代"); }
+        return source;
+    }
+    private Map<String,Object> sourceEvidence(int year,Long task,String kind,Long version)
+    { return years.selectSourceEvidence(year).stream().filter(r->task.equals(number(r,"sourceTaskId")) && kind.equals(r.get("sourceKind")) && version.equals(number(r,"versionId"))).findFirst().orElse(null); }
+    private BigDecimal effectiveSourceDeduct(Map<String,Object> source)
+    {
+        // Annual verdict headers are historical audit totals. A later correction of an
+        // inherited record changes the live projection, not that immutable header.
+        if("VERDICT".equals(source.get("sourceKind")))
+        {
+            Long task=number(source,"sourceTaskId");var workflow=workflows.selectWorkflow(task);
+            if(workflow!=null && "ANNUAL_COUNT".equals(workflow.getScoringMode()))
+            {return amount(annualResults.resolve(workflows.selectFreeze(task),workflow).get("effectiveDeduct"));}
+        }
+        return amount(source.get("sourceDeduct"));
+    }
+    private static String sourceKey(Map<String,Object> row){return row.get("sourceKind")+":"+row.get("versionId");}
+    private static String outcomeHash(String json)
+    { var row=JSON.parseObject(json);var ids=new TreeSet<Long>();for(Object id:row.getJSONArray("obligationIds"))ids.add(((Number)id).longValue());return sha(JSONArray.of(row.getString("outcome"),ids,row.getString("reason")).toJSONString()); }
+    private void lockTargetAfterSource(int sourceYear,int targetYear)
+    { if(targetYear<sourceYear || targetYear>sourceYear+1)throw new ServiceException("整改义务年度必须为来源当年或下一年度");if(targetYear!=sourceYear)lock(targetYear); }
+    private Map<String,Object> dynamicPlan(int year,Long org,Long item)
+    { return years.selectExpectedItems(year).stream().filter(r->org.equals(number(r,"orgId")) && item.equals(number(r,"itemId")) && "DYNAMIC".equals(r.get("scoringMode"))).findFirst().orElse(null); }
+    private List<Map<String,Object>> allSourceObligations(Map<String,Object> source)
+    { var result=new ArrayList<Map<String,Object>>(years.selectObligations(number(source,"year").intValue()));result.addAll(years.selectObligations(number(source,"year").intValue()+1));return result; }
+    private Map<String,Object> action(Map<String,Object> source,Long eventId,Long obligationId,String action)
+    { return years.selectObligationEvents(eventId).stream().filter(r->obligationId.equals(number(r,"obligationId")) && action.equals(r.get("action"))).findFirst().orElse(null); }
+    private void audit(Long sourceEvent,Long obligation,String action,JSONObject detail)
+    {
+        var row=new HashMap<String,Object>();row.put("eventId",sourceEvent);row.put("obligationId",obligation);row.put("action",action);
+        row.put("detailsJson",detail.toJSONString());row.put("now",Date.from(clock.instant()));if(years.insertObligationEvent(row)!=1)throw new ServiceException("整改义务操作留痕失败");
+    }
+    private static JSONObject parseDetail(String value)
+    { try{var detail=JSON.parseObject(value);if(detail==null || detail.isEmpty())throw new IllegalArgumentException();return detail;}catch(RuntimeException e){throw new ServiceException("须提供具体整改问题说明和来源事实");} }
+    private static String reason(String value)
+    { if(value==null || value.isBlank() || value.length()>1000)throw new ServiceException("须填写1至1000字处理说明");return value.trim(); }
+    private void validateDynamicWorkflow(int year,Map<String,Object> row)
+    {
+        if(!"BATCH".equals(row.get("scoringMode")) || !"BATCH".equals(row.get("assessmentPhase")) || !"ZGZL".equals(row.get("sourceKind")) || row.get("sourceId")==null)
+        { throw new ServiceException("动态整改须为带真实唯一来源的独立任务"); }
+        var obligation=years.selectObligation(number(row,"sourceId"));
+        if(obligation==null || number(obligation,"targetYear").intValue()!=year || !number(row,"orgId").equals(number(obligation,"orgId"))
+                || !number(row,"itemId").equals(number(obligation,"targetItemId")) || "DEFERRED".equals(obligation.get("status")) || obligation.get("issuedAt")==null)
+        { throw new ServiceException("动态任务机构、事项、年度或正式下发来源不符"); }
+        var plan=dynamicPlan(year,number(row,"orgId"),number(row,"itemId"));
+        if(plan!=null && amount(plan.get("fullScore")).compareTo(amount(row.get("fullScore")))!=0)
+        {throw new ServiceException("动态任务满分与年度计划快照不一致");}
+        LocalDate due=date(obligation.get("dueDate")).toInstant().atZone(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE).toLocalDate();
+        LocalDate normal=date(row.get("normalDueDate")).toInstant().atZone(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE).toLocalDate();
+        if(!due.equals(normal) || Boolean.TRUE.equals(flag(row.get("lateEnabled"))) || ((Number)row.get("graceDays")).intValue()!=0
+                || !Date.from(due.plusDays(1).atStartOfDay(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE).toInstant()).equals(date(row.get("finalEndAt"))))
+        { throw new ServiceException("整改任务必须沿用正式下发30自然日期限且无补交"); }
+        if(obligation.get("taskId")!=null && !number(obligation,"taskId").equals(number(row,"taskId")))throw new ServiceException("整改来源已绑定另一任务");
+    }
+    private void refreshDynamicManifest(int year)
+    {
+        var tasks=years.selectExpectedTasks(year);var itemRows=years.selectExpectedItems(year);var canon=canonical(itemRows,tasks);
+        Date last=null;for(var row:tasks){Date end=date(row.get("finalEndAt"));if(last==null || end.after(last))last=end;}
+        var update=new HashMap<String,Object>();update.put("year",year);update.put("expectedCount",tasks.size());update.put("manifestHash",sha(canon.toJSONString()));
+        update.put("lastEndAt",last);update.put("planJson",canon.toJSONString());if(years.refreshManifest(update)!=1)throw new ServiceException("动态应报清单更新失败");
+    }
+    private static JSONArray canonical(List<Map<String,Object>> itemRows,List<Map<String,Object>> tasks)
+    {
+        var canon=new JSONArray();for(var row:itemRows)canon.add(JSONArray.of(row.get("orgId"),row.get("itemId"),row.get("scoringMode"),amount(row.get("fullScore")).toPlainString(),row.get("requiredScoredTasks"),row.get("requiredStageTasks")));
+        for(var row:tasks)canon.add(JSONArray.of(row.get("taskId"),row.get("configHash")));return canon;
+    }
+
     /** Internal scheduling operation, deliberately not exposed as an administrator force-seal endpoint. */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public void sealManifest(int year,List<QcExpectedItemPlan> plans,List<Long> expectedTaskIds)
     {
         requireCurrentReads();validateYear(year);years.ensureYear(year);var control=years.lockYear(year);
         if(control.get("scoreFrozenAt")!=null)throw new ServiceException("年度分数已冻结，不能改变应报清单");
-        if(plans==null || plans.isEmpty() || expectedTaskIds==null || expectedTaskIds.isEmpty())
+        if(plans==null || plans.isEmpty() || expectedTaskIds==null)
         { throw new ServiceException("须提供经核对的事项批次计划及完整任务清单"); }
         var enabledOrgs=orgs.selectEnabledOrgs();var enabledItems=items.selectEnabledItems();
         if(enabledOrgs.isEmpty() || enabledItems.isEmpty())throw new ServiceException("没有完整的启用机构和事项范围，不能封存年度清单");
@@ -71,14 +369,18 @@ public class QcYearService
         for(var plan:plans)
         {
             if(plan==null || plan.itemId()==null || plan.itemId()<=0 || byItem.put(plan.itemId(),plan)!=null
-                    || !Set.of("BATCH","ANNUAL_COUNT").contains(Objects.toString(plan.scoringMode(),""))
-                    || plan.requiredScoredTasks()<1 || plan.requiredStageTasks()<0
+                    || !Set.of("BATCH","ANNUAL_COUNT","DYNAMIC").contains(Objects.toString(plan.scoringMode(),""))
+                    || plan.requiredScoredTasks()<0 || plan.requiredStageTasks()<0
+                    || (!"DYNAMIC".equals(plan.scoringMode()) && plan.requiredScoredTasks()<1)
+                    || ("DYNAMIC".equals(plan.scoringMode()) && (plan.requiredScoredTasks()!=0 || plan.requiredStageTasks()!=0))
                     || ("BATCH".equals(plan.scoringMode()) && plan.requiredStageTasks()!=0)
                     || ("ANNUAL_COUNT".equals(plan.scoringMode()) && plan.requiredScoredTasks()!=1))
             { throw new ServiceException("事项年度批次计划无效或重复"); }
         }
         Set<Long> activeItemIds=new TreeSet<>();for(var item:enabledItems)activeItemIds.add(item.getItemId());
         if(!byItem.keySet().equals(activeItemIds))throw new ServiceException("年度计划必须覆盖全部启用事项，不能按已生成任务反推应报数");
+        for(var item:enabledItems)if("DYNAMIC".equals(byItem.get(item.getItemId()).scoringMode()) && !"ZGZL".equals(item.getCode()))
+        { throw new ServiceException("本批动态应报计划仅用于ZGZL，不能静默降低其他事项的固定批次要求"); }
         Set<Long> supplied=new TreeSet<>();
         for(Long id:expectedTaskIds)if(id==null || id<=0 || !supplied.add(id))throw new ServiceException("年度任务清单包含无效或重复编号");
         var registered=years.selectWorkflows(year);Set<Long> actual=new TreeSet<>();
@@ -92,9 +394,11 @@ public class QcYearService
             Long org=number(row,"orgId"),item=number(row,"itemId");
             if(!activeOrgIds.contains(org) || !activeItemIds.contains(item))throw new ServiceException("年度任务包含计划外或已停用机构/事项，请先核对范围");
             String phase=Objects.toString(row.get("assessmentPhase"),"");var plan=byItem.get(item);
-            if(!plan.scoringMode().equals(row.get("scoringMode"))
-                    || ("BATCH".equals(plan.scoringMode())?!"BATCH".equals(phase):!Set.of("STAGE","FINAL").contains(phase)))
+            boolean dynamic="DYNAMIC".equals(plan.scoringMode());
+            if(!(dynamic?"BATCH":plan.scoringMode()).equals(row.get("scoringMode"))
+                    || ((dynamic || "BATCH".equals(plan.scoringMode()))?!"BATCH".equals(phase):!Set.of("STAGE","FINAL").contains(phase)))
             { throw new ServiceException("任务计分方式或阶段与显式年度计划不一致"); }
+            if(dynamic)validateDynamicWorkflow(year,row);
             if("ANNUAL_COUNT".equals(plan.scoringMode()) && (row.get("annualRequiredCount")==null
                     || ((Number)row.get("annualRequiredCount")).intValue()<1 || row.get("annualMissingPerRecord")==null
                     || amount(row.get("annualMissingPerRecord")).signum()<0 || row.get("annualRecordRuleJson")==null))
@@ -111,7 +415,7 @@ public class QcYearService
             var plan=byItem.get(item.getItemId());var tasks=grouped.getOrDefault(key(org.getOrgId(),item.getItemId()),List.of());
             long scored=tasks.stream().filter(t->!"STAGE".equals(t.get("assessmentPhase"))).count();
             long stage=tasks.stream().filter(t->"STAGE".equals(t.get("assessmentPhase"))).count();
-            if(scored!=plan.requiredScoredTasks() || stage!=plan.requiredStageTasks())
+            if((!"DYNAMIC".equals(plan.scoringMode()) && scored!=plan.requiredScoredTasks()) || stage!=plan.requiredStageTasks())
             { throw new ServiceException(org.getOrgCode()+"/"+item.getCode()+"生成批次数与年度计划不符，暂停封存"); }
             Long finalTask=null;Date finalEnd=null;
             if("ANNUAL_COUNT".equals(plan.scoringMode()))
@@ -225,10 +529,15 @@ public class QcYearService
         if(!plannedOrgs.equals(activeOrgs) || !plannedItems.equals(activeItems))blockers.add("启用机构/事项范围与年度清单不一致");
         Set<String> pairs=new HashSet<>();for(var row:expectedItems)pairs.add(key(number(row,"orgId"),number(row,"itemId")));
         if((long)pairs.size()!=(long)activeOrgs.size()*activeItems.size())blockers.add("年度机构事项组合清单不完整");
+        Set<Long> dynamicBlocked=dynamicBlockers(year,expectedItems,registered,blockers);
+        Set<Long> cancelled=new HashSet<>();if(expectedItems.stream().anyMatch(r->"DYNAMIC".equals(r.get("scoringMode"))))
+        { for(var obligation:years.selectObligations(year))if("CANCELLED".equals(obligation.get("status")) && obligation.get("taskId")!=null)cancelled.add(number(obligation,"taskId")); }
         Map<String,List<Map<String,Object>>> grouped=new HashMap<>();
         for(var state:years.selectStates(year))
         {
             grouped.computeIfAbsent(key(number(state,"orgId"),number(state,"itemId")),k->new ArrayList<>()).add(state);
+            state.put("cancelled",cancelled.contains(number(state,"taskId")));
+            if(Boolean.TRUE.equals(state.get("cancelled")))continue;
             if(date(state.get("finalEndAt")).getTime()>clock.millis())blockers.add("任务"+state.get("taskId")+"窗口未结束");
             String problem=notReady(state);if(problem!=null)blockers.add("任务"+state.get("taskId")+problem);
         }
@@ -238,6 +547,8 @@ public class QcYearService
             Long org=number(expectedItem,"orgId"),item=number(expectedItem,"itemId");
             var states=grouped.getOrDefault(key(org,item),List.of());
             var itemResult=itemResult(expectedItem,states);
+            if("DYNAMIC".equals(expectedItem.get("scoringMode")) && dynamicBlocked.contains(org))
+            {itemResult.put("confirmed",false);itemResult.put("status","来源待处理");}
             if(!Boolean.TRUE.equals(itemResult.get("confirmed")))blockers.add("机构"+org+"事项"+item+"年度要求尚未完成");
             var orgResult=orgResults.computeIfAbsent(org,id->{var row=new HashMap<String,Object>();row.put("orgId",id);row.put("orgCode",expectedItem.get("orgCode"));row.put("orgName",expectedItem.get("orgName"));row.put("items",new ArrayList<Map<String,Object>>());return row;});
             itemRows(orgResult).add(itemResult);
@@ -261,6 +572,8 @@ public class QcYearService
         int frozen=0,pending=0;boolean complete=true;var taskResults=new ArrayList<Map<String,Object>>();
         for(var state:states)
         {
+            if(Boolean.TRUE.equals(state.get("cancelled")))
+            {var cancelled=new HashMap<>(state);cancelled.put("scored",false);taskResults.add(cancelled);continue;}
             boolean stage="STAGE".equals(state.get("assessmentPhase"));String problem=notReady(state);
             if(problem!=null || date(state.get("finalEndAt")).getTime()>clock.millis())complete=false;
             if(Boolean.TRUE.equals(flag(state.get("selected"))) && !"COMPLETED".equals(state.get("reviewStatus")))pending++;
@@ -276,10 +589,53 @@ public class QcYearService
             if(auto.signum()<0 || current.signum()<0)throw new ServiceException("年度任务扣分异常");
             row.put("effectiveTaskDeduct",current);initial=initial.add(auto);effective=effective.add(current);
         }
-        if(states.size()!=((Number)expected.get("requiredScoredTasks")).intValue()+((Number)expected.get("requiredStageTasks")).intValue())complete=false;
+        boolean dynamic="DYNAMIC".equals(expected.get("scoringMode"));
+        if(!dynamic && states.size()!=((Number)expected.get("requiredScoredTasks")).intValue()+((Number)expected.get("requiredStageTasks")).intValue())complete=false;
         result.put("initialDeduct",initial.min(full));result.put("effectiveDeduct",effective.min(full));result.put("currentScore",full.subtract(effective.min(full)));
-        result.put("confirmed",complete);result.put("status",complete?"已确认":"待完成");result.put("expectedScoredTasks",expected.get("requiredScoredTasks"));
+        result.put("confirmed",complete);result.put("status",complete?"已确认":"待完成");
+        result.put("expectedScoredTasks",dynamic?states.stream().filter(r->!Boolean.TRUE.equals(r.get("cancelled"))).count():expected.get("requiredScoredTasks"));
         result.put("frozenScoredTasks",frozen);result.put("expectedStageTasks",expected.get("requiredStageTasks"));result.put("pendingReviews",pending);result.put("taskResults",taskResults);return result;
+    }
+
+    private Set<Long> dynamicBlockers(int year,List<Map<String,Object>> expectedItems,List<Map<String,Object>> registered,List<String> blockers)
+    {
+        Set<Long> blocked=new HashSet<>();
+        if(expectedItems.stream().noneMatch(row->"DYNAMIC".equals(row.get("scoringMode"))))return blocked;
+        Map<String,Map<String,Object>> events=new HashMap<>();
+        for(var event:years.selectSourceEvents(year))
+        {
+            events.put(sourceKey(event),event);
+            if(!"RESOLVED".equals(event.get("status")))
+            {blockers.add("整改来源"+event.get("eventId")+"处理尚未完成");blocked.add(number(event,"orgId"));}
+            else if(event.get("outcomeJson")==null || !outcomeHash(String.valueOf(event.get("outcomeJson"))).equals(event.get("outcomeHash")))
+            {blockers.add("整改来源"+event.get("eventId")+"处理凭据缺失或校验失败");blocked.add(number(event,"orgId"));}
+        }
+        for(var evidence:years.selectSourceEvidence(year))
+        {
+            var receipt=events.get(sourceKey(evidence));
+            if(receipt==null || !"RESOLVED".equals(receipt.get("status")) || !number(receipt,"sourceTaskId").equals(number(evidence,"sourceTaskId"))
+                    || amount(receipt.get("sourceDeduct")).compareTo(amount(evidence.get("sourceDeduct")))!=0)
+            {blockers.add("任务"+evidence.get("sourceTaskId")+"的"+evidence.get("sourceKind")+"来源尚未完成整改义务核对");blocked.add(number(evidence,"orgId"));}
+        }
+        Map<Long,Map<String,Object>> tasks=new HashMap<>();for(var row:registered)tasks.put(number(row,"taskId"),row);
+        Set<Long> obligationTasks=new HashSet<>();
+        for(var obligation:years.selectObligations(year))
+        {
+            Long org=number(obligation,"orgId"),target=number(obligation,"targetItemId");
+            if(dynamicPlan(year,org,target)==null)
+            {blockers.add("整改义务"+obligation.get("obligationId")+"不属于已声明的动态事项");blocked.add(org);}
+            if("CANCELLED".equals(obligation.get("status")))
+            {if(obligation.get("taskId")!=null)obligationTasks.add(number(obligation,"taskId"));continue;}
+            if(!"ACTIVE".equals(obligation.get("status")) || obligation.get("issuedAt")==null || obligation.get("taskId")==null)
+            {blockers.add("整改义务"+obligation.get("obligationId")+"尚未正式下发或登记对应任务");blocked.add(org);continue;}
+            Long taskId=number(obligation,"taskId");obligationTasks.add(taskId);var task=tasks.get(taskId);
+            if(task==null)
+            {blockers.add("整改义务"+obligation.get("obligationId")+"缺少真实年度任务");blocked.add(org);continue;}
+            validateDynamicWorkflow(year,task);
+        }
+        for(var row:registered)if(dynamicPlan(year,number(row,"orgId"),number(row,"itemId"))!=null && !obligationTasks.contains(number(row,"taskId")))
+        {blockers.add("动态任务"+row.get("taskId")+"未绑定唯一真实来源义务");blocked.add(number(row,"orgId"));}
+        return blocked;
     }
 
     private static String notReady(Map<String,Object> row)
@@ -354,6 +710,7 @@ public class QcYearService
     /** JDBC map results may expose DATETIME as LocalDateTime; its zone is the business zone. */
     private static Date date(Object value)
     {
+        if(value instanceof java.sql.Date date)return Date.from(date.toLocalDate().atStartOfDay(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE).toInstant());
         if(value instanceof Date date)return date;
         if(value instanceof java.time.LocalDateTime date)return Date.from(date.atZone(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE).toInstant());
         if(value instanceof java.time.LocalDate date)return Date.from(date.atStartOfDay(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE).toInstant());

@@ -20,7 +20,7 @@ import com.ruoyi.common.exception.ServiceException;
 import com.ca.report.it.domain.*;
 import com.ca.report.it.service.*;
 
-/** Forces the year -> prior cohort, user -> year and sampling -> user paths to overlap.
+/** Forces the annual freeze -> year, user -> year and sampling -> user paths to overlap.
  * All records are committed self-owned fixtures; no users, roles or original scores are changed.
  * Authenticated fixture principal is used only for creating a boolean annual material record.
  * No browser, HTTP, event edit race or real year auto-sealing claim is made. */
@@ -115,10 +115,9 @@ public class AnnualLockOrderProbe extends SubmissionVersionProbe {
         try{
             freezer=workers.submit(()->tx().execute(status->{
                 db.queryForList("select assessment_year from qc_it_workflow_year where assessment_year=? for update",YEAR);yearHeld.countDown();await(releaseFreezer,"freezer release");
-                try{workflow.freeze(later);return "UNEXPECTED_FREEZE";}
-                catch(ServiceException e){
-                    if(!e.getMessage().contains("此前阶段")&&!e.getMessage().contains("抽验"))throw e;
-                    return "INCOMPLETE_REJECTED";
+                try{
+                    QcTaskFreeze frozen=workflow.freeze(later);
+                    return frozen!=null&&later==frozen.getTaskId()?"LATER_FROZEN":"MISSING_FREEZE";
                 }finally{status.setRollbackOnly();}
             }));
             await(yearHeld,"year lock");
@@ -200,8 +199,8 @@ public class AnnualLockOrderProbe extends SubmissionVersionProbe {
             reviewer=number("select min(u.user_id) from sys_user u join sys_user_role ur on ur.user_id=u.user_id join sys_role r on r.role_id=ur.role_id where u.user_id<>1 and u.status='0' and u.del_flag='0' and r.role_key='qc_admin' and r.status='0' and r.del_flag='0'");
             workflow=context.getBean(QcWorkflowService.class);sampling=context.getBean(QcSamplingService.class);annual=context.getBean(QcAnnualMaterialService.class);transactions=context.getBean(PlatformTransactionManager.class);
             bindClock(workflow);bindClock(sampling);bindClock(annual);bindClock(context.getBean(QcYearService.class));scoreBefore=scores();setup();Outcome o=overlap();
-            check("AL02 later freeze rejects incomplete earlier sampling while reviewer and sampler then finish without deadlock",()->"INCOMPLETE_REJECTED".equals(o.freezerOutcome())&&"USER_THEN_YEAR_COMPLETED".equals(o.reviewerOutcome())&&"SEALED".equals(o.sampleBatch().getStatus()));
-            check("AL03 no partial later freeze or changed material; earlier draw creates exactly one review",()->number("select count(*) from qc_it_task_freeze where task_id=?",later)==0&&number("select count(*) from qc_it_sample_review_task where batch_id=?",o.sampleBatch().getBatchId())==1&&materialBefore.equals(text("select values_json from qc_it_submission where sub_id=?",recordSub))&&scoreBefore.equals(scores()));
+            check("AL02 later freeze proceeds independently while reviewer and sampler finish without deadlock",()->"LATER_FROZEN".equals(o.freezerOutcome())&&"USER_THEN_YEAR_COMPLETED".equals(o.reviewerOutcome())&&"SEALED".equals(o.sampleBatch().getStatus()));
+            check("AL03 rollback removes later freeze without changed material; earlier draw creates exactly one review",()->number("select count(*) from qc_it_task_freeze where task_id=?",later)==0&&number("select count(*) from qc_it_sample_review_task where batch_id=?",o.sampleBatch().getBatchId())==1&&materialBefore.equals(text("select values_json from qc_it_submission where sub_id=?",recordSub))&&scoreBefore.equals(scores()));
             cleanup();System.out.println("SUMMARY "+results.size()+" real three-path lock-order checks passed; committed own fixtures cleaned");
         }catch(Throwable e){failure=e;throw e;}
         finally{

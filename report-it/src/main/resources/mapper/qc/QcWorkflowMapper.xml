@@ -72,6 +72,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         from qc_it_task_freeze where task_id = #{taskId} for update
     </select>
 
+    <select id="selectFrozenAnnualChecksAtOrAfterForUpdate" resultType="java.lang.Long">
+        select w.task_id from qc_it_workflow_task w
+        join qc_it_task_freeze f on f.task_id=w.task_id
+        where w.collection_task_id=#{collectionTaskId} and w.scoring_mode='ANNUAL_COUNT'
+          and w.final_end_at &gt;= #{endAt}
+        order by w.final_end_at,w.task_id for update
+    </select>
+
     <select id="selectReadyTaskIds" resultType="java.lang.Long">
         select w.task_id
         from qc_it_workflow_task w

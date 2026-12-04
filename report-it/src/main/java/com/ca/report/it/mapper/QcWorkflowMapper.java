@@ -18,6 +18,9 @@ public interface QcWorkflowMapper
     QcTaskFreeze selectFreeze(@Param("taskId") Long taskId);
     QcTaskFreeze selectFreezeForUpdate(@Param("taskId") Long taskId);
 
+    List<Long> selectFrozenAnnualChecksAtOrAfterForUpdate(@Param("collectionTaskId") Long collectionTaskId,
+                                                         @Param("endAt") Date endAt);
+
     int insertFreeze(QcTaskFreeze freeze);
 
     /** 只返回已到最终截止且尚未冻结的V2任务；now由统一业务时钟给出。 */

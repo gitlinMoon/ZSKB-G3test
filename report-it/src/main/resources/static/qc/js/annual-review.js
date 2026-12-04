@@ -6,7 +6,8 @@
     function link(path,label){return $('<a>').attr({href:ctx.replace(/\/$/,'')+path,target:'_blank',rel:'noopener noreferrer'}).text(label);}
     (data.annualRecords||[]).forEach(function(record,index){
         var card=$('<div>').addClass('sample-field');
-        $('<h4>').text('记录 '+(index+1)+(record.inherited?' · 沿用已审结论':' · 本轮核验')).appendTo(card);
+        $('<h4>').text('记录 '+(index+1)+(record.awaitingSourceReview?' · 前次任务待复核':record.inherited?' · 沿用已审结论':' · 本轮核验')).appendTo(card);
+        if(record.awaitingSourceReview)$('<p>').text('本条由前次任务完成复核，本轮只读引用；前次裁定完成后自动更新有效结果。').appendTo(card);
         var schema=JSON.parse(record.formSnapshotJson||record.formJson||'{}'),values=JSON.parse(record.valuesJson||'{}');
         (schema.fields||[]).forEach(function(field){
             var box=$('<div>').addClass('sample-field');$('<strong>').text(field.label||field.key).appendTo(box);

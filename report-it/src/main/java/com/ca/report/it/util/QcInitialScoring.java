@@ -12,7 +12,7 @@ import com.alibaba.fastjson2.JSONObject;
 import com.ruoyi.common.exception.ServiceException;
 
 /**
- * V2冻结材料的初判纯计算。只执行显式选否及数量缺漏规则，不读取数据库，
+ * V2冻结材料的初判纯计算。只执行显式选否、数量缺漏及覆盖率规则，不读取数据库，
  * 不检查证明内容真实性，不进入旧A/B分流，不写年度得分。
  */
 public final class QcInitialScoring
@@ -28,7 +28,8 @@ public final class QcInitialScoring
     /** detailJson包含原始事实及未封顶扣分；deductAmount才是事项上限内的本次扣分。 */
     public record Result(BigDecimal deductAmount, String detailJson) { }
 
-    private record Check(String op, String field, int expected, BigDecimal per, String reason) { }
+    private record Check(String op, String field, int expected, BigDecimal per, String reason,
+                         String numeratorField, String denominatorField) { }
     private record Rule(BigDecimal missingPoints, String missingReason, List<Check> checks) { }
 
     /**
@@ -53,6 +54,25 @@ public final class QcInitialScoring
             if (values == null) { throw invalidValues("材料必须为有效对象"); }
             for (Check check : rule.checks())
             {
+                if ("rate".equals(check.op()))
+                {
+                    int numerator = count(values.get(check.numeratorField()), false,
+                            check.reason() + "：分子数量必须为非负整数");
+                    int denominator = count(values.get(check.denominatorField()), false,
+                            check.reason() + "：分母数量必须为非负整数");
+                    if (numerator > denominator)
+                    { throw invalidValues(check.reason() + "：分子数量不能大于分母数量"); }
+                    // 应签0的覆盖率按已确认规则视为0；不要将0/0默认成满分或技术异常。
+                    BigDecimal deduction = denominator == 0 ? check.per()
+                            : check.per().multiply(BigDecimal.valueOf(denominator - numerator))
+                                    .divide(BigDecimal.valueOf(denominator), 2, RoundingMode.HALF_UP);
+                    entries.add(JSONObject.of("op", check.op(), "num", check.numeratorField(),
+                            "den", check.denominatorField(), "reason", check.reason(),
+                            "actualNumerator", numerator, "actualDenominator", denominator,
+                            "zeroDenominator", denominator == 0, "fullPoints", check.per(), "points", deduction));
+                    raw = raw.add(deduction);
+                    continue;
+                }
                 Object actual;
                 int missing;
                 if ("bool_false".equals(check.op()))
@@ -110,6 +130,20 @@ public final class QcInitialScoring
         {
             if (!(checks.get(i) instanceof JSONObject check)) { throw invalidRule("第" + (i + 1) + "条检查须为对象"); }
             String op = text(check.get("op"), "检查类型");
+            if ("rate".equals(op))
+            {
+                if (!Set.of("op", "num", "den", "points", "desc").containsAll(check.keySet()))
+                { throw invalidRule("第" + (i + 1) + "条覆盖率检查包含不支持的属性"); }
+                String numerator = text(check.get("num"), "覆盖率分子字段");
+                String denominator = text(check.get("den"), "覆盖率分母字段");
+                if (numerator.equals(denominator)) { throw invalidRule("覆盖率分子和分母不能使用同一字段"); }
+                if (!fields.add(numerator) || !fields.add(denominator))
+                { throw invalidRule("同一字段不能重复配置初判扣分"); }
+                BigDecimal fullPoints = points(check.get("points"), "覆盖率分项满分");
+                String reason = text(check.get("desc"), "检查说明");
+                parsed.add(new Check(op, null, 0, fullPoints, reason, numerator, denominator));
+                continue;
+            }
             boolean booleanCheck = "bool_false".equals(op);
             if (!booleanCheck && !COUNT_OPS.contains(op)) { throw invalidRule("第" + (i + 1) + "条检查类型不受支持"); }
             Set<String> allowed = booleanCheck ? Set.of("op", "field", "per", "desc")
@@ -120,7 +154,7 @@ public final class QcInitialScoring
             int expected = booleanCheck ? 1 : count(check.get("expected"), true, "应交数量须为非负整数");
             BigDecimal per = points(check.get("per"), "单位扣分");
             String reason = text(check.get("desc"), "检查说明");
-            parsed.add(new Check(op, field, expected, per, reason));
+            parsed.add(new Check(op, field, expected, per, reason, null, null));
         }
         return new Rule(missingPoints, missingReason, List.copyOf(parsed));
     }

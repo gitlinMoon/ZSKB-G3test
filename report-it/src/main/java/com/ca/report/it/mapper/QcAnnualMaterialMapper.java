@@ -21,6 +21,10 @@ public interface QcAnnualMaterialMapper {
     List<Long> selectBlockingSnapshotsForUpdate(@Param("recordId") Long recordId,@Param("subId") Long subId);
     int countPendingReviewForRecordVersion(@Param("recordId") Long recordId,@Param("subId") Long subId);
     int countDueUnfrozenStages(@Param("collectionTaskId") Long collectionTaskId,@Param("now") Date now);
+    int countDueUnfrozenStagesForRecord(@Param("recordId") Long recordId,@Param("subId") Long subId,@Param("now") Date now);
+    List<Date> selectDueUnfrozenStageEndsForUpdate(@Param("collectionTaskId") Long collectionTaskId,@Param("now") Date now);
+    Map<String,Object> selectRecordReviewSource(@Param("recordId") Long recordId,@Param("subId") Long subId);
+    Map<String,Object> selectRecordReviewSourceForUpdate(@Param("recordId") Long recordId,@Param("subId") Long subId);
     List<Map<String,Object>> selectSnapshotRecords(Long freezeId);
     int insertSnapshotRecord(Map<String,Object> row);
     int lockRecord(@Param("recordId") Long recordId,@Param("subId") Long subId,@Param("reviewTaskId") Long reviewTaskId,@Param("now") Date now);

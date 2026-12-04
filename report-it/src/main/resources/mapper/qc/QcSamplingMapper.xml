@@ -46,10 +46,22 @@
     </update>
     <!-- Current integrity read of WORKFLOW ONLY. Never join-lock task rows in the reverse of freeze(). -->
     <select id="selectCohortForUpdate" resultType="map">
-        select w.task_id as taskId,w.assessment_year as assessmentYear
+        select w.task_id as taskId,w.assessment_year as assessmentYear,w.source_kind as sourceKind,w.source_id as sourceId
         from qc_it_workflow_task w
         where w.workflow_version=2 and w.policy_version=#{policyVersion} and w.final_end_at=#{finalEndAt}
         order by w.task_id for update
+    </select>
+    <select id="selectCancelledObligationForUpdate" resultType="java.lang.Long">
+        select obligation_id from qc_it_dynamic_obligation where obligation_id=#{obligationId} and status='CANCELLED' for update
+    </select>
+    <select id="countUnsealedPriorAnnualCohorts" resultType="int">
+        select count(*) from qc_it_workflow_task current_stage
+        join qc_it_workflow_task prior_stage on prior_stage.collection_task_id=current_stage.collection_task_id
+          and prior_stage.scoring_mode='ANNUAL_COUNT' and prior_stage.final_end_at &lt; current_stage.final_end_at
+        left join qc_it_sample_batch prior_batch on prior_batch.policy_version=prior_stage.policy_version
+          and prior_batch.final_end_at=prior_stage.final_end_at and prior_batch.status='SEALED'
+        where current_stage.scoring_mode='ANNUAL_COUNT' and current_stage.policy_version=#{policyVersion}
+          and current_stage.final_end_at=#{finalEndAt} and prior_batch.batch_id is null
     </select>
     <insert id="insertMember" parameterType="com.ca.report.it.domain.QcSampleMember" useGeneratedKeys="true" keyProperty="memberId">
         insert into qc_it_sample_member(batch_id,task_id,freeze_id,org_id,item_id,assessment_year,eligible,selected)
@@ -92,6 +104,7 @@
         join qc_it_org o on o.org_id=t.org_id join qc_it_item i on i.item_id=t.item_id
         left join qc_it_submission s on s.sub_id=f.frozen_sub_id left join sys_user u on u.user_id=s.submitted_by
         where r.reviewer_id=#{reviewerId}
+          and not exists(select 1 from qc_it_dynamic_obligation d where w.source_kind='ZGZL' and d.obligation_id=w.source_id and d.status='CANCELLED')
         <if test="status != null and status != ''">and r.status=#{status}</if>
         <if test="orgCode != null and orgCode != ''">and o.org_code=#{orgCode}</if>
         <if test="itemCode != null and itemCode != ''">and i.code=#{itemCode}</if>
@@ -107,13 +120,19 @@
     </select>
     <select id="selectPendingReviewerIdsForUpdate" resultType="java.lang.Long">
         select reviewer_id from qc_it_sample_review_task
-        where status='PENDING' and reviewer_id in
+        where status='PENDING' and not exists(select 1 from qc_it_task_freeze f join qc_it_workflow_task w on w.task_id=f.task_id
+          join qc_it_dynamic_obligation d on w.source_kind='ZGZL' and d.obligation_id=w.source_id and d.status='CANCELLED'
+          where f.freeze_id=qc_it_sample_review_task.freeze_id) and reviewer_id in
         <foreach collection="reviewerIds" item="id" open="(" separator="," close=")">#{id}</foreach>
         order by review_task_id for update
     </select>
     <select id="selectUnassignedForUpdate" resultMap="ReviewTaskResult">
         select <include refid="reviewTaskColumns"/> from qc_it_sample_review_task
-        where status='PENDING_ASSIGNMENT' and reviewer_id is null order by review_task_id for update
+        where status='PENDING_ASSIGNMENT' and reviewer_id is null
+          and not exists(select 1 from qc_it_task_freeze f join qc_it_workflow_task w on w.task_id=f.task_id
+            join qc_it_dynamic_obligation d on w.source_kind='ZGZL' and d.obligation_id=w.source_id and d.status='CANCELLED'
+            where f.freeze_id=qc_it_sample_review_task.freeze_id)
+        order by review_task_id for update
     </select>
     <update id="assignReviewTask">
         update qc_it_sample_review_task set reviewer_id=#{reviewerId},status='PENDING',assigned_at=#{now},row_revision=row_revision+1

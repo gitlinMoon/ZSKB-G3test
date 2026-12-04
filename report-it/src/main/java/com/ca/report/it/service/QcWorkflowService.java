@@ -67,6 +67,11 @@ public class QcWorkflowService
     public void register(QcWorkflowTask workflow)
     { registerInternal(workflow, false); }
 
+    /** Only a persisted, source-linked corrective obligation may extend a sealed dynamic plan. */
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public void registerDynamic(QcWorkflowTask workflow)
+    { registerInternal(workflow, false, true); }
+
     /** Creates the continuous collection and its final check atomically; no implicit annual rules. */
     @Transactional
     public void registerAnnual(QcWorkflowTask workflow, int requiredCount, java.math.BigDecimal missingPer,
@@ -81,6 +86,9 @@ public class QcWorkflowService
     }
 
     private void registerInternal(QcWorkflowTask workflow, boolean annualFinal)
+    { registerInternal(workflow, annualFinal, false); }
+
+    private void registerInternal(QcWorkflowTask workflow, boolean annualFinal, boolean dynamic)
     {
         if (workflow == null || workflow.getTaskId() == null || workflow.getTaskId() <= 0)
         { throw new ServiceException("请选择有效任务"); }
@@ -88,7 +96,8 @@ public class QcWorkflowService
         if (!"V2".equals(workflow.getPolicyVersion())) { throw new ServiceException("当前初判政策版本无效"); }
         if (workflow.getAssessmentYear() == null || workflow.getAssessmentYear() < 2000 || workflow.getAssessmentYear() > 9999)
         { throw new ServiceException("考核年度无效"); }
-        yearService.lockForRegistration(workflow.getAssessmentYear());
+        if (dynamic) { yearService.lockForDynamicRegistration(workflow.getAssessmentYear(), workflow.getSourceId()); }
+        else { yearService.lockForRegistration(workflow.getAssessmentYear()); }
         boolean annual = "ANNUAL_COUNT".equals(workflow.getScoringMode());
         if ((!annual && (!"BATCH".equals(workflow.getScoringMode()) || !"BATCH".equals(workflow.getAssessmentPhase())
                 || workflow.getCollectionTaskId() != null))
@@ -108,9 +117,10 @@ public class QcWorkflowService
         if (!"待填报".equals(task.getStatus())) { throw new ServiceException("仅新建待填报任务可配置新流程"); }
         // Other channels require their own input adapters; registering FORM must not fake their completion.
         if (workflow.getSourceKind() == null) { workflow.setSourceKind("FORM"); }
-        if (!"FORM".equals(workflow.getSourceKind()) || task.getFormId() == null)
+        if ((!dynamic && !"FORM".equals(workflow.getSourceKind()))
+                || (dynamic && (!"ZGZL".equals(workflow.getSourceKind()) || annual)) || task.getFormId() == null)
         { throw new ServiceException("本批新流程仅支持普通表单任务"); }
-        if (workflow.getSourceId() != null) { throw new ServiceException("普通表单任务不能指定特殊通道来源"); }
+        if (!dynamic && workflow.getSourceId() != null) { throw new ServiceException("普通表单任务不能指定特殊通道来源"); }
         if (!Objects.equals(businessDate(task.getDueDate()), businessDate(workflow.getNormalDueDate())))
         { throw new ServiceException("任务显示截止与窗口正常截止不一致"); }
         int year;
@@ -127,6 +137,9 @@ public class QcWorkflowService
                     || !Objects.equals(task.getFormId(),anchor.getFormId())
                     || !Date.from(dates.getFinalEndExclusive()).before(finalWindow.getFinalEndAt()))
             { throw new ServiceException("阶段任务须关联同机构同事项同年度收口，且阶段截止早于收口"); }
+            if (!workflowMapper.selectFrozenAnnualChecksAtOrAfterForUpdate(workflow.getCollectionTaskId(),
+                    Date.from(dates.getFinalEndExclusive())).isEmpty())
+            { throw new ServiceException("同年度已有本阶段或更晚阶段冻结，不能事后补登记更早阶段"); }
         }
         if (workflow.getWorkflowVersion() != null && workflow.getWorkflowVersion() != 2)
         { throw new ServiceException("流程版本无效"); }
@@ -135,6 +148,7 @@ public class QcWorkflowService
         if (item == null || !"0".equals(item.getStatus())
                 || item.getScore().compareTo(workflow.getFullScoreSnapshot()) != 0)
         { throw new ServiceException("初判满分与有效事项定义不一致"); }
+        if (dynamic && !"ZGZL".equals(item.getCode())) { throw new ServiceException("动态整改任务须属于ZGZL事项"); }
         QcFormDef form = formMapper.selectFormById(task.getFormId());
         if (form == null || !"0".equals(form.getStatus())) { throw new ServiceException("任务表单不存在或已停用"); }
         var schema = JSON.parseObject(com.ca.report.it.util.QcFormUtils.filterForItem(form.getFormJson(), item.getNo()));
@@ -147,6 +161,13 @@ public class QcWorkflowService
         for (Object raw : JSON.parseObject(workflow.getInitialRuleJson()).getJSONArray("checks"))
         {
             var check = (com.alibaba.fastjson2.JSONObject) raw;
+            if ("rate".equals(check.getString("op")))
+            {
+                if (!"number".equals(fields.get(check.getString("num")))
+                        || !"number".equals(fields.get(check.getString("den"))))
+                { throw new ServiceException("覆盖率初判须关联两个有效的数量字段"); }
+                continue;
+            }
             String type = fields.get(check.getString("field"));
             boolean matches = switch (check.getString("op"))
             {
@@ -163,6 +184,7 @@ public class QcWorkflowService
         workflow.setCreatedAt(Date.from(clock.instant()));
         if (workflowMapper.insertWorkflow(workflow) != 1) { throw new ServiceException("新流程配置保存失败"); }
         samplingService.registerMember(task, workflow);
+        if (dynamic) { yearService.registerDynamicTask(workflow.getAssessmentYear(), task.getTaskId(), workflow.getSourceId()); }
     }
 
     public void checkSubmit(QcTask task, QcSubmission latest)
@@ -188,6 +210,8 @@ public class QcWorkflowService
 
     private void checkWritable(QcTask task, QcWorkflowTask workflow)
     {
+        if (yearService.isDynamicTaskCancelled(task.getTaskId()))
+        { throw new ServiceException("来源误判已更正，该整改任务已撤销，历史材料保留"); }
         QcWorkflowWindow.State state = timeWindow(workflow).stateAt(clock);
         if (state == QcWorkflowWindow.State.NOT_OPEN) { throw new ServiceException("任务尚未开放填报"); }
         if (state == QcWorkflowWindow.State.CLOSED || frozen(task.getTaskId()) != null)
@@ -197,7 +221,7 @@ public class QcWorkflowService
     }
 
     /** Same lock order as submit/withdraw: task, workflow, current material. */
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public QcTaskFreeze freeze(Long taskId)
     {
         QcWorkflowTask hint = window(taskId);
@@ -212,13 +236,19 @@ public class QcWorkflowService
         if (task == null) { throw new ServiceException("任务不存在"); }
         QcWorkflowTask workflow = lockedWindow(taskId);
         if (workflow == null) { throw new ServiceException("旧流程任务不参加新冻结处理"); }
+        if (yearService.isDynamicTaskCancelled(taskId))
+        { throw new ServiceException("整改义务已撤销，不再冻结计分"); }
         QcTaskFreeze existing = workflowMapper.selectFreezeForUpdate(taskId);
         if (existing != null) { return existing; }
         Instant now = clock.instant();
         if (timeWindow(workflow).stateAt(now) != QcWorkflowWindow.State.CLOSED)
         { throw new ServiceException("最终提交窗口尚未结束，不能提前冻结"); }
         if ("ANNUAL_COUNT".equals(workflow.getScoringMode()))
-        { return annualMaterials.freezeAnnual(task,workflow); }
+        {
+            QcTaskFreeze result = annualMaterials.freezeAnnual(task,workflow);
+            yearService.beginSource(workflow.getAssessmentYear(), taskId, "FREEZE", result.getFreezeId());
+            return result;
+        }
         QcSubmission latest = submissionMapper.selectLatestForUpdate(taskId);
         boolean present = latest != null && "已提交".equals(latest.getStatus());
         if (latest != null && !present && !"已撤回".equals(latest.getStatus()))
@@ -244,6 +274,8 @@ public class QcWorkflowService
         }
         task.setStatus(present ? "已冻结" : "已冻结缺报");
         taskMapper.updateTaskStatus(task);
+        if (!"ZGZL".equals(workflow.getSourceKind()))
+        { yearService.beginSource(workflow.getAssessmentYear(), taskId, "FREEZE", result.getFreezeId()); }
         return result;
     }
 
@@ -254,9 +286,11 @@ public class QcWorkflowService
         var ids = workflowMapper.selectReadyTaskIds(Date.from(clock.instant()), limit);
         var transaction = new TransactionTemplate(transactionManager);
         transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         int processed = 0;
         for (Long id : ids)
         {
+            if (yearService.isDynamicTaskCancelled(id)) { continue; }
             try { transaction.execute(status -> freeze(id)); processed++; }
             catch (RuntimeException e)
             { LOG.error("V2 freeze failed for task {}; other tasks will continue", id, e); }

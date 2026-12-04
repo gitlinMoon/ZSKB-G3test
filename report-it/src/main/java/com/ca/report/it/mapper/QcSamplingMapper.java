@@ -16,6 +16,8 @@ public interface QcSamplingMapper
     QcSampleBatch selectBatchByKeyForUpdate(@Param("policyVersion") String policyVersion, @Param("finalEndAt") Date finalEndAt);
     int sealBatch(QcSampleBatch batch);
     List<Map<String,Object>> selectCohortForUpdate(@Param("policyVersion") String policyVersion, @Param("finalEndAt") Date finalEndAt);
+    Long selectCancelledObligationForUpdate(@Param("obligationId") Long obligationId);
+    int countUnsealedPriorAnnualCohorts(@Param("policyVersion") String policyVersion,@Param("finalEndAt") Date finalEndAt);
     int insertMember(QcSampleMember member);
     List<QcSampleMember> selectMembers(@Param("batchId") Long batchId);
     List<QcSampleMember> selectMembersForUpdate(@Param("batchId") Long batchId);

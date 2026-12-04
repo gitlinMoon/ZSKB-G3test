@@ -76,6 +76,30 @@
   where w.scoring_mode='ANNUAL_COUNT' and w.assessment_phase='STAGE' and w.collection_task_id=#{collectionTaskId}
    and w.final_end_at &lt;= #{now} and f.freeze_id is null
  </select>
+ <select id="countDueUnfrozenStagesForRecord" resultType="int">
+  select count(*) from qc_it_annual_record r
+  join qc_it_workflow_task w on w.collection_task_id=r.collection_task_id and w.scoring_mode='ANNUAL_COUNT' and w.assessment_phase='STAGE'
+  left join qc_it_task_freeze f on f.task_id=w.task_id
+  join qc_it_annual_record_event e on e.event_id=(select e2.event_id from qc_it_annual_record_event e2
+   where e2.record_id=r.record_id and e2.effective_at &lt; w.final_end_at order by e2.effective_at desc,e2.record_revision desc limit 1)
+  where r.record_id=#{recordId} and e.sub_id=#{subId} and e.action='SUBMIT' and w.final_end_at &lt;= #{now} and f.freeze_id is null
+ </select>
+ <select id="selectDueUnfrozenStageEndsForUpdate" resultType="java.util.Date">
+  select w.final_end_at from qc_it_workflow_task w left join qc_it_task_freeze f on f.task_id=w.task_id
+  where w.scoring_mode='ANNUAL_COUNT' and w.assessment_phase='STAGE' and w.collection_task_id=#{collectionTaskId}
+   and w.final_end_at &lt;= #{now} and f.freeze_id is null order by w.final_end_at,w.task_id for update
+ </select>
+ <sql id="recordReviewSource">
+  select v.review_task_id as reviewTaskId,v.status as reviewStatus,a.freeze_id as freezeId,
+   w.task_id as taskId,w.final_end_at as finalEndAt
+  from qc_it_annual_snapshot_record a join qc_it_task_freeze f on f.freeze_id=a.freeze_id
+  join qc_it_workflow_task w on w.task_id=f.task_id
+  join qc_it_sample_review_task v on v.freeze_id=a.freeze_id
+  where a.record_id=#{recordId} and a.sub_id=#{subId} and v.status in ('PENDING_ASSIGNMENT','PENDING','COMPLETED')
+  order by w.final_end_at,v.review_task_id limit 1
+ </sql>
+ <select id="selectRecordReviewSource" resultType="map"><include refid="recordReviewSource"/></select>
+ <select id="selectRecordReviewSourceForUpdate" resultType="map"><include refid="recordReviewSource"/> for update</select>
  <select id="selectSnapshotRecords" resultType="map">
   select <include refid="recordRows"/>,a.initial_deduct as initialDeduct
   from qc_it_annual_snapshot_record a join qc_it_annual_record r on r.record_id=a.record_id

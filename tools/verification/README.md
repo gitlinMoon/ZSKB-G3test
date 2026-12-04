@@ -50,3 +50,15 @@ S1管理员修复：`S1AdminProbe`19项真实服务检查通过（排程对象/�
 同脚本可用`-Probe SubmissionVersionProbe`或加`-ProbeArguments @('--legacy-only')`。依赖已解包的`.local/verification-runtime/BOOT-INF/lib`，排除旧应用模块jar；所有应用模块优先使用当前target/classes。`return-feedback-check.cjs`执行真实复核/提醒/分数模板函数的11项检查（含失败保留、两位格式与扣分理由转义），DOM和网络为夹具；弹窗高度还需若依页签内浏览器实测。
 
 `ReturnMessageProbe --browser-finalize`仅用于本次已存在的`2026-verify-browser-submit`夹具：核对第4轮待审和原0.25仍生效，再由真实复核服务裁定通过。输出独立browser-finalize结果，不冒充第二次管理员浏览器操作，也不重复运行此一次性步骤。
+
+
+## 2026-12-04 V2窗口、冻结及初判第一批
+
+先完整备份保留测试库，再执行`sql/qc_workflow_v2_20261204.sql`。SQL仅允许closeout_v2，新增窗口和冻结两表，将task.form_id放宽为可空供后续邮件通道；不改旧材料/得分，不自动注册旧任务。迁移前后必须核对表结构及旧业务行，原库不迁移。
+
+- `run-initial-scoring-probe.ps1`：56项规则/输入合同检查，Java17目标，无数据库。
+- `run-service-probe.ps1 -Probe WorkflowSubmissionProbe`：39项真实服务/SQL/上传/版本/冻结/回显/旧流程隔离，外层事务回滚、自建物理文件清理。
+- `run-service-probe.ps1 -Probe WorkflowFreezeConcurrencyProbe`：14项真实跨事务冻结/旧读视图/失败重试；先要求新workflow/freezes均空，否则退出。因要验证提交事务，创建5个已提交自有任务、1表单、1材料后按自有ID清理，不上传文件。不得在已有V2业务任务的库运行全库扫描探针。截止提交/撤回只做顺序边界检查，不冒称这两种操作与冻结竞态已覆盖。
+- `run-fill-template-render.ps1`：6模式完整源模板渲染；`fill-template-render-check.cjs`：26段渲染后JS编译及3表格边界。包含V2窗口和独立扣分提示，不替代真实浏览器。
+
+只有显式注册`qc_it_workflow_task`的任务采用V2。普通V1任务继续旧逻辑，旧复核/逾期/年度聚合排除V2。V2注册仅支持当前FORM适配器，特殊入口未伪装完成；须显式version2规则、缺报扣分、checks数组，不推断未配置事项满分。注册校验字段类型/满分/截止，提交仅预检输入可计算性不保存初判，最终冻结才落独立扣分。尚未接入新年度得分汇总、抽样持久化、分派、自动调度、全37项规则和特殊通道，不把本批通过当新系统全量验收。

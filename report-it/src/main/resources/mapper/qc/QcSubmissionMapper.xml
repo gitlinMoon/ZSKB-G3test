@@ -63,6 +63,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where t.org_id = #{orgId} and t.item_id = #{itemId} and t.period_key like #{prefix}
           and s.version_no=(select max(v.version_no) from qc_it_submission v where v.task_id=t.task_id)
           and s.status != '已撤回'
+          and not exists (select 1 from qc_it_workflow_task w where w.task_id=t.task_id)
     </select>
 
     <select id="countYearBatches" resultType="map">
@@ -72,6 +73,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where t.org_id = #{orgId} and t.item_id = #{itemId} and t.period_key like #{prefix}
           and s.version_no=(select max(v.version_no) from qc_it_submission v where v.task_id=t.task_id)
           and s.status != '已撤回'
+          and not exists (select 1 from qc_it_workflow_task w where w.task_id=t.task_id)
         group by t.batch
     </select>
 

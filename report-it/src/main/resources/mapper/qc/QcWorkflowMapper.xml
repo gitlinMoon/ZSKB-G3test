@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcWorkflowMapper">
+
+    <resultMap type="com.ca.report.it.domain.QcWorkflowTask" id="WorkflowResult">
+        <id property="taskId" column="task_id"/>
+        <result property="workflowVersion" column="workflow_version"/>
+        <result property="assessmentYear" column="assessment_year"/>
+        <result property="openingDate" column="opening_date"/>
+        <result property="normalDueDate" column="normal_due_date"/>
+        <result property="lateEnabled" column="late_enabled"/>
+        <result property="graceDays" column="grace_days"/>
+        <result property="finalEndAt" column="final_end_at"/>
+        <result property="sourceKind" column="source_kind"/>
+        <result property="sourceId" column="source_id"/>
+        <result property="policyVersion" column="policy_version"/>
+        <result property="initialRuleJson" column="initial_rule_json"/>
+        <result property="fullScoreSnapshot" column="full_score_snapshot"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <resultMap type="com.ca.report.it.domain.QcTaskFreeze" id="FreezeResult">
+        <id property="freezeId" column="freeze_id"/>
+        <result property="taskId" column="task_id"/>
+        <result property="frozenSubId" column="frozen_sub_id"/>
+        <result property="frozenAt" column="frozen_at"/>
+        <result property="freezeReason" column="freeze_reason"/>
+        <result property="formSnapshotJson" column="form_snapshot_json"/>
+        <result property="ruleSnapshotJson" column="rule_snapshot_json"/>
+        <result property="valuesSnapshotJson" column="values_snapshot_json"/>
+        <result property="initialDeduct" column="initial_deduct"/>
+        <result property="initialDetailJson" column="initial_detail_json"/>
+        <result property="processedAt" column="processed_at"/>
+    </resultMap>
+
+    <sql id="workflowColumns">
+        task_id, workflow_version, assessment_year, opening_date, normal_due_date, late_enabled, grace_days, final_end_at, source_kind, source_id, policy_version, initial_rule_json, full_score_snapshot, created_at
+    </sql>
+
+    <select id="selectWorkflow" resultMap="WorkflowResult">
+        select <include refid="workflowColumns"/>
+        from qc_it_workflow_task where task_id = #{taskId}
+    </select>
+
+    <select id="selectWorkflowForUpdate" resultMap="WorkflowResult">
+        select <include refid="workflowColumns"/>
+        from qc_it_workflow_task where task_id = #{taskId} for update
+    </select>
+
+    <insert id="insertWorkflow" parameterType="com.ca.report.it.domain.QcWorkflowTask">
+        insert into qc_it_workflow_task (task_id, workflow_version, assessment_year, opening_date, normal_due_date, late_enabled, grace_days, final_end_at, source_kind, source_id, policy_version, initial_rule_json, full_score_snapshot, created_at)
+        values (#{taskId}, #{workflowVersion}, #{assessmentYear}, #{openingDate}, #{normalDueDate}, #{lateEnabled}, #{graceDays}, #{finalEndAt}, #{sourceKind}, #{sourceId}, #{policyVersion}, #{initialRuleJson}, #{fullScoreSnapshot}, #{createdAt})
+    </insert>
+
+    <select id="selectFreeze" resultMap="FreezeResult">
+        select freeze_id, task_id, frozen_sub_id, frozen_at, freeze_reason, form_snapshot_json, rule_snapshot_json, values_snapshot_json, initial_deduct, initial_detail_json, processed_at
+        from qc_it_task_freeze where task_id = #{taskId}
+    </select>
+
+    <insert id="insertFreeze" parameterType="com.ca.report.it.domain.QcTaskFreeze" useGeneratedKeys="true" keyProperty="freezeId">
+        insert into qc_it_task_freeze (task_id, frozen_sub_id, frozen_at, freeze_reason, form_snapshot_json, rule_snapshot_json, values_snapshot_json, initial_deduct, initial_detail_json, processed_at)
+        values (#{taskId}, #{frozenSubId}, #{frozenAt}, #{freezeReason}, #{formSnapshotJson}, #{ruleSnapshotJson}, #{valuesSnapshotJson}, #{initialDeduct}, #{initialDetailJson}, #{processedAt})
+    </insert>
+    <select id="selectFreezeForUpdate" resultMap="FreezeResult">
+        select freeze_id, task_id, frozen_sub_id, frozen_at, freeze_reason, form_snapshot_json,
+               rule_snapshot_json, values_snapshot_json, initial_deduct, initial_detail_json, processed_at
+        from qc_it_task_freeze where task_id = #{taskId} for update
+    </select>
+
+    <select id="selectReadyTaskIds" resultType="java.lang.Long">
+        select w.task_id
+        from qc_it_workflow_task w
+        join qc_it_task t on t.task_id = w.task_id
+        left join qc_it_task_freeze f on f.task_id = w.task_id
+        where w.workflow_version = 2 and w.final_end_at &lt;= #{now} and f.task_id is null
+        order by w.final_end_at asc, w.task_id asc
+        limit #{limit}
+    </select>
+</mapper>

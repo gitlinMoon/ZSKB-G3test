@@ -14,6 +14,7 @@ import com.ruoyi.system.service.ISysConfigService;
 public class QcSubmissionPolicy
 {
     @Autowired private ISysConfigService config;
+    @Autowired private QcWorkflowService workflow;
 
     public static boolean pending(QcSubmission sub)
     {
@@ -40,6 +41,8 @@ public class QcSubmissionPolicy
 
     public void checkSubmit(QcTask task, QcSubmission latest)
     {
+        if (workflow.lockedWindow(task.getTaskId()) != null)
+        { workflow.checkSubmit(task, latest); return; }
         checkAnnualDeadline(task);
         if (pending(latest)) { throw new ServiceException("本轮材料待复核，请先撤回后再提交"); }
         if (pastDue(task))
@@ -54,6 +57,8 @@ public class QcSubmissionPolicy
 
     public void checkWithdraw(QcTask task, QcSubmission latest)
     {
+        if (workflow.lockedWindow(task.getTaskId()) != null)
+        { workflow.checkWithdraw(task, latest); return; }
         checkAnnualDeadline(task);
         if (pastDue(task)) { throw new ServiceException("已过事项截止日期，不能撤回"); }
         if (!pending(latest)) { throw new ServiceException("仅待复核材料可以撤回"); }
@@ -61,6 +66,8 @@ public class QcSubmissionPolicy
 
     public void checkReturn(QcTask task)
     {
+        if (task.getTaskId() != null && workflow.window(task.getTaskId()) != null)
+        { throw new ServiceException("新流程不允许打回材料"); }
         checkAnnualDeadline(task);
         if (pastDue(task)) { throw new ServiceException("已过事项截止日期，不能打回；请直接完成本轮复核裁定"); }
     }

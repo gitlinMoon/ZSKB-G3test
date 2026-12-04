@@ -27,6 +27,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
     @Autowired private QcScopeService scopeService;
     @Autowired private IQcScoringService scoringService;
     @Autowired private QcSubmissionPolicy policy;
+    @Autowired private QcWorkflowService workflowService;
     @org.springframework.beans.factory.annotation.Value("${spring.servlet.multipart.max-file-size:10MB}")
     private String uploadMaxSize;
 
@@ -38,12 +39,22 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
     {
         QcTask task = checkReadable(taskId);
         QcFormDef form = formMapper.selectFormById(task.getFormId());
+        var workflow = workflowService.window(taskId);
+        var frozen = workflow == null ? null : workflowService.frozen(taskId);
+        // Any entry point must display the frozen version, even an old edit tab.
+        boolean currentFreezeView = frozen != null && subId == null;
+        if (frozen != null) { editing = false; }
         QcSubmission latest = submissionMapper.selectSubmissionByTaskId(taskId);
-        QcSubmission sub = subId == null ? latest : submissionMapper.selectSubmissionById(subId);
+        QcSubmission sub = currentFreezeView ? (frozen.getFrozenSubId() == null ? null
+                : submissionMapper.selectSubmissionById(frozen.getFrozenSubId()))
+                : subId == null ? latest : submissionMapper.selectSubmissionById(subId);
         if (subId != null && (sub == null || !taskId.equals(sub.getTaskId())))
         { throw new ServiceException("提交版本不存在或不属于该任务"); }
+        boolean showFrozenMaterial = frozen != null && (currentFreezeView || Objects.equals(subId, frozen.getFrozenSubId()));
         String schema;
-        if (!editing && sub != null && sub.getFormSnapshotJson() != null)
+        if (showFrozenMaterial && frozen.getFormSnapshotJson() != null)
+        { schema = frozen.getFormSnapshotJson(); }
+        else if (!editing && sub != null && sub.getFormSnapshotJson() != null)
         { schema = sub.getFormSnapshotJson(); }
         else
         {
@@ -57,9 +68,18 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         info.put("itemName",task.getItemName()); info.put("periodKey",task.getPeriodLabel());
         info.put("dueDate",task.getDueDate()==null?"":com.ruoyi.common.utils.DateUtils.parseDateToStr("yyyy-MM-dd",task.getDueDate()));
         info.put("status",task.getStatus());
+        if (workflow != null)
+        {
+            info.put("dueDate", com.ruoyi.common.utils.DateUtils.parseDateToStr("yyyy-MM-dd", workflow.getNormalDueDate()));
+            info.put("finalDeadline", workflowService.timeWindow(workflow).getFinalDeadlineDate().toString());
+            info.put("workflowVersion", 2);
+        }
         data.put("taskInfo",info); data.put("task",task);
+        data.put("workflowVersion", workflow == null ? 1 : 2);
+        data.put("freeze", showFrozenMaterial ? frozen : null);
         data.put("formId",task.getFormId()); data.put("formName",form==null?task.getItemName():form.getName());
         String valuesJson = sub == null ? "{}" : sub.getValuesJson();
+        if (showFrozenMaterial) { valuesJson = frozen.getValuesSnapshotJson() == null ? "{}" : frozen.getValuesSnapshotJson(); }
         if (editing && "MM".equals(task.getItemCode()) && sub != null)
         {
             JSONObject values = JSON.parseObject(valuesJson);
@@ -140,6 +160,12 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         String schema=QcFormUtils.filterForItem(form.getFormJson(),task.getItemNo());
         JSONObject fj=JSON.parseObject(schema);
         QcFormValidator.validate(fj,values,task);
+        var newConfig = workflowService.lockedWindow(taskId);
+        if (newConfig != null)
+        {
+            // Validate the declared-value contract now, but persist no verdict until final freeze.
+            QcInitialScoring.evaluate(newConfig.getInitialRuleJson(), newConfig.getFullScoreSnapshot(), values, true);
+        }
         SortedMap<Long,String> attachments=new TreeMap<>();
         for(Object raw:fj.getJSONArray("fields"))
         {
@@ -160,17 +186,25 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         sub.setTaskId(taskId);sub.setVersionNo(latest==null?1:latest.getVersionNo()+1);
         sub.setRequestKey(requestKey);sub.setRequestHash(hash);sub.setFormVersion(form.getVersion());
         sub.setFormSnapshotJson(schema);sub.setRuleSnapshotJson(JSON.toJSONString(item));
-        sub.setValuesJson(values.toJSONString());sub.setStatus("待复核");
+        boolean newWorkflow = newConfig != null;
+        if (newWorkflow)
+        {
+            var config = newConfig;
+            sub.setRuleSnapshotJson(com.alibaba.fastjson2.JSONObject.of("workflowVersion", 2,
+                    "policyVersion", config.getPolicyVersion(), "fullScore", config.getFullScoreSnapshot(),
+                    "initialRule", JSON.parseObject(config.getInitialRuleJson())).toJSONString());
+        }
+        sub.setValuesJson(values.toJSONString());sub.setStatus(newWorkflow ? "已提交" : "待复核");
         sub.setSubmitSource("pc");sub.setSubmittedBy(ShiroUtils.getUserId());
         if(submissionMapper.insertSubmission(sub)!=1) { throw new ServiceException("提交保存失败"); }
         for(var att:attachments.entrySet())
         { attachmentMapper.referenceAttachment(sub.getSubId(),att.getKey(),att.getValue()); }
         if(!attachments.isEmpty())
         { attachmentMapper.linkAttachments("submission",sub.getSubId(),new ArrayList<>(attachments.keySet())); }
-        String finalStatus=scoringService.scoreOnSubmit(task,sub);
-        sub.setStatus("已计分".equals(finalStatus)?"自动计分":"待复核");
+        String finalStatus = newWorkflow ? "已提交" : scoringService.scoreOnSubmit(task,sub);
+        sub.setStatus(newWorkflow ? "已提交" : "已计分".equals(finalStatus)?"自动计分":"待复核");
         submissionMapper.updateSubmissionStatus(sub);
-        task.setStatus("已计分".equals(finalStatus)?"已计分":"待复核");
+        task.setStatus(newWorkflow ? "已提交" : "已计分".equals(finalStatus)?"已计分":"待复核");
         taskMapper.updateTaskStatus(task);
         return result(sub,task.getStatus(),false);
     }

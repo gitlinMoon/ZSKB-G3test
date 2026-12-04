@@ -22,7 +22,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                i.code as item_code, i.name as item_name, i.no as item_no, i.auto_level, i.score as item_score,
                f.name as form_name, f.type as form_type,
                u.user_name as assignee_name,
-               s.sub_id, s.submitted_time
+               s.sub_id, s.status as sub_status, s.submitted_time
         from qc_it_task t
         join qc_it_org o on o.org_id = t.org_id
         join qc_it_item i on i.item_id = t.item_id
@@ -72,6 +72,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="selectOverdueTasks" resultMap="QcTaskResult">
         <include refid="taskSelect"/>
         where t.status = '待填报' and t.due_date &lt; curdate()
+          and not exists (select 1 from qc_it_workflow_task w where w.task_id=t.task_id)
     </select>
 
     <update id="updateAssignee">
@@ -113,6 +114,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="formType"     column="form_type"/>
         <result property="assigneeName" column="assignee_name"/>
         <result property="subId"        column="sub_id"/>
+        <result property="subStatus"    column="sub_status"/>
         <result property="submittedTime" column="submitted_time"/>
     </resultMap>
 </mapper>

@@ -49,6 +49,7 @@ public class QcReviewServiceImpl implements IQcReviewService
     @Autowired private QcTaskMessageService messageService;
     @Autowired private IQcSubmissionService materialService;
     @Autowired private com.ca.report.it.mapper.QcScoreDetailMapper scoreMapper;
+    @Autowired private QcWorkflowService workflowService;
 
     private void checkReviewAccess()
     {
@@ -97,6 +98,8 @@ public class QcReviewServiceImpl implements IQcReviewService
         checkReviewAccess();
         var sub=submissionMapper.selectSubmissionById(subId);
         if(sub==null)throw new ServiceException("提交记录不存在");
+        if (workflowService.window(sub.getTaskId()) != null)
+        { throw new ServiceException("新流程材料只能从系统分派的抽样复核任务查看和裁定"); }
         var data=materialService.getFillData(sub.getTaskId(),subId,false);
         var task=(QcTask)data.get("task");
         var latest=submissionMapper.selectSubmissionByTaskId(sub.getTaskId());
@@ -180,6 +183,8 @@ public class QcReviewServiceImpl implements IQcReviewService
         }
         // Same task lock as submit/withdraw; then perform a current read of the version.
         QcTask task = taskMapper.selectTaskForUpdate(found.getTaskId());
+        if (workflowService.lockedWindow(task.getTaskId()) != null)
+        { throw new ServiceException("新流程材料不能通过旧复核入口裁定"); }
         String requestHash=null;
         if(correction)
         {

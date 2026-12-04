@@ -45,6 +45,10 @@ public class QcTask extends BaseEntity
     private Date submittedTime;
     /** 是否已有提交 */
     private Long subId;
+    /** Latest material status is independent of task workflow status. */
+    private String subStatus;
+    public String getSubStatus() { return subStatus; }
+    public void setSubStatus(String value) { this.subStatus = value; }
 
     public Long getTaskId() { return taskId; }
     public Long getRowRevision() { return rowRevision; }

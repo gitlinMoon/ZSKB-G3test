@@ -1,0 +1,208 @@
+package com.ca.report.it.service;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Date;
+import java.util.Objects;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import com.alibaba.fastjson2.JSON;
+import com.ca.report.it.domain.*;
+import com.ca.report.it.mapper.*;
+import com.ca.report.it.util.QcInitialScoring;
+import com.ca.report.it.util.QcWorkflowWindow;
+import com.ruoyi.common.exception.ServiceException;
+
+/** V2 window, final material freeze and initial verdict. Existing tasks stay V1. */
+@Service
+public class QcWorkflowService
+{
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(QcWorkflowService.class);
+    @Autowired private QcWorkflowMapper workflowMapper;
+    @Autowired private QcTaskMapper taskMapper;
+    @Autowired private QcSubmissionMapper submissionMapper;
+    @Autowired private QcFormDefMapper formMapper;
+    @Autowired private QcItemMapper itemMapper;
+    @Autowired private PlatformTransactionManager transactionManager;
+    @Autowired(required = false) private Clock clock = Clock.systemUTC();
+
+    public QcWorkflowTask window(Long taskId)
+    { return taskId == null ? null : workflowMapper.selectWorkflow(taskId); }
+
+    /** Current read after the caller has locked the task, rather than a stale MVCC snapshot. */
+    public QcWorkflowTask lockedWindow(Long taskId)
+    { return workflowMapper.selectWorkflowForUpdate(taskId); }
+
+    public QcTaskFreeze frozen(Long taskId)
+    { return workflowMapper.selectFreeze(taskId); }
+
+    public static LocalDate businessDate(Date date)
+    {
+        if (date == null) { return null; }
+        return Instant.ofEpochMilli(date.getTime()).atZone(QcWorkflowWindow.BUSINESS_ZONE).toLocalDate();
+    }
+
+    public QcWorkflowWindow timeWindow(QcWorkflowTask workflow)
+    {
+        try
+        {
+            if (workflow == null || workflow.getGraceDays() == null || workflow.getLateEnabled() == null)
+            { throw new IllegalArgumentException("任务窗口配置不完整"); }
+            return QcWorkflowWindow.of(businessDate(workflow.getOpeningDate()),
+                    businessDate(workflow.getNormalDueDate()), workflow.getLateEnabled(), workflow.getGraceDays());
+        }
+        catch (IllegalArgumentException e) { throw new ServiceException(e.getMessage()); }
+    }
+
+    /** Internal registration for new jobs/configuration services; no public controller endpoint. */
+    @Transactional
+    public void register(QcWorkflowTask workflow)
+    {
+        if (workflow == null || workflow.getTaskId() == null || workflow.getTaskId() <= 0)
+        { throw new ServiceException("请选择有效任务"); }
+        QcTask task = taskMapper.selectTaskForUpdate(workflow.getTaskId());
+        if (task == null) { throw new ServiceException("任务不存在"); }
+        if (lockedWindow(task.getTaskId()) != null) { throw new ServiceException("任务已配置新流程，不能重复注册或静默修改"); }
+        if (submissionMapper.selectLatestForUpdate(task.getTaskId()) != null)
+        { throw new ServiceException("已有材料的旧任务不能直接切换流程，请先核对迁移范围"); }
+        if (!"待填报".equals(task.getStatus())) { throw new ServiceException("仅新建待填报任务可配置新流程"); }
+        // Other channels require their own input adapters; registering FORM must not fake their completion.
+        if (workflow.getSourceKind() == null) { workflow.setSourceKind("FORM"); }
+        if (!"FORM".equals(workflow.getSourceKind()) || task.getFormId() == null)
+        { throw new ServiceException("本批新流程仅支持普通表单任务"); }
+        if (workflow.getSourceId() != null) { throw new ServiceException("普通表单任务不能指定特殊通道来源"); }
+        if (!Objects.equals(businessDate(task.getDueDate()), businessDate(workflow.getNormalDueDate())))
+        { throw new ServiceException("任务显示截止与窗口正常截止不一致"); }
+        int year;
+        try { year = Integer.parseInt(task.getPeriodKey().substring(0, 4)); }
+        catch (RuntimeException e) { throw new ServiceException("任务考核年度无效"); }
+        if (!Objects.equals(workflow.getAssessmentYear(), year)) { throw new ServiceException("任务考核年度不一致"); }
+        if (workflow.getWorkflowVersion() != null && workflow.getWorkflowVersion() != 2)
+        { throw new ServiceException("流程版本无效"); }
+        if (workflow.getPolicyVersion() == null) { workflow.setPolicyVersion("V2"); }
+        if (!"V2".equals(workflow.getPolicyVersion())) { throw new ServiceException("当前初判政策版本无效"); }
+        QcWorkflowWindow dates = timeWindow(workflow);
+        QcInitialScoring.evaluate(workflow.getInitialRuleJson(), workflow.getFullScoreSnapshot(), null, false);
+        QcItem item = itemMapper.selectItemById(task.getItemId());
+        if (item == null || !"0".equals(item.getStatus())
+                || item.getScore().compareTo(workflow.getFullScoreSnapshot()) != 0)
+        { throw new ServiceException("初判满分与有效事项定义不一致"); }
+        QcFormDef form = formMapper.selectFormById(task.getFormId());
+        if (form == null || !"0".equals(form.getStatus())) { throw new ServiceException("任务表单不存在或已停用"); }
+        var schema = JSON.parseObject(com.ca.report.it.util.QcFormUtils.filterForItem(form.getFormJson(), item.getNo()));
+        var fields = new java.util.HashMap<String, String>();
+        for (Object raw : schema.getJSONArray("fields"))
+        {
+            var field = (com.alibaba.fastjson2.JSONObject) raw;
+            fields.put(field.getString("key"), field.getString("type"));
+        }
+        for (Object raw : JSON.parseObject(workflow.getInitialRuleJson()).getJSONArray("checks"))
+        {
+            var check = (com.alibaba.fastjson2.JSONObject) raw;
+            String type = fields.get(check.getString("field"));
+            boolean matches = switch (check.getString("op"))
+            {
+                case "bool_false" -> "boolean".equals(type);
+                case "count_lt" -> "number".equals(type);
+                case "row_count_lt" -> "table".equals(type);
+                case "attachment_count_lt" -> "file".equals(type) || "photo".equals(type);
+                default -> false;
+            };
+            if (!matches) { throw new ServiceException("初判规则字段不存在或与表单类型不一致"); }
+        }
+        workflow.setWorkflowVersion(2);
+        workflow.setFinalEndAt(Date.from(dates.getFinalEndExclusive()));
+        workflow.setCreatedAt(Date.from(clock.instant()));
+        if (workflowMapper.insertWorkflow(workflow) != 1) { throw new ServiceException("新流程配置保存失败"); }
+    }
+
+    public void checkSubmit(QcTask task, QcSubmission latest)
+    {
+        QcWorkflowTask workflow = lockedWindow(task.getTaskId());
+        if (workflow == null) { throw new ServiceException("任务尚未配置新流程"); }
+        checkWritable(task, workflow);
+        if (latest != null && !java.util.Set.of("已提交", "已撤回").contains(latest.getStatus()))
+        { throw new ServiceException("材料状态与新流程不一致，请联系维护人员"); }
+    }
+
+    public void checkWithdraw(QcTask task, QcSubmission latest)
+    {
+        QcWorkflowTask workflow = lockedWindow(task.getTaskId());
+        if (workflow == null) { throw new ServiceException("任务尚未配置新流程"); }
+        checkWritable(task, workflow);
+        if (latest == null || !"已提交".equals(latest.getStatus())) { throw new ServiceException("没有可撤回的当前材料"); }
+    }
+
+    private void checkWritable(QcTask task, QcWorkflowTask workflow)
+    {
+        QcWorkflowWindow.State state = timeWindow(workflow).stateAt(clock);
+        if (state == QcWorkflowWindow.State.NOT_OPEN) { throw new ServiceException("任务尚未开放填报"); }
+        if (state == QcWorkflowWindow.State.CLOSED || frozen(task.getTaskId()) != null)
+        { throw new ServiceException("已到最终截止，材料已锁定，不能提交或撤回"); }
+        if (!java.util.Set.of("待填报", "已提交").contains(task.getStatus()))
+        { throw new ServiceException("任务状态不允许修改材料，请刷新页面"); }
+    }
+
+    /** Same lock order as submit/withdraw: task, workflow, current material. */
+    @Transactional
+    public QcTaskFreeze freeze(Long taskId)
+    {
+        QcTask task = taskMapper.selectTaskForUpdate(taskId);
+        if (task == null) { throw new ServiceException("任务不存在"); }
+        QcWorkflowTask workflow = lockedWindow(taskId);
+        if (workflow == null) { throw new ServiceException("旧流程任务不参加新冻结处理"); }
+        QcTaskFreeze existing = workflowMapper.selectFreezeForUpdate(taskId);
+        if (existing != null) { return existing; }
+        Instant now = clock.instant();
+        if (timeWindow(workflow).stateAt(now) != QcWorkflowWindow.State.CLOSED)
+        { throw new ServiceException("最终提交窗口尚未结束，不能提前冻结"); }
+        QcSubmission latest = submissionMapper.selectLatestForUpdate(taskId);
+        boolean present = latest != null && "已提交".equals(latest.getStatus());
+        if (latest != null && !present && !"已撤回".equals(latest.getStatus()))
+        { throw new ServiceException("材料状态异常，暂停冻结以免误计分"); }
+        var values = present ? JSON.parseObject(latest.getValuesJson()) : null;
+        var initial = QcInitialScoring.evaluate(workflow.getInitialRuleJson(), workflow.getFullScoreSnapshot(), values, present);
+        QcTaskFreeze result = new QcTaskFreeze();
+        result.setTaskId(taskId);
+        result.setFrozenSubId(present ? latest.getSubId() : null);
+        result.setFrozenAt(Date.from(now));
+        result.setFreezeReason(present ? "SUBMITTED" : latest == null ? "MISSING" : "WITHDRAWN");
+        result.setFormSnapshotJson(present ? latest.getFormSnapshotJson() : null);
+        result.setRuleSnapshotJson(workflow.getInitialRuleJson());
+        result.setValuesSnapshotJson(present ? latest.getValuesJson() : null);
+        result.setInitialDeduct(initial.deductAmount());
+        result.setInitialDetailJson(initial.detailJson());
+        result.setProcessedAt(Date.from(now));
+        if (workflowMapper.insertFreeze(result) != 1) { throw new ServiceException("冻结初判保存失败"); }
+        if (present)
+        {
+            latest.setStatus("已冻结");
+            submissionMapper.updateSubmissionStatus(latest);
+        }
+        task.setStatus(present ? "已冻结" : "已冻结缺报");
+        taskMapper.updateTaskStatus(task);
+        return result;
+    }
+
+    /** Per-task transactions allow a failed batch to retry without duplicating prior freezes. */
+    public int runReady(int limit)
+    {
+        if (limit < 1 || limit > 1000) { throw new ServiceException("冻结批量大小须为1至1000"); }
+        var ids = workflowMapper.selectReadyTaskIds(Date.from(clock.instant()), limit);
+        var transaction = new TransactionTemplate(transactionManager);
+        transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        int processed = 0;
+        for (Long id : ids)
+        {
+            try { transaction.execute(status -> freeze(id)); processed++; }
+            catch (RuntimeException e)
+            { LOG.error("V2 freeze failed for task {}; other tasks will continue", id, e); }
+        }
+        return processed;
+    }
+}

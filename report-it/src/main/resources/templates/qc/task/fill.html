@@ -52,6 +52,11 @@
 	</div>
 	<div class="alert alert-warning" role="note"><strong>请如实提报，会抽查证明材料。</strong></div>
 	<div class="alert alert-warning" th:if="${data.taskInfo['itemCode'] == 'ZHLC'}" role="note"><strong>每批至少提交5例样本，并覆盖新增、变更、禁用；不足5例仍可提交，由管理员复核。</strong></div>
+	<div class="alert alert-info" th:if="${data['workflowVersion'] == 2}">最终截止前可撤回或重新提交，窗口内不出分；截止后固定最后有效材料，再进行初判。</div>
+	<div class="qc-card" th:if="${data['freeze'] != null}">
+		<strong>本任务冻结初判扣分：<span th:text="${data['freeze'].initialDeduct}"></span> 分</strong>
+		<p class="text-muted">此处为本任务的初判扣分，尚不表示证明材料内容已通过人工复核。</p>
+	</div>
 	<div id="qcForm"></div>
 	<div class="qc-card" th:each="r : ${data['reviews']}">
 		<strong>本轮复核：<span th:text="${r['conclusion']}"></span></strong>
@@ -422,7 +427,7 @@
 		document.getElementById('taskTitle').textContent = heading.title;
         document.getElementById('taskSubtitle').textContent = heading.subtitle;
         document.getElementById('taskSubtitle').style.display = 'none';
-        document.getElementById('taskMeta').textContent = '材料所属期 ' + (t.periodKey || '') + '｜截止 ' + (t.dueDate || '')
+        document.getElementById('taskMeta').textContent = '材料所属期 ' + (t.periodKey || '') + (t.workflowVersion === 2 ? '｜正常截止 ' + (t.dueDate || '') + '｜最终截止 ' + (t.finalDeadline || '') : '｜截止 ' + (t.dueDate || ''))
             + '｜状态 ' + (t.status || '');
 	});
 </script>

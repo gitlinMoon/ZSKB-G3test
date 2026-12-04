@@ -25,6 +25,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         left join sys_user u on u.user_id = s.submitted_by
         <where>
             s.version_no=(select max(v.version_no) from qc_it_submission v where v.task_id=t.task_id)
+            and not exists (select 1 from qc_it_workflow_task w where w.task_id=t.task_id)
             <choose>
                 <when test="q != null and q == 'scored'"> and t.status = '已计分'</when>
                 <when test="q != null and q == 'pending'"> and t.status = '待复核'</when>

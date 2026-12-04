@@ -39,6 +39,7 @@ public class QcAttachmentService
     @Autowired private QcSubmissionMapper submissionMapper;
     @Autowired private QcTaskMapper taskMapper;
     @Autowired private QcZgzlMapper zgzlMapper;
+    @Autowired private QcWorkflowService workflowService;
 
     /** @return {attId, url} */
     public QcAttachment upload(MultipartFile file, String fieldKey, Long taskId) throws Exception
@@ -50,6 +51,11 @@ public class QcAttachmentService
         QcTask task = taskId == null ? null : taskMapper.selectTaskById(taskId);
         if (task == null) { throw new ServiceException("请选择有效的填报任务后上传"); }
         scopeService.checkTaskAccess(task);
+        if (workflowService.window(taskId) != null)
+        {
+            // Uploading a new file does not change a frozen material snapshot.
+            workflowService.checkSubmit(task, submissionMapper.selectSubmissionByTaskId(taskId));
+        }
         String baseDir = RuoYiConfig.getProfile() + "/qc/" + DateUtils.dateTimeNow("yyyyMM");
         String path;
         try { path = FileUploadUtils.upload(baseDir, file, ALLOWED); }

@@ -1,143 +1,32 @@
 <!DOCTYPE html>
 <html lang="zh" xmlns:th="http://www.thymeleaf.org">
-<head>
-	<th:block th:include="include :: header('复核抽验列表')" />
-	<th:block th:include="include :: select2-css" />
-</head>
+<head><th:block th:include="include :: header('抽样复核')" /></head>
 <body class="gray-bg">
-    <div class="container-div">
-        <p class="text-muted">进入“查看材料与裁定”后审核。A级异常转人工的记录进入待复核；已自动计分记录可筛选查看，由管理员主动更正，不额外进入待复核队列。截止后仍可通过/扣分，但不能打回。</p>
-		<div class="row">
-			<div class="col-sm-12 search-collapse">
-				<form id="review-form">
-					<div class="select-list">
-						<ul>
-							<li>
-								机构：<select name="orgCode">
-									<option value="">所有</option>
-									<option th:each="o : ${orgs}" th:value="${o.orgCode}" th:text="${o.orgCode} + ' ' + ${o.orgName}"></option>
-								</select>
-							</li>
-							<li>
-								范围：<select name="q">
-                                    <option value="all">全部</option>
-                                    <option value="scored">已计分</option>
-                                    <option value="pending">待复核</option>
-                                    <option value="resubmit">待重报</option>
-                                    <option value="submitted">已提交</option>
-								</select>
-							</li>
-							<li>
-                                级别：<select name="autoLevel"><option value="">全部</option><option value="A">A级</option><option value="B">B级</option></select>
-                            </li><li>
-                                事项代码：<select name="itemCode" id="itemCode">
-									<option value="">所有</option>
-									<option th:each="it : ${items}" th:value="${it.code}" th:text="${it.code} + ' ' + ${it.name}"></option>
-								</select>
-							</li>
-							<li>
-								<a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i class="fa fa-search"></i>&nbsp;搜索</a>
-								<a class="btn btn-warning btn-rounded btn-sm" onclick="$.form.reset()"><i class="fa fa-refresh"></i>&nbsp;重置</a>
-							</li>
-						</ul>
-					</div>
-				</form>
-			</div>
-
-	        <div class="col-sm-12 select-table table-striped">
-	            <table id="bootstrap-table"></table>
-	        </div>
-    	</div>
+<div class="container-div"><div class="row">
+    <div class="col-sm-12 search-collapse">
+        <p class="text-muted">仅显示系统分派给本人的抽样任务。材料已冻结；通过保留初判扣分，调整时填写本轮最终总扣分。</p>
+        <form id="review-form"><div class="select-list"><ul>
+            <li>机构：<select name="orgCode"><option value="">全部</option><option th:each="o:${orgs}" th:value="${o.orgCode}" th:text="${o.orgCode+' '+o.orgName}"></option></select></li>
+            <li>状态：<select name="q"><option value="all">全部</option><option value="pending">待复核</option><option value="done">已复核</option></select></li>
+            <li>事项：<select name="itemCode"><option value="">全部</option><option th:each="i:${items}" th:value="${i.code}" th:text="${i.code+' '+i.name}"></option></select></li>
+            <li><a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()">搜索</a> <a class="btn btn-warning btn-rounded btn-sm" onclick="$.form.reset()">重置</a></li>
+        </ul></div></form>
     </div>
-    <th:block th:include="include :: footer" />
-    <th:block th:include="include :: select2-js" />
-    <script th:src="@{/qc/js/review-feedback.js}"></script>
-    <script th:inline="javascript">
-        var confirmFlag = [[${@permission.hasPermi('qc:review:confirm')}]];
-        var prefix = ctx + "qc/review";
-        var taskPrefix = ctx + "qc/task";
-
-        $(function() {
-            $('#itemCode').select2({ placeholder: '所有', allowClear: true, width: '200px' });
-            $('#review-form').on('reset', function() {
-                setTimeout(function() { $('#itemCode').trigger('change'); }, 50);
-            });
-            var options = {
-                url: prefix + "/list",
-                modalName: "复核",
-                columns: [{
-					field : 'subId',
-					title : '提交ID'
-				},
-				{
-					field: 'orgCode',
-					title: '机构',
-					formatter: function(value, row, index) {
-						return value + ' ' + (row.orgName || '');
-					}
-				},
-				{
-					field: 'itemCode',
-					title: '事项',
-					formatter: function(value, row, index) {
-						return value + ' ' + (row.itemName || '');
-					}
-				},
-				{
-					field: 'autoLevel',
-					title: '级别',
-					align: 'center',
-					formatter: function(value, row, index) {
-						return value === 'A' ? '<span class="label label-success">A</span>' : (value === 'B' ? '<span class="label label-primary">B</span>' : '<span class="label label-default">C</span>');
-					}
-				},
-				{
-					field: 'periodLabel',
-					title: '材料所属期'
-				},
-				{
-					field: 'batch',
-					title: '批次'
-				},
-				{
-					field: 'submitterName',
-					title: '提交人'
-				},
-				{
-					field: 'submittedTime',
-					title: '提交时间',
-					formatter: function(value, row, index) {
-						return value ? value.replace('T', ' ').substring(0, 16) : '';
-					}
-				},
-				{
-					field: 'subStatus',
-					title: '提交状态',
-					align: 'center',
-					formatter: function(value, row, index) {
-						var map = {'已提交':'warning', '待复核':'danger', '复核通过':'success', '复核扣分':'primary', '已打回':'warning', '自动计分':'success', '已撤回':'default'};
-						return '<span class="label label-' + (map[value] || 'default') + '">' + value + '</span>';
-					}
-				},
-				{
-					field: 'itemScore',
-					title: '分值'
-				},
-				{
-		            title: '操作',
-		            align: 'center',
-		            formatter: function(value, row, index) {
-return '<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="viewSub(' + row.subId + ')">查看材料与裁定</a>';
-		            }
-		        }]
-            };
-            $.table.init(options);
-        });
-
-        function viewSub(subId) {
-            $.modal.openTab("填报查看", prefix + "/material/" + subId);
-        }
-
-    </script>
-</body>
-</html>
+    <div class="col-sm-12 select-table table-striped"><table id="bootstrap-table"></table></div>
+</div></div>
+<th:block th:include="include :: footer" />
+<script th:inline="javascript">
+function reviewText(value){return String(value==null?'':value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+$(function(){ $.table.init({url:ctx+'qc/review/list',modalName:'抽样复核',columns:[
+    {field:'reviewTaskId',title:'复核任务'},
+    {field:'orgName',title:'机构',formatter:function(v,r){return reviewText(r.orgCode+' '+v);}},
+    {field:'itemName',title:'事项',formatter:function(v,r){return reviewText(r.itemCode+' '+v);}},
+    {field:'periodLabel',title:'材料所属期',formatter:reviewText},
+    {field:'batch',title:'批次',formatter:reviewText},
+    {field:'initialDeduct',title:'初判扣分'},
+    {field:'effectiveDeduct',title:'复核后总扣分',formatter:function(v){return v==null?'待复核':reviewText(v);}},
+    {field:'statusLabel',title:'状态',formatter:reviewText},
+    {title:'操作',formatter:function(v,r){return '<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="openReview('+Number(r.reviewTaskId)+')">查看材料与裁定</a>';}}
+]});});
+function openReview(id){$.modal.openTab('抽样复核',ctx+'qc/review/task/'+id);}
+</script></body></html>

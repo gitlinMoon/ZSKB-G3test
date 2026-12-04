@@ -24,6 +24,7 @@ public class QcWorkflowService
 {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(QcWorkflowService.class);
     @Autowired private QcWorkflowMapper workflowMapper;
+    @Autowired private QcSamplingService samplingService;
     @Autowired private QcTaskMapper taskMapper;
     @Autowired private QcSubmissionMapper submissionMapper;
     @Autowired private QcFormDefMapper formMapper;
@@ -65,6 +66,11 @@ public class QcWorkflowService
     {
         if (workflow == null || workflow.getTaskId() == null || workflow.getTaskId() <= 0)
         { throw new ServiceException("请选择有效任务"); }
+        if (workflow.getPolicyVersion() == null) { workflow.setPolicyVersion("V2"); }
+        if (!"V2".equals(workflow.getPolicyVersion())) { throw new ServiceException("当前初判政策版本无效"); }
+        QcWorkflowWindow dates = timeWindow(workflow);
+        // Cohort first: registration and whole-pool sealing share this lock ordering.
+        samplingService.lockForRegistration(workflow.getPolicyVersion(), Date.from(dates.getFinalEndExclusive()));
         QcTask task = taskMapper.selectTaskForUpdate(workflow.getTaskId());
         if (task == null) { throw new ServiceException("任务不存在"); }
         if (lockedWindow(task.getTaskId()) != null) { throw new ServiceException("任务已配置新流程，不能重复注册或静默修改"); }
@@ -84,9 +90,6 @@ public class QcWorkflowService
         if (!Objects.equals(workflow.getAssessmentYear(), year)) { throw new ServiceException("任务考核年度不一致"); }
         if (workflow.getWorkflowVersion() != null && workflow.getWorkflowVersion() != 2)
         { throw new ServiceException("流程版本无效"); }
-        if (workflow.getPolicyVersion() == null) { workflow.setPolicyVersion("V2"); }
-        if (!"V2".equals(workflow.getPolicyVersion())) { throw new ServiceException("当前初判政策版本无效"); }
-        QcWorkflowWindow dates = timeWindow(workflow);
         QcInitialScoring.evaluate(workflow.getInitialRuleJson(), workflow.getFullScoreSnapshot(), null, false);
         QcItem item = itemMapper.selectItemById(task.getItemId());
         if (item == null || !"0".equals(item.getStatus())
@@ -119,6 +122,7 @@ public class QcWorkflowService
         workflow.setFinalEndAt(Date.from(dates.getFinalEndExclusive()));
         workflow.setCreatedAt(Date.from(clock.instant()));
         if (workflowMapper.insertWorkflow(workflow) != 1) { throw new ServiceException("新流程配置保存失败"); }
+        samplingService.registerMember(task, workflow);
     }
 
     public void checkSubmit(QcTask task, QcSubmission latest)

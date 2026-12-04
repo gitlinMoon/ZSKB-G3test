@@ -1,125 +1,103 @@
 package com.ca.report.it.controller;
 
+import java.io.OutputStream;
 import java.math.BigDecimal;
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.ui.ModelMap;
+import org.springframework.web.bind.annotation.*;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.page.TableDataInfo;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.common.exception.ServiceException;
-import com.ca.report.it.service.IQcReviewService;
+import com.ruoyi.common.utils.file.FileUtils;
+import com.ca.report.it.service.QcSampleReviewService;
 
-/**
- * 集团抽验复核
- */
+/** Dedicated reviewer inbox. Material identifiers always include the assigned review task. */
 @Controller
 @RequestMapping("/qc/review")
 public class QcReviewController extends BaseController
 {
-    private String prefix = "qc/review";
-
-    @Autowired
-    private IQcReviewService reviewService;
+    @Autowired private QcSampleReviewService reviews;
 
     @GetMapping
-    public String review(org.springframework.ui.ModelMap model)
-    {
-        var data = reviewService.getReviewPageData();
-        model.addAttribute("orgs", data.getOrgs());
-        model.addAttribute("items", data.getItems());
-        return prefix + "/review";
-    }
+    public String review(ModelMap model)
+    { model.addAllAttributes(reviews.pageData());return "qc/review/review"; }
 
-    @PostMapping("/list")
-    @ResponseBody
-    public TableDataInfo list(@RequestParam(value = "q", required = false) String q,
-                              @RequestParam(value = "orgCode", required = false) String orgCode,
-                              @RequestParam(value = "itemCode", required = false) String itemCode,
-                              @RequestParam(value = "autoLevel", required = false) String autoLevel)
+    @PostMapping("/list") @ResponseBody
+    public TableDataInfo list(@RequestParam Map<String,String> params)
+    { return getDataTable(reviews.page(new java.util.HashMap<>(params))); }
+
+    @GetMapping("/task/{reviewTaskId}")
+    public String material(@PathVariable Long reviewTaskId,ModelMap model)
+    { model.addAttribute("data",reviews.material(reviewTaskId));return "qc/review/material"; }
+
+    @GetMapping("/task/{reviewTaskId}/history/{freezeId}")
+    public String history(@PathVariable Long reviewTaskId,@PathVariable Long freezeId,ModelMap model)
+    { model.addAttribute("data",reviews.history(reviewTaskId,freezeId));return "qc/review/material"; }
+
+    @Log(title="抽样复核裁定",businessType=BusinessType.UPDATE)
+    @PostMapping("/decide") @ResponseBody
+    public AjaxResult decide(@RequestBody Map<String,Object> body)
     {
-        Map<String, Object> query = new HashMap<>();
-        query.put("q", q);
-        query.put("orgCode", orgCode);
-        query.put("itemCode", itemCode);
-        query.put("autoLevel", autoLevel);
-        List<Map<String, Object>> list = reviewService.selectReviewPage(query);
-        return getDataTable(list);
+        if(Boolean.TRUE.equals(body.get("returnForCorrection")))throw new ServiceException("新流程不允许打回材料");
+        BigDecimal amount=null;
+        if(body.get("deductAmount")!=null && !String.valueOf(body.get("deductAmount")).isBlank())
+        {
+            try{amount=new BigDecimal(String.valueOf(body.get("deductAmount")));}
+            catch(NumberFormatException e){throw new ServiceException("最终总扣分格式无效");}
+        }
+        reviews.decide(number(body,"reviewTaskId",false),text(body,"conclusion"),amount,text(body,"deductReason"),
+                text(body,"comment"),text(body,"correctionReason"),number(body,"rowRevision",true),text(body,"requestKey"));
+        return AjaxResult.success("裁定已保存，历史结果保留");
     }
 
     @GetMapping("/material/{subId}")
-    public String material(@org.springframework.web.bind.annotation.PathVariable Long subId,org.springframework.ui.ModelMap model)
+    public String legacyMaterial(@PathVariable Long subId)
+    { throw new ServiceException("旧材料复核入口已停用，请从本人抽样复核任务进入"); }
+
+    @PostMapping({"/confirm","/correct"}) @ResponseBody
+    public AjaxResult legacyDecision()
+    { throw new ServiceException("旧复核入口已停用，请刷新页面后处理本人抽样复核任务"); }
+
+    @GetMapping("/task/{reviewTaskId}/freeze/{freezeId}/att/{attId}")
+    public void download(@PathVariable Long reviewTaskId,@PathVariable Long freezeId,@PathVariable Long attId,
+                         HttpServletResponse response)throws Exception
     {
-        model.addAttribute("data",reviewService.getReviewMaterial(subId));
-        model.addAttribute("reviewMode",true);
-        return "qc/task/fill";
+        var attachment=reviews.resolveAttachment(reviewTaskId,freezeId,attId);
+        privateResponse(response);
+        response.setContentType("application/octet-stream");
+        FileUtils.setAttachmentResponseHeader(response,attachment.getFileName());
+        try(OutputStream stream=response.getOutputStream()){FileUtils.writeBytes(attachment.getFilePath(),stream);}
     }
 
-    @Log(title = "质控复核裁定", businessType = BusinessType.UPDATE)
-    @PostMapping("/confirm")
-    @ResponseBody
-    public AjaxResult confirm(@RequestBody Map<String, Object> body)
+    @GetMapping("/task/{reviewTaskId}/freeze/{freezeId}/att/{attId}/preview")
+    public void preview(@PathVariable Long reviewTaskId,@PathVariable Long freezeId,@PathVariable Long attId,
+                        HttpServletResponse response)throws Exception
     {
-        return adjudicate(body,false);
+        var preview=reviews.previewAttachment(reviewTaskId,freezeId,attId);
+        privateResponse(response);response.setContentType(preview.contentType());
+        String name=FileUtils.percentEncode(preview.attachment().getFileName());
+        response.setHeader("Content-Disposition","inline; filename=\""+name+"\"; filename*=utf-8''"+name);
+        response.setHeader("X-Frame-Options","SAMEORIGIN");
+        try(OutputStream stream=response.getOutputStream()){FileUtils.writeBytes(preview.attachment().getFilePath(),stream);}
     }
 
-    @Log(title="质控结果更正",businessType=BusinessType.UPDATE)
-    @PostMapping("/correct") @ResponseBody
-    public AjaxResult correct(@RequestBody Map<String,Object> body)
-    { return adjudicate(body,true); }
-
-    private AjaxResult adjudicate(Map<String,Object> body,boolean correction)
+    private static void privateResponse(HttpServletResponse response)
     {
-        Long subId;
-        try
-        {
-            subId = new BigDecimal(String.valueOf(body.get("subId"))).longValueExact();
-            if (subId <= 0) { throw new NumberFormatException(); }
-        }
-        catch (Exception e) { throw new ServiceException("请选择有效的提交记录"); }
-        String conclusion = String.valueOf(body.get("conclusion"));
-        BigDecimal deductAmount = null;
-        if (body.get("deductAmount") != null && !String.valueOf(body.get("deductAmount")).isEmpty())
-        {
-            try
-            {
-                deductAmount = new BigDecimal(String.valueOf(body.get("deductAmount")));
-            }
-            catch (Exception e)
-            {
-                throw new ServiceException("扣分值格式错误");
-            }
-        }
-        String deductReason = body.get("deductReason") == null ? null : String.valueOf(body.get("deductReason"));
-        String comment = body.get("comment") == null ? null : String.valueOf(body.get("comment"));
-        Object returnFlag = body.get("returnForCorrection");
-        if (returnFlag != null && !(returnFlag instanceof Boolean))
-        { throw new ServiceException("打回标记格式错误"); }
-        if(correction)
-        {
-            Long revision;
-            try { revision=new BigDecimal(String.valueOf(body.get("rowRevision"))).longValueExact();if(revision<0)throw new ArithmeticException(); }
-            catch(RuntimeException e){throw new ServiceException("更正版本无效，请刷新材料页面");}
-            reviewService.correct(subId,conclusion,deductAmount,deductReason,comment,Boolean.TRUE.equals(returnFlag),
-                body.get("returnReason")==null?null:String.valueOf(body.get("returnReason")),
-                body.get("correctionRequirement")==null?null:String.valueOf(body.get("correctionRequirement")),
-                body.get("correctionReason")==null?null:String.valueOf(body.get("correctionReason")),revision,
-                body.get("requestKey")==null?null:String.valueOf(body.get("requestKey")));
-        }
-        else reviewService.confirm(subId, conclusion, deductAmount, deductReason, comment,
-            Boolean.TRUE.equals(returnFlag),
-            body.get("returnReason") == null ? null : String.valueOf(body.get("returnReason")),
-            body.get("correctionRequirement") == null ? null : String.valueOf(body.get("correctionRequirement")));
-        return AjaxResult.success();
+        response.setHeader("Cache-Control","private, no-store, max-age=0");response.setHeader("Pragma","no-cache");
+        response.setHeader("X-Content-Type-Options","nosniff");response.setHeader("Referrer-Policy","no-referrer");
+    }
+    private static String text(Map<String,Object> body,String key)
+    { return body.get(key)==null?null:String.valueOf(body.get(key)); }
+    private static Long number(Map<String,Object> body,String key,boolean zero)
+    {
+        try{long value=new BigDecimal(String.valueOf(body.get(key))).longValueExact();
+            if(value<0 || (!zero && value==0))throw new NumberFormatException();return value;}
+        catch(ArithmeticException|NumberFormatException e){throw new ServiceException("复核任务或版本参数无效，请刷新页面");}
     }
 }

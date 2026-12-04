@@ -29,13 +29,44 @@
 		from sys_menu
     </sql>
 
+    <!-- Reviewer identity is exclusive even if the account has other role memberships.
+         qcUserId is a mapper-owned parameter path, never request SQL. -->
+    <sql id="qcReviewerMenuScope">
+        and (
+            #{${qcUserId}} = 1
+            or not exists (
+                select 1 from sys_user_role qur join sys_role qr on qr.role_id=qur.role_id
+                where qur.user_id=#{${qcUserId}} and qr.role_key='qc_admin'
+                  and qr.status='0' and qr.del_flag='0'
+            )
+            or m.url='/qc/review'
+            or (m.menu_type='M' and m.menu_id in (select parent_id from sys_menu where url='/qc/review'))
+            or (m.menu_type='F' and m.parent_id in (select menu_id from sys_menu where url='/qc/review')
+                and m.perms like 'qc:review:%')
+        )
+        and (
+            #{${qcUserId}} = 1
+            or exists (select 1 from sys_user_role qur join sys_role qr on qr.role_id=qur.role_id
+                       where qur.user_id=#{${qcUserId}} and qr.role_key='qc_admin' and qr.status='0' and qr.del_flag='0')
+            or not exists (select 1 from sys_user_role qur join sys_role qr on qr.role_id=qur.role_id
+                           where qur.user_id=#{${qcUserId}} and qr.role_key='qc_ops' and qr.status='0' and qr.del_flag='0')
+            or (
+                ${qcRoleAlias}.role_key='qc_ops'
+                and coalesce(m.url,'') not in ('/qc/review','/qc/assign')
+                and m.parent_id not in (select menu_id from sys_menu where url in ('/qc/review','/qc/assign'))
+                and coalesce(m.perms,'') not in ('qc:task:fill','qc:task:submit','qc:zgzl:add','qc:zgzl:edit','qc:zgzl:close')
+            )
+        )
+    </sql>
+
 	<select id="selectMenusByUserId" parameterType="Long" resultMap="SysMenuResult">
 		select distinct m.menu_id, m.parent_id, m.menu_name, m.url, m.visible, m.is_refresh, ifnull(m.perms,'') as perms, m.target, m.menu_type, m.icon, m.order_num, m.create_time
 		from sys_menu m
 			 left join sys_role_menu rm on m.menu_id = rm.menu_id
 			 left join sys_user_role ur on rm.role_id = ur.role_id
 			 LEFT JOIN sys_role ro on ur.role_id = ro.role_id
-		where ur.user_id = #{userId} and m.menu_type in ('M', 'C') and m.visible = 0  AND ro.status = 0
+		where ur.user_id = #{userId} and m.menu_type in ('M', 'C') and m.visible = 0 AND ro.status = 0 AND ro.del_flag = '0'
+        <include refid="qcReviewerMenuScope"><property name="qcUserId" value="userId"/><property name="qcRoleAlias" value="ro"/></include>
 		order by m.parent_id, m.order_num
 	</select>
 
@@ -57,7 +88,8 @@
 			 left join sys_role_menu rm on m.menu_id = rm.menu_id
 			 left join sys_user_role ur on rm.role_id = ur.role_id
 			 LEFT JOIN sys_role ro on ur.role_id = ro.role_id
-		where ur.user_id = #{userId}
+		where ur.user_id = #{userId} and ro.status='0' and ro.del_flag='0'
+        <include refid="qcReviewerMenuScope"><property name="qcUserId" value="userId"/><property name="qcRoleAlias" value="ro"/></include>
 		order by m.parent_id, m.order_num
 	</select>
 
@@ -67,7 +99,8 @@
 			 left join sys_role_menu rm on m.menu_id = rm.menu_id
 			 left join sys_user_role ur on rm.role_id = ur.role_id
 			 left join sys_role r on r.role_id = ur.role_id
-		where m.visible = '0' and r.status = '0' and ur.user_id = #{userId}
+		where m.visible = '0' and r.status = '0' and r.del_flag='0' and ur.user_id = #{userId}
+        <include refid="qcReviewerMenuScope"><property name="qcUserId" value="userId"/><property name="qcRoleAlias" value="r"/></include>
 	</select>
 
 	<select id="selectPermsByRoleId" parameterType="Long" resultType="String">
@@ -104,7 +137,8 @@
 		left join sys_role_menu rm on m.menu_id = rm.menu_id
 		left join sys_user_role ur on rm.role_id = ur.role_id
 		LEFT JOIN sys_role ro on ur.role_id = ro.role_id
-		where ur.user_id = #{params.userId}
+		where ur.user_id = #{params.userId} and ro.status='0' and ro.del_flag='0'
+        <include refid="qcReviewerMenuScope"><property name="qcUserId" value="params.userId"/><property name="qcRoleAlias" value="ro"/></include>
 		<if test="menuName != null and menuName != ''">
 			AND m.menu_name like concat('%', #{menuName}, '%')
 		</if>

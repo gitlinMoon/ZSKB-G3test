@@ -43,7 +43,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         var frozen = workflow == null ? null : workflowService.frozen(taskId);
         // Any entry point must display the frozen version, even an old edit tab.
         boolean currentFreezeView = frozen != null && subId == null;
-        if (frozen != null) { editing = false; }
+        if (frozen != null || scopeService.isSystemAdmin()) { editing = false; }
         QcSubmission latest = submissionMapper.selectSubmissionByTaskId(taskId);
         QcSubmission sub = currentFreezeView ? (frozen.getFrozenSubId() == null ? null
                 : submissionMapper.selectSubmissionById(frozen.getFrozenSubId()))
@@ -103,8 +103,8 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         data.put("requestKey",UUID.randomUUID().toString());
         boolean canSubmit=true,canWithdraw=true;
         String unavailable="";
-        try { policy.checkSubmit(task,latest); } catch(ServiceException e) { canSubmit=false; unavailable=e.getMessage(); }
-        try { policy.checkWithdraw(task,latest); } catch(ServiceException e) { canWithdraw=false; }
+        try { scopeService.checkTaskWriteAccess(task); policy.checkSubmit(task,latest); } catch(ServiceException e) { canSubmit=false; unavailable=e.getMessage(); }
+        try { scopeService.checkTaskWriteAccess(task); policy.checkWithdraw(task,latest); } catch(ServiceException e) { canWithdraw=false; }
         data.put("canSubmit",editing && canSubmit); data.put("canWithdraw",canWithdraw);
         data.put("submitUnavailableReason",unavailable);
         List<Map<String,Object>> atts=new ArrayList<>();
@@ -137,7 +137,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         if(requestKey==null || !requestKey.matches("[A-Za-z0-9_-]{16,64}"))
         { throw new ServiceException("提交标识无效，请刷新页面后重试"); }
         QcTask task=taskMapper.selectTaskForUpdate(taskId);
-        scopeService.checkTaskAccess(task);
+        scopeService.checkTaskWriteAccess(task);
         String hash=hash(valuesJson);
         QcSubmission prior=submissionMapper.selectByRequest(taskId,requestKey);
         if(prior!=null)
@@ -214,7 +214,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
     public void withdraw(Long taskId,Long subId,Long expectedRevision)
     {
         QcTask task=taskMapper.selectTaskForUpdate(taskId);
-        scopeService.checkTaskAccess(task);checkRevision(task,expectedRevision);
+        scopeService.checkTaskWriteAccess(task);checkRevision(task,expectedRevision);
         QcSubmission latest=submissionMapper.selectLatestForUpdate(taskId);
         if(latest==null || !latest.getSubId().equals(subId)) { throw new ServiceException("提交版本已变更，请刷新"); }
         policy.checkWithdraw(task,latest);

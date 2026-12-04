@@ -40,6 +40,7 @@ public class QcTaskMessageService
 
     public List<Map<String,Object>> selectMessages(boolean unread, boolean paged, Long orgId)
     {
+        scope.checkNonReviewAccess();
         Map<String,Object> query = new HashMap<>();
         query.put("userId",ShiroUtils.getUserId()); query.put("unread",unread);
         query.put("orgId",orgId);

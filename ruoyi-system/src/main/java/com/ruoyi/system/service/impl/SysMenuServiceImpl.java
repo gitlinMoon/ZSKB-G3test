@@ -57,6 +57,7 @@ public class SysMenuServiceImpl implements ISysMenuService
         if (user.isAdmin())
         {
             menus = menuMapper.selectMenuNormalAll();
+            menus.removeIf(menu -> "/qc/review".equals(menu.getUrl()) || "/qc/assign".equals(menu.getUrl()));
         }
         else
         {

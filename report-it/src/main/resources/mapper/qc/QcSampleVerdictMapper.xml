@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcSampleVerdictMapper">
+    <select id="selectActiveReviewer" resultType="java.lang.Long">
+        select distinct u.user_id from sys_user u join sys_user_role ur on ur.user_id=u.user_id
+        join sys_role r on r.role_id=ur.role_id
+        where u.user_id=#{userId} and u.user_id != 1 and u.status='0' and u.del_flag='0'
+          and r.role_key='qc_admin' and r.status='0' and r.del_flag='0'
+        for update
+    </select>
+    <select id="selectFreezeById" resultMap="com.ca.report.it.mapper.QcWorkflowMapper.FreezeResult">
+        select * from qc_it_task_freeze where freeze_id=#{freezeId}
+    </select>
+    <select id="selectHistory" resultType="map">
+        select f.freeze_id as freezeId,w.task_id as taskId,f.frozen_sub_id as subId,
+               t.period_key as periodKey,t.batch,f.frozen_at as frozenAt,w.final_end_at as finalEndAt,
+               f.initial_deduct as initialDeduct
+        from qc_it_workflow_task w join qc_it_task t on t.task_id=w.task_id
+        join qc_it_task_freeze f on f.task_id=w.task_id
+        where t.org_id=#{orgId} and t.item_id=#{itemId} and w.final_end_at &lt; #{beforeEndAt}
+          and f.frozen_sub_id is not null
+        order by w.final_end_at desc,t.task_id desc
+    </select>
+    <select id="selectVerdicts" resultType="map">
+        select v.verdict_id as verdictId,v.revision_no as revisionNo,v.conclusion,
+               v.total_deduct as totalDeduct,v.deduct_reason as deductReason,v.comment,
+               v.correction_reason as correctionReason,v.previous_verdict_id as previousVerdictId,
+               v.created_at as createdAt,u.user_name as reviewerName
+        from qc_it_sample_verdict v left join sys_user u on u.user_id=v.reviewer_id
+        where v.review_task_id=#{reviewTaskId} order by v.revision_no desc
+    </select>
+    <select id="selectRequest" resultType="map">
+        select verdict_id as verdictId,reviewer_id as reviewerId,request_hash as requestHash
+        from qc_it_sample_verdict where review_task_id=#{reviewTaskId} and request_key=#{requestKey}
+        for update
+    </select>
+    <insert id="insertVerdict" parameterType="map" useGeneratedKeys="true" keyProperty="verdictId">
+        insert into qc_it_sample_verdict(review_task_id,reviewer_id,revision_no,conclusion,total_deduct,
+            deduct_reason,comment,correction_reason,request_key,request_hash,previous_verdict_id,created_at)
+        values(#{reviewTaskId},#{reviewerId},#{nextRevision},#{conclusion},#{totalDeduct},
+            #{deductReason},#{comment},#{correctionReason},#{requestKey},#{requestHash},#{previousVerdictId},#{createdAt})
+    </insert>
+    <update id="applyVerdict" parameterType="map">
+        update qc_it_sample_review_task set status='COMPLETED',row_revision=row_revision+1,
+            effective_deduct=#{totalDeduct},effective_verdict_id=#{verdictId},completed_at=#{createdAt}
+        where review_task_id=#{reviewTaskId} and reviewer_id=#{reviewerId} and row_revision=#{rowRevision}
+          and status in ('PENDING','COMPLETED')
+    </update>
+    <insert id="ensureYear">
+        insert ignore into qc_it_workflow_year(assessment_year) values(#{year})
+    </insert>
+    <select id="selectYear" resultType="map">
+        select assessment_year as assessmentYear,score_frozen_at as scoreFrozenAt
+        from qc_it_workflow_year where assessment_year=#{year}
+    </select>
+    <select id="lockYear" resultType="map">
+        select assessment_year as assessmentYear,score_frozen_at as scoreFrozenAt
+        from qc_it_workflow_year where assessment_year=#{year} for update
+    </select>
+</mapper>

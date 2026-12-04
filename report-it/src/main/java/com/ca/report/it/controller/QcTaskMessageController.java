@@ -16,7 +16,7 @@ public class QcTaskMessageController extends BaseController
     @Autowired private com.ca.report.it.service.QcScopeService scope;
 
     @GetMapping
-    public String index(org.springframework.ui.ModelMap model) { model.addAttribute("orgs",scope.managedOrgs()); return "qc/task/message"; }
+    public String index(org.springframework.ui.ModelMap model) { scope.checkNonReviewAccess(); model.addAttribute("orgs",scope.managedOrgs()); return "qc/task/message"; }
 
     @PostMapping("/list") @ResponseBody
     public TableDataInfo list(@RequestParam(defaultValue="false") boolean unread, @RequestParam(required=false) Long orgId)

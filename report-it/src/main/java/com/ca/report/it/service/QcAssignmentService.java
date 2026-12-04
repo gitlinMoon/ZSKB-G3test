@@ -17,7 +17,7 @@ import com.ca.report.it.mapper.QcOrgMapper;
 import com.ca.report.it.mapper.QcTaskMapper;
 
 /**
- * 事项分配：机构×事项→填写人。集团管理员可分配全部机构，机构负责人只能分配本机构；
+ * 事项分配：机构×事项→填写人。机构负责人仅可分配绑定给自己的机构；
  * 保存即同步到该机构对应事项的未结任务（待填报/已逾期）。
  */
 @Service
@@ -39,14 +39,13 @@ public class QcAssignmentService
     private QcScopeService scopeService;
     @Autowired
     private com.ruoyi.system.service.ISysUserService userService;
+    @Autowired
+    private com.ruoyi.system.service.ISysRoleService roleService;
 
     /** 登录人可管理的机构列表（负责人→仅本机构） */
     public List<QcOrg> selectableOrgs()
     {
-        if (scopeService.isGroupAdmin())
-        {
-            return orgMapper.selectEnabledOrgs();
-        }
+        checkAssignmentRole();
         return scopeService.managedOrgs();
     }
 
@@ -94,10 +93,11 @@ public class QcAssignmentService
             try { personId = Long.valueOf(String.valueOf(raw)); }
             catch (Exception e) { throw new ServiceException("填写人编号格式错误"); }
             var person = userService.selectUserById(personId);
-            if (person == null || !"0".equals(person.getStatus()) || !"0".equals(person.getDelFlag())
+            var roles = person == null ? java.util.Set.<String>of() : roleService.selectRoleKeys(personId);
+            if (person == null || person.isAdmin() || !"0".equals(person.getStatus()) || !"0".equals(person.getDelFlag())
                     || !targetOrg.getDeptId().equals(person.getDeptId())
-                    || person.getRoles().stream().noneMatch(r -> "0".equals(r.getStatus()) &&
-                        (QcScopeService.ROLE_FILLER.equals(r.getRoleKey()) || QcScopeService.ROLE_LEADER.equals(r.getRoleKey()))))
+                    || roles.contains(QcScopeService.ROLE_REVIEWER) || roles.contains(QcScopeService.ROLE_OPS)
+                    || java.util.Collections.disjoint(roles,java.util.Set.of(QcScopeService.ROLE_FILLER,QcScopeService.ROLE_LEADER)))
             { throw new ServiceException("填写人必须为本机构有效负责人或填写人"); }
         }
         Long assignerId = ShiroUtils.getUserId();
@@ -133,12 +133,16 @@ public class QcAssignmentService
         return saved;
     }
 
+    private void checkAssignmentRole()
+    {
+        scopeService.checkNonReviewAccess();
+        if (scopeService.isSystemAdmin() || !scopeService.hasRole(QcScopeService.ROLE_LEADER))
+        { throw new ServiceException("事项分配由机构负责人操作，请使用机构负责人账号"); }
+    }
+
     private void checkOrgScope(Long orgId)
     {
-        if (scopeService.isGroupAdmin())
-        {
-            return;
-        }
+        checkAssignmentRole();
         if (!scopeService.canManageOrg(orgId))
         {
             throw new ServiceException("无权分配该机构事项");

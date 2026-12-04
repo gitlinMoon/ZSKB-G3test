@@ -68,6 +68,7 @@ public class QcTaskController extends BaseController
     @GetMapping
     public String task(org.springframework.ui.ModelMap model)
     {
+        scopeService.checkNonReviewAccess();
         model.addAttribute("overdueAllow", overdueSubmitAllowed());
         model.addAttribute("items", itemMapper.selectEnabledItems());
         if (!scopeService.isGroupAdmin() && scopeService.hasRole(com.ca.report.it.service.QcScopeService.ROLE_LEADER))

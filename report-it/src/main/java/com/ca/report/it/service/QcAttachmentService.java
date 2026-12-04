@@ -50,7 +50,7 @@ public class QcAttachmentService
         }
         QcTask task = taskId == null ? null : taskMapper.selectTaskById(taskId);
         if (task == null) { throw new ServiceException("请选择有效的填报任务后上传"); }
-        scopeService.checkTaskAccess(task);
+        scopeService.checkTaskWriteAccess(task);
         if (workflowService.window(taskId) != null)
         {
             // Uploading a new file does not change a frozen material snapshot.

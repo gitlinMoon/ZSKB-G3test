@@ -30,11 +30,14 @@ public class QcZgzlController extends BaseController
 
     @Autowired
     private QcZgzlService zgzlService;
+    @Autowired private com.ca.report.it.service.QcScopeService scope;
 
     @GetMapping
     public String zgzl(ModelMap model)
     {
         model.addAttribute("orgs", zgzlService.manageableOrgs());
+        model.addAttribute("canManage", !scope.isSystemAdmin() && !scope.isReviewer()
+                && scope.hasRole(com.ca.report.it.service.QcScopeService.ROLE_LEADER));
         return prefix + "/zgzl";
     }
 

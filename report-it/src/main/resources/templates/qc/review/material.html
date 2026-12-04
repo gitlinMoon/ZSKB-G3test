@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head><th:block th:include="include :: header('抽样材料与裁定')" />
+<style>.sample-card{background:#fff;padding:18px;margin:14px;border-radius:5px}.sample-field{padding:10px 0;border-bottom:1px solid #eee}.sample-value{white-space:pre-wrap;overflow-wrap:anywhere}.sample-table{overflow:auto}.sample-table table{min-width:400px;width:100%}.sample-table td,.sample-table th{padding:6px;border:1px solid #ddd}.sample-proof{display:inline-block;margin:6px 12px 6px 0}.sample-proof img{max-width:180px;max-height:140px}.sample-note{color:#6b7280}</style></head>
+<body class="gray-bg">
+<div class="sample-card">
+    <h3 th:text="${data.task.orgName+' · '+data.task.itemName}"></h3>
+    <p th:text="${'材料所属期 '+data.periodLabel+'｜批次 '+data.task.batch}"></p>
+    <p class="sample-note" th:if="${data.historical}">此前批次材料，仅供关联查看。裁定请回到本次复核任务。</p>
+    <p class="sample-note">材料已冻结，不能打回或修改。附件的真实性和质量由本次抽验核对。</p>
+    <p>初判扣分：<strong th:text="${data.freeze.initialDeduct}"></strong>；事项满分：<strong th:text="${data.workflow.fullScoreSnapshot}"></strong></p>
+    <div id="initialFacts"></div>
+</div>
+<div class="sample-card"><h4>填报内容</h4><div id="sampleMaterial"></div></div>
+<div class="sample-card" th:if="${!data.historical}"><h4>此前同机构、同事项材料</h4><div id="sampleHistory"></div></div>
+<div class="sample-card" th:if="${data.canDecide}">
+    <h4 th:text="${data.reviewTask.status=='COMPLETED'?'更正本轮裁定':'本轮裁定'}"></h4>
+    <p>通过保留初判扣分。调整时填写<strong>本轮最终总扣分</strong>，不会与初判再次相加；请勿重复扣同一问题。</p>
+    <div class="form-group"><label>最终总扣分</label><input id="totalDeduct" class="form-control" style="max-width:240px" type="number" min="0" step="0.01" th:max="${data.workflow.fullScoreSnapshot}" th:value="${data.reviewTask.effectiveDeduct!=null?data.reviewTask.effectiveDeduct:data.freeze.initialDeduct}"></div>
+    <div class="form-group"><label>调整理由（调整总扣分时必填）</label><textarea id="deductReason" class="form-control" rows="2" maxlength="1000"></textarea></div>
+    <div class="form-group"><label>更正原因（降低初判扣分，或修改已完成裁定时必填）</label><textarea id="correctionReason" class="form-control" rows="2" maxlength="1000"></textarea></div>
+    <div class="form-group"><label>备注</label><textarea id="reviewComment" class="form-control" rows="2" maxlength="1000"></textarea></div>
+    <button class="btn btn-success sample-decision" onclick="sampleDecide('通过')">通过，保留初判扣分</button>
+    <button class="btn btn-primary sample-decision" onclick="sampleDecide('扣分')">按最终总扣分裁定</button>
+</div>
+<div class="sample-card" th:if="${data.scoreFrozen}"><p>本年度分数已冻结，裁定仅供查看。</p></div>
+<div class="sample-card" th:if="${!data.historical}"><h4>裁定历史</h4><div id="sampleVerdicts"></div></div>
+<th:block th:include="include :: footer" />
+<script th:inline="javascript">window.sampleReviewData=[[${data}]];</script>
+<script th:src="@{/qc/js/sample-review.js}"></script>
+</body></html>

@@ -48,6 +48,7 @@ public class QcZgzlService
 
     private void applyScope(QcZgzl query)
     {
+        scopeService.checkNonReviewAccess();
         query.setManagedOrgIds(null);
         if (!scopeService.isGroupAdmin())
         {
@@ -139,6 +140,7 @@ public class QcZgzlService
     /** 登录人可维护的机构范围：集团→启用机构；负责人→本机构；填写人→无 */
     public List<QcOrg> manageableOrgs()
     {
+        scopeService.checkNonReviewAccess();
         if (scopeService.isGroupAdmin())
         {
             return orgMapper.selectEnabledOrgs();
@@ -156,11 +158,10 @@ public class QcZgzlService
 
     private void checkManageScope(Long orgId)
     {
-        if (scopeService.isGroupAdmin())
-        {
-            return;
-        }
-        if (!scopeService.canManageOrg(orgId))
+        scopeService.checkNonReviewAccess();
+        if (scopeService.isSystemAdmin())
+        { throw new ServiceException("系统管理员仅可查看整改台账，台账维护由机构负责人操作"); }
+        if (!scopeService.hasRole(QcScopeService.ROLE_LEADER) || !scopeService.canManageOrg(orgId))
         {
             throw new ServiceException("无权操作其他机构的整改条目");
         }

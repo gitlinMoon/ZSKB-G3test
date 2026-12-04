@@ -11,7 +11,7 @@ import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.PageUtils;
 import com.ruoyi.system.service.ISysDeptService;
 
-/** QC configuration editing is separate from system super-administration. */
+/** Only system operators maintain institution and workflow configuration. */
 @Service
 public class QcConfigService
 {
@@ -22,7 +22,7 @@ public class QcConfigService
     @Autowired private ISysDeptService depts;
 
     public void checkAdmin()
-    { if (!scope.isGroupAdmin()) { throw new ServiceException("仅集团质控管理员可维护质控配置"); } }
+    { if (!scope.isGroupAdmin()) { throw new ServiceException("仅系统管理员可维护质控配置"); } }
 
     public List<QcOrg> orgPage(QcOrg query)
     { checkAdmin(); PageUtils.startPage(); return orgs.selectOrgList(query); }

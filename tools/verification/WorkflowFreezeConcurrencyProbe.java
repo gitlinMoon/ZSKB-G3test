@@ -119,6 +119,19 @@ public class WorkflowFreezeConcurrencyProbe extends SubmissionVersionProbe {
         // Delete only rows reachable from the task IDs created above, in FK order.
         var ownSubIds=new ArrayList<Long>();
         for(long t:taskIds)ownSubIds.addAll(db.queryForList("select sub_id from qc_it_submission where task_id=?",Long.class,t));
+        var ownBatches=new java.util.HashSet<Long>();
+        for(long t:taskIds) {
+            if(number("select count(*) from qc_it_sample_review_task r join qc_it_task_freeze f on f.freeze_id=r.freeze_id where f.task_id=?",t)!=0)
+                throw new IllegalStateException("Unexpected review assignment on freeze-only fixture; retain task "+t);
+            ownBatches.addAll(db.queryForList("select batch_id from qc_it_sample_member where task_id=?",Long.class,t));
+            db.update("delete from qc_it_sample_member where task_id=?",t);
+        }
+        for(long batch:ownBatches) {
+            if(number("select count(*) from qc_it_sample_member where batch_id=?",batch)!=0
+                || number("select count(*) from qc_it_sample_review_task where batch_id=?",batch)!=0)
+                throw new IllegalStateException("External cohort member appeared; retain batch "+batch);
+            db.update("delete from qc_it_sample_batch where batch_id=? and status='OPEN'",batch);
+        }
         for(long t:taskIds)db.update("delete from qc_it_task_freeze where task_id=?",t);
         for(long t:taskIds)db.update("delete from qc_it_workflow_task where task_id=?",t);
         for(long s:ownSubIds)db.update("delete from qc_it_submission_attachment where sub_id=?",s);

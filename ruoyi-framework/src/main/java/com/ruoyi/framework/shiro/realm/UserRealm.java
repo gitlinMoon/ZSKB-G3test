@@ -71,7 +71,18 @@ public class UserRealm extends AuthorizingRealm
         else
         {
             roles = roleService.selectRoleKeys(user.getUserId());
+            // Dedicated reviewers do not inherit leader/filler or unrelated system roles.
+            // The userId=1 maintenance administrator remains on the separate branch above.
+            if (roles.contains("qc_admin")) { roles = Set.of("qc_admin"); }
+            else if (roles.contains("qc_ops")) { roles = Set.of("qc_ops"); }
             menus = menuService.selectPermsByUserId(user.getUserId());
+            if (roles.contains("qc_admin")) { menus.removeIf(permission -> !permission.startsWith("qc:review:")); }
+            else if (roles.contains("qc_ops"))
+            {
+                menus.removeIf(permission -> permission.contains("*") || permission.startsWith("qc:review:")
+                    || permission.startsWith("qc:assign:") || Set.of("qc:task:fill","qc:task:submit",
+                        "qc:zgzl:add","qc:zgzl:edit","qc:zgzl:close").contains(permission));
+            }
             // 角色加入AuthorizationInfo认证对象
             info.setRoles(roles);
             // 权限加入AuthorizationInfo认证对象

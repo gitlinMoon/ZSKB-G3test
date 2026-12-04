@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcSamplingMapper">
+    <resultMap type="com.ca.report.it.domain.QcSampleBatch" id="BatchResult">
+        <id property="batchId" column="batch_id"/>
+        <result property="policyVersion" column="policy_version"/><result property="finalEndAt" column="final_end_at"/>
+        <result property="status" column="status"/><result property="registeredSize" column="registered_size"/>
+        <result property="populationSize" column="population_size"/><result property="sampleSize" column="sample_size"/>
+        <result property="seed" column="seed"/><result property="algorithm" column="algorithm"/>
+        <result property="populationHash" column="population_hash"/><result property="createdAt" column="created_at"/>
+        <result property="sealedAt" column="sealed_at"/>
+    </resultMap>
+    <resultMap type="com.ca.report.it.domain.QcSampleMember" id="MemberResult">
+        <id property="memberId" column="member_id"/><result property="batchId" column="batch_id"/>
+        <result property="taskId" column="task_id"/><result property="freezeId" column="freeze_id"/>
+        <result property="orgId" column="org_id"/><result property="itemId" column="item_id"/>
+        <result property="assessmentYear" column="assessment_year"/><result property="eligible" column="eligible"/>
+        <result property="selected" column="selected"/>
+    </resultMap>
+    <resultMap type="com.ca.report.it.domain.QcSampleReviewTask" id="ReviewTaskResult">
+        <id property="reviewTaskId" column="review_task_id"/><result property="batchId" column="batch_id"/>
+        <result property="freezeId" column="freeze_id"/><result property="reviewerId" column="reviewer_id"/>
+        <result property="status" column="status"/><result property="rowRevision" column="row_revision"/>
+        <result property="effectiveDeduct" column="effective_deduct"/><result property="effectiveVerdictId" column="effective_verdict_id"/>
+        <result property="createdAt" column="created_at"/><result property="assignedAt" column="assigned_at"/>
+        <result property="completedAt" column="completed_at"/>
+    </resultMap>
+    <sql id="batchColumns">batch_id,policy_version,final_end_at,status,registered_size,population_size,sample_size,seed,algorithm,population_hash,created_at,sealed_at</sql>
+    <sql id="reviewTaskColumns">review_task_id,batch_id,freeze_id,reviewer_id,status,row_revision,effective_deduct,effective_verdict_id,created_at,assigned_at,completed_at</sql>
+    <insert id="insertOpenBatch" parameterType="com.ca.report.it.domain.QcSampleBatch">
+        insert into qc_it_sample_batch(policy_version,final_end_at,status,created_at)
+        values(#{policyVersion},#{finalEndAt},'OPEN',#{createdAt})
+        on duplicate key update batch_id=batch_id
+    </insert>
+    <select id="selectBatch" resultMap="BatchResult">
+        select <include refid="batchColumns"/> from qc_it_sample_batch where batch_id=#{batchId}
+    </select>
+    <select id="selectBatchByKeyForUpdate" resultMap="BatchResult">
+        select <include refid="batchColumns"/> from qc_it_sample_batch
+        where policy_version=#{policyVersion} and final_end_at=#{finalEndAt} for update
+    </select>
+    <update id="sealBatch" parameterType="com.ca.report.it.domain.QcSampleBatch">
+        update qc_it_sample_batch set status='SEALED',registered_size=#{registeredSize},population_size=#{populationSize},
+            sample_size=#{sampleSize},seed=#{seed},algorithm=#{algorithm},population_hash=#{populationHash},sealed_at=#{sealedAt}
+        where batch_id=#{batchId} and status='OPEN'
+    </update>
+    <!-- Current integrity read of WORKFLOW ONLY. Never join-lock task rows in the reverse of freeze(). -->
+    <select id="selectCohortForUpdate" resultType="map">
+        select w.task_id as taskId,w.assessment_year as assessmentYear
+        from qc_it_workflow_task w
+        where w.workflow_version=2 and w.policy_version=#{policyVersion} and w.final_end_at=#{finalEndAt}
+        order by w.task_id for update
+    </select>
+    <insert id="insertMember" parameterType="com.ca.report.it.domain.QcSampleMember" useGeneratedKeys="true" keyProperty="memberId">
+        insert into qc_it_sample_member(batch_id,task_id,freeze_id,org_id,item_id,assessment_year,eligible,selected)
+        values(#{batchId},#{taskId},#{freezeId},#{orgId},#{itemId},#{assessmentYear},#{eligible},#{selected})
+    </insert>
+    <select id="selectMembers" resultMap="MemberResult">
+        select member_id,batch_id,task_id,freeze_id,org_id,item_id,assessment_year,eligible,selected
+        from qc_it_sample_member where batch_id=#{batchId} order by task_id
+    </select>
+    <select id="selectMembersForUpdate" resultMap="MemberResult">
+        select member_id,batch_id,task_id,freeze_id,org_id,item_id,assessment_year,eligible,selected
+        from qc_it_sample_member where batch_id=#{batchId} order by task_id for update
+    </select>
+    <update id="completeMember" parameterType="com.ca.report.it.domain.QcSampleMember">
+        update qc_it_sample_member set freeze_id=#{freezeId},eligible=#{eligible},selected=#{selected}
+        where member_id=#{memberId} and batch_id=#{batchId} and task_id=#{taskId}
+          and freeze_id is null and eligible is null and selected is null
+    </update>
+    <insert id="insertReviewTask" parameterType="com.ca.report.it.domain.QcSampleReviewTask" useGeneratedKeys="true" keyProperty="reviewTaskId">
+        insert into qc_it_sample_review_task(batch_id,freeze_id,reviewer_id,status,row_revision,created_at,assigned_at)
+        values(#{batchId},#{freezeId},#{reviewerId},#{status},0,#{createdAt},#{assignedAt})
+    </insert>
+    <select id="selectReviewTask" resultMap="ReviewTaskResult">
+        select <include refid="reviewTaskColumns"/> from qc_it_sample_review_task where review_task_id=#{reviewTaskId}
+    </select>
+    <select id="selectReviewTaskForUpdate" resultMap="ReviewTaskResult">
+        select <include refid="reviewTaskColumns"/> from qc_it_sample_review_task where review_task_id=#{reviewTaskId} for update
+    </select>
+    <select id="selectReviewList" parameterType="map" resultType="map">
+        select r.review_task_id as reviewTaskId,r.batch_id as sampleBatchId,r.status as reviewStatus,r.reviewer_id as reviewerId,
+               r.row_revision as rowRevision,r.effective_deduct as effectiveDeduct,r.effective_verdict_id as effectiveVerdictId,
+               r.assigned_at as assignedAt,r.completed_at as completedAt,f.freeze_id as freezeId,f.frozen_sub_id as subId,
+               f.initial_deduct as initialDeduct,f.frozen_at as frozenAt,w.full_score_snapshot as itemScore,w.assessment_year as assessmentYear,
+               t.task_id as taskId,t.period_key as periodKey,t.batch,t.due_date as dueDate,t.status as taskStatus,
+               o.org_id as orgId,o.org_code as orgCode,o.org_name as orgName,i.code as itemCode,i.name as itemName,
+               s.submitted_time as submittedTime,u.user_name as submitterName
+        from qc_it_sample_review_task r join qc_it_task_freeze f on f.freeze_id=r.freeze_id
+        join qc_it_workflow_task w on w.task_id=f.task_id join qc_it_task t on t.task_id=f.task_id
+        join qc_it_org o on o.org_id=t.org_id join qc_it_item i on i.item_id=t.item_id
+        left join qc_it_submission s on s.sub_id=f.frozen_sub_id left join sys_user u on u.user_id=s.submitted_by
+        where r.reviewer_id=#{reviewerId}
+        <if test="status != null and status != ''">and r.status=#{status}</if>
+        <if test="orgCode != null and orgCode != ''">and o.org_code=#{orgCode}</if>
+        <if test="itemCode != null and itemCode != ''">and i.code=#{itemCode}</if>
+        order by t.org_id,case r.status when 'PENDING' then 0 else 1 end,t.due_date,s.submitted_time desc,r.review_task_id
+    </select>
+    <!-- Ascending user locks serialize initial/retry load-balancing across all cohorts. -->
+    <select id="selectActiveReviewerIdsForUpdate" resultType="java.lang.Long">
+        select distinct u.user_id from sys_user u
+        join sys_user_role ur on ur.user_id=u.user_id join sys_role r on r.role_id=ur.role_id
+        where u.user_id != 1 and u.status='0' and u.del_flag='0'
+          and r.role_key='qc_admin' and r.status='0' and r.del_flag='0'
+        order by u.user_id for update
+    </select>
+    <select id="selectPendingReviewerIdsForUpdate" resultType="java.lang.Long">
+        select reviewer_id from qc_it_sample_review_task
+        where status='PENDING' and reviewer_id in
+        <foreach collection="reviewerIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        order by review_task_id for update
+    </select>
+    <select id="selectUnassignedForUpdate" resultMap="ReviewTaskResult">
+        select <include refid="reviewTaskColumns"/> from qc_it_sample_review_task
+        where status='PENDING_ASSIGNMENT' and reviewer_id is null order by review_task_id for update
+    </select>
+    <update id="assignReviewTask">
+        update qc_it_sample_review_task set reviewer_id=#{reviewerId},status='PENDING',assigned_at=#{now},row_revision=row_revision+1
+        where review_task_id=#{reviewTaskId} and status='PENDING_ASSIGNMENT' and reviewer_id is null
+    </update>
+    <select id="selectReadyBatches" resultMap="BatchResult">
+        select w.policy_version,w.final_end_at
+        from qc_it_workflow_task w
+        where w.workflow_version=2 and w.final_end_at &lt;= #{now}
+          and not exists(select 1 from qc_it_sample_batch b
+                         where b.policy_version=w.policy_version and b.final_end_at=w.final_end_at and b.status='SEALED')
+        group by w.policy_version,w.final_end_at order by w.final_end_at,w.policy_version limit #{limit}
+    </select>
+</mapper>

@@ -58,6 +58,7 @@ public class QcScoreBoardService
     /** 机构年度汇总：未产生明细的事项按满分计 */
     public List<Map<String, Object>> summary(Integer year, Long orgId)
     {
+        scopeService.checkNonReviewAccess();
         if (!scopeService.isGroupAdmin())
         {
             if(scopeService.hasRole(QcScopeService.ROLE_LEADER))
@@ -85,7 +86,7 @@ public class QcScoreBoardService
     public int refreshLedger(Integer year)
     {
         if (!scopeService.isGroupAdmin())
-        { throw new ServiceException("仅集团质控管理员可重算全部机构台账得分"); }
+        { throw new ServiceException("仅系统管理员可重算全部机构台账得分"); }
         com.ca.report.it.domain.QcItem zgzl = itemMapper.selectItemByCode("ZGZL");
         if (zgzl == null || StringUtils.isEmpty(zgzl.getRuleJson()))
         {
@@ -148,6 +149,7 @@ public class QcScoreBoardService
 
     public void export(Integer year, Long orgId, HttpServletResponse response)
     {
+        scopeService.checkNonReviewAccess();
         if (orgId != null)
         {
             checkOrgScope(orgId);

@@ -41,9 +41,9 @@ public class QcTaskServiceImpl implements IQcTaskService
         {
             var latest = task.getSubId() == null ? null : new com.ca.report.it.domain.QcSubmission();
             if (latest != null) { latest.setStatus(task.getSubStatus()); }
-            try { submissionPolicy.checkSubmit(task, latest); task.setCanSubmit(true); }
+            try { scopeService.checkTaskWriteAccess(task); submissionPolicy.checkSubmit(task, latest); task.setCanSubmit(true); }
             catch (com.ruoyi.common.exception.ServiceException e) { task.setCanSubmit(false); }
-            try { submissionPolicy.checkWithdraw(task, latest); task.setCanWithdraw(true); }
+            try { scopeService.checkTaskWriteAccess(task); submissionPolicy.checkWithdraw(task, latest); task.setCanWithdraw(true); }
             catch (com.ruoyi.common.exception.ServiceException e) { task.setCanWithdraw(false); }
         }
         return tasks;
@@ -60,6 +60,7 @@ public class QcTaskServiceImpl implements IQcTaskService
     /** 按登录人身份收敛查询范围 */
     private void applyScope(QcTask query)
     {
+        scopeService.checkNonReviewAccess();
         query.getParams().remove("managedOrgIds");
         if (!scopeService.isGroupAdmin())
         {

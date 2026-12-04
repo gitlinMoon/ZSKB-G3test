@@ -195,11 +195,8 @@ public class WorkflowSubmissionProbe extends SubmissionVersionProbe {
                     return overdue.stream().noneMatch(t->Objects.equals(t.getTaskId(),v2Overdue))&&overdue.stream().anyMatch(t->Objects.equals(t.getTaskId(),legacy));
                 });
                 admin=number("select user_id from sys_user where login_name='qc_local_admin'");user(admin);var legacyReview=context.getBean(IQcReviewService.class);
-                check("WS31 old review queue excludes V2 and retains own legacy control",()->{
-                    var queue=legacyReview.selectReviewList(Map.of("q","all"));
-                    return queue.stream().noneMatch(row->workflow.window(((Number)row.get("taskId")).longValue())!=null)&&queue.stream().anyMatch(row->((Number)row.get("taskId")).longValue()==withMaterial);
-                });
-                check("WS32 old material confirm and correction entry points explicitly reject V2",()->rejectsNewWorkflow(()->{legacyReview.getReviewMaterial(grace);return true;})&&rejectsNewWorkflow(()->{legacyReview.confirm(grace,"通过",null,null,null);return true;})&&rejectsNewWorkflow(()->{legacyReview.correct(grace,"通过",null,null,null,false,null,null,"隔离回归：不应通过旧入口更正",revision(main),key());return true;}));
+                check("WS31 disabled legacy review service blocks all unassigned review queues",()->denied(()->{legacyReview.selectReviewList(Map.of("q","all"));return true;}));
+                check("WS32 disabled legacy material confirm and correction paths cannot bypass assignments",()->denied(()->{legacyReview.getReviewMaterial(grace);return true;})&&denied(()->{legacyReview.confirm(grace,"通过",null,null,null);return true;})&&denied(()->{legacyReview.correct(grace,"通过",null,null,null,false,null,null,"旧入口不应绕过分派",revision(main),key());return true;}));
                 user(filler);
                 check("WS33 legacy yearly aggregators exclude new-flow material versions",()->{
                     var mapper=context.getBean(com.ca.report.it.mapper.QcSubmissionMapper.class);long item=number("select item_id from qc_it_task where task_id=?",main);

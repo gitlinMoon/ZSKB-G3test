@@ -53,10 +53,8 @@ public class QcReviewServiceImpl implements IQcReviewService
 
     private void checkReviewAccess()
     {
-        if (!scopeService.isGroupAdmin())
-        {
-            throw new UnauthorizedException("Group quality-control administrator required");
-        }
+        // Legacy submission-wide review must not bypass dedicated system assignments.
+        throw new UnauthorizedException("旧复核入口已停用，请从本人系统分派的抽样任务进入");
     }
 
     @Override

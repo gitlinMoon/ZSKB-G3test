@@ -36,7 +36,7 @@
 			</div>
 
 			<div class="btn-group-sm" id="toolbar" role="group">
-				<a class="btn btn-success" th:if="${#lists.size(orgs) > 0}" onclick="openAdd()"><i class="fa fa-plus"></i>&nbsp;新增</a>
+				<a class="btn btn-success" th:if="${canManage}" onclick="openAdd()"><i class="fa fa-plus"></i>&nbsp;新增</a>
 			</div>
 
 	        <div class="col-sm-12 select-table table-striped">
@@ -47,7 +47,8 @@
     <th:block th:include="include :: footer" />
     <script th:inline="javascript">
         var orgs = [[${orgs}]];
-        var manageFlag = orgs.length > 0 ? '' : 'hidden';
+        var canManage = [[${canManage}]];
+        var manageFlag = canManage ? '' : 'hidden';
         var prefix = ctx + "qc/zgzl";
         var ownerCache = {};
 

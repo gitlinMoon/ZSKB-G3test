@@ -36,6 +36,7 @@ public class QcScoreController extends BaseController
     @GetMapping
     public String score(@RequestParam(value = "year", required = false) Integer year, ModelMap model)
     {
+        scope.checkNonReviewAccess();
         if (year == null)
         {
             year = LocalDate.now().getYear();

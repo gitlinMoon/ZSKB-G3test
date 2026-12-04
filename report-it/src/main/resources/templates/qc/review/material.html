@@ -12,8 +12,19 @@
     <div id="initialFacts"></div>
 </div>
 <div class="sample-card"><h4>填报内容</h4><div id="sampleMaterial"></div></div>
+<div class="sample-card" th:if="${data.annual==true}">
+    <h4 th:text="${data.annualPhase=='STAGE'?'本阶段材料暂评':'年度累计材料收口'}"></h4>
+    <p th:if="${data.annualPhase=='STAGE'}">本阶段不处罚全年尚未完成的次数。已复核记录材料定档，收口时直接引用结论。</p>
+    <p>当前有效扣分：<strong th:text="${data.annualResult.effectiveDeduct}"></strong>；其中收口缺量扣分：<strong th:text="${data.annualResult.countMissingDeduct}"></strong></p>
+    <div id="annualRecordReview"></div>
+    <div th:if="${data.canDecide}">
+        <label>更正原因（修改已完成裁定或降低记录初判扣分时必填）</label><textarea id="annualCorrectionReason" class="form-control" maxlength="1000"></textarea>
+        <label>本轮备注</label><textarea id="annualReviewComment" class="form-control" maxlength="1000"></textarea>
+        <button type="button" class="btn btn-primary annual-decision" onclick="decideAnnualRecords()">保存逐条裁定，复用已审结论</button>
+    </div>
+</div>
 <div class="sample-card" th:if="${!data.historical}"><h4>此前同机构、同事项材料</h4><div id="sampleHistory"></div></div>
-<div class="sample-card" th:if="${data.canDecide}">
+<div class="sample-card" th:if="${data.canDecide and data.annual!=true}">
     <h4 th:text="${data.reviewTask.status=='COMPLETED'?'更正本轮裁定':'本轮裁定'}"></h4>
     <p>通过保留初判扣分。调整时填写<strong>本轮最终总扣分</strong>，不会与初判再次相加；请勿重复扣同一问题。</p>
     <div class="form-group"><label>最终总扣分</label><input id="totalDeduct" class="form-control" style="max-width:240px" type="number" min="0" step="0.01" th:max="${data.workflow.fullScoreSnapshot}" th:value="${data.reviewTask.effectiveDeduct!=null?data.reviewTask.effectiveDeduct:data.freeze.initialDeduct}"></div>
@@ -28,4 +39,5 @@
 <th:block th:include="include :: footer" />
 <script th:inline="javascript">window.sampleReviewData=[[${data}]];</script>
 <script th:src="@{/qc/js/sample-review.js}"></script>
+<script th:if="${data.annual==true}" th:src="@{/qc/js/annual-review.js}"></script>
 </body></html>

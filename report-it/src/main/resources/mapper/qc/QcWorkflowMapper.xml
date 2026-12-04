@@ -19,6 +19,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="initialRuleJson" column="initial_rule_json"/>
         <result property="fullScoreSnapshot" column="full_score_snapshot"/>
         <result property="createdAt" column="created_at"/>
+        <result property="scoringMode" column="scoring_mode"/>
+        <result property="assessmentPhase" column="assessment_phase"/>
+        <result property="collectionTaskId" column="collection_task_id"/>
     </resultMap>
 
     <resultMap type="com.ca.report.it.domain.QcTaskFreeze" id="FreezeResult">
@@ -36,7 +39,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <sql id="workflowColumns">
-        task_id, workflow_version, assessment_year, opening_date, normal_due_date, late_enabled, grace_days, final_end_at, source_kind, source_id, policy_version, initial_rule_json, full_score_snapshot, created_at
+        task_id, workflow_version, assessment_year, opening_date, normal_due_date, late_enabled, grace_days, final_end_at, source_kind, source_id, policy_version, initial_rule_json, full_score_snapshot, created_at, scoring_mode, assessment_phase, collection_task_id
     </sql>
 
     <select id="selectWorkflow" resultMap="WorkflowResult">
@@ -50,8 +53,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <insert id="insertWorkflow" parameterType="com.ca.report.it.domain.QcWorkflowTask">
-        insert into qc_it_workflow_task (task_id, workflow_version, assessment_year, opening_date, normal_due_date, late_enabled, grace_days, final_end_at, source_kind, source_id, policy_version, initial_rule_json, full_score_snapshot, created_at)
-        values (#{taskId}, #{workflowVersion}, #{assessmentYear}, #{openingDate}, #{normalDueDate}, #{lateEnabled}, #{graceDays}, #{finalEndAt}, #{sourceKind}, #{sourceId}, #{policyVersion}, #{initialRuleJson}, #{fullScoreSnapshot}, #{createdAt})
+        insert into qc_it_workflow_task (task_id, workflow_version, assessment_year, opening_date, normal_due_date, late_enabled, grace_days, final_end_at, source_kind, source_id, policy_version, initial_rule_json, full_score_snapshot, created_at, scoring_mode, assessment_phase, collection_task_id)
+        values (#{taskId}, #{workflowVersion}, #{assessmentYear}, #{openingDate}, #{normalDueDate}, #{lateEnabled}, #{graceDays}, #{finalEndAt}, #{sourceKind}, #{sourceId}, #{policyVersion}, #{initialRuleJson}, #{fullScoreSnapshot}, #{createdAt}, #{scoringMode}, #{assessmentPhase}, #{collectionTaskId})
     </insert>
 
     <select id="selectFreeze" resultMap="FreezeResult">

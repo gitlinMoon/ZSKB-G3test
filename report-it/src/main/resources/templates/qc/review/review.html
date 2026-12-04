@@ -24,7 +24,7 @@ $(function(){ $.table.init({url:ctx+'qc/review/list',modalName:'抽样复核',co
     {field:'periodLabel',title:'材料所属期',formatter:reviewText},
     {field:'batch',title:'批次',formatter:reviewText},
     {field:'initialDeduct',title:'初判扣分'},
-    {field:'effectiveDeduct',title:'复核后总扣分',formatter:function(v){return v==null?'待复核':reviewText(v);}},
+    {field:'effectiveDeduct',title:'当前有效扣分',formatter:function(v){return v==null?'待复核':reviewText(v);}},
     {field:'statusLabel',title:'状态',formatter:reviewText},
     {title:'操作',formatter:function(v,r){return '<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="openReview('+Number(r.reviewTaskId)+')">查看材料与裁定</a>';}}
 ]});});

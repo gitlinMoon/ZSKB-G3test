@@ -56,6 +56,26 @@ public class QcReviewController extends BaseController
         return AjaxResult.success("裁定已保存，历史结果保留");
     }
 
+    @Log(title="年度累计逐条复核",businessType=BusinessType.UPDATE)
+    @PostMapping("/decideAnnual") @ResponseBody
+    public AjaxResult decideAnnual(@RequestBody Map<String,Object> body)
+    {
+        if(Boolean.TRUE.equals(body.get("returnForCorrection")))throw new ServiceException("年度累计材料不允许打回");
+        Object raw=body.get("records");
+        if(!(raw instanceof java.util.List<?> values))throw new ServiceException("请提供逐条裁定列表");
+        var records=new java.util.ArrayList<Map<String,Object>>();
+        for(Object value:values)
+        {
+            if(!(value instanceof Map<?,?> map))throw new ServiceException("记录裁定格式错误");
+            var copy=new java.util.HashMap<String,Object>();
+            for(var entry:map.entrySet())if(entry.getKey() instanceof String key)copy.put(key,entry.getValue());
+            records.add(copy);
+        }
+        reviews.decideAnnual(number(body,"reviewTaskId",false),records,text(body,"comment"),text(body,"correctionReason"),
+                number(body,"rowRevision",true),text(body,"requestKey"));
+        return AjaxResult.success("已逐条裁定，材料定档并保留历史");
+    }
+
     @GetMapping("/material/{subId}")
     public String legacyMaterial(@PathVariable Long subId)
     { throw new ServiceException("旧材料复核入口已停用，请从本人抽样复核任务进入"); }

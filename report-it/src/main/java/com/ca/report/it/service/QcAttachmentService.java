@@ -40,6 +40,7 @@ public class QcAttachmentService
     @Autowired private QcTaskMapper taskMapper;
     @Autowired private QcZgzlMapper zgzlMapper;
     @Autowired private QcWorkflowService workflowService;
+    @Autowired private QcAnnualMaterialService annualMaterials;
 
     /** @return {attId, url} */
     public QcAttachment upload(MultipartFile file, String fieldKey, Long taskId) throws Exception
@@ -51,7 +52,10 @@ public class QcAttachmentService
         QcTask task = taskId == null ? null : taskMapper.selectTaskById(taskId);
         if (task == null) { throw new ServiceException("请选择有效的填报任务后上传"); }
         scopeService.checkTaskWriteAccess(task);
-        if (workflowService.window(taskId) != null)
+        var workflow = workflowService.window(taskId);
+        if (workflow != null && "ANNUAL_COUNT".equals(workflow.getScoringMode()))
+        { annualMaterials.checkCollectionWrite(taskId); }
+        else if (workflow != null)
         {
             // Uploading a new file does not change a frozen material snapshot.
             workflowService.checkSubmit(task, submissionMapper.selectSubmissionByTaskId(taskId));

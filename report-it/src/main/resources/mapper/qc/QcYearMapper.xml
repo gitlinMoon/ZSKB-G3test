@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcYearMapper">
+    <sql id="yearColumns">assessment_year as year,score_frozen_at as scoreFrozenAt,
+        manifest_sealed_at as manifestSealedAt,expected_count as expectedCount,
+        manifest_hash as manifestHash,last_end_at as lastEndAt,plan_json as planJson</sql>
+    <insert id="ensureYear">insert ignore into qc_it_workflow_year(assessment_year) values(#{year})</insert>
+    <select id="selectYear" resultType="map">
+        select <include refid="yearColumns"/> from qc_it_workflow_year where assessment_year=#{year}
+    </select>
+    <select id="lockYear" resultType="map">
+        select <include refid="yearColumns"/> from qc_it_workflow_year where assessment_year=#{year} for update
+    </select>
+    <select id="selectUnfrozenYears" resultType="java.lang.Integer">
+        select assessment_year from qc_it_workflow_year
+        where manifest_sealed_at is not null and score_frozen_at is null
+        order by assessment_year limit #{limit}
+    </select>
+    <select id="selectWorkflows" resultType="map">
+        select w.task_id as taskId,w.assessment_year as year,t.org_id as orgId,t.item_id as itemId,
+            w.workflow_version as workflowVersion,w.opening_date as openingDate,w.normal_due_date as normalDueDate,
+            w.late_enabled as lateEnabled,w.grace_days as graceDays,w.final_end_at as finalEndAt,
+            w.source_kind as sourceKind,w.source_id as sourceId,w.policy_version as policyVersion,
+            w.initial_rule_json as initialRuleJson,w.full_score_snapshot as fullScore,
+            w.scoring_mode as scoringMode,w.assessment_phase as assessmentPhase,w.collection_task_id as collectionTaskId,
+            a.required_count as annualRequiredCount,a.missing_per_record as annualMissingPerRecord,
+            a.record_rule_json as annualRecordRuleJson,a.event_date_field as annualEventDateField
+        from qc_it_workflow_task w join qc_it_task t on t.task_id=w.task_id
+        left join qc_it_annual_collection a on a.collection_task_id=coalesce(w.collection_task_id,w.task_id)
+        where w.assessment_year=#{year} order by w.task_id
+    </select>
+    <select id="selectExpectedItems" resultType="map">
+        select assessment_year as year,org_id as orgId,item_id as itemId,org_code as orgCode,org_name as orgName,
+            item_code as itemCode,item_name as itemName,scoring_mode as scoringMode,full_score as fullScore,
+            required_scored_tasks as requiredScoredTasks,required_stage_tasks as requiredStageTasks
+        from qc_it_year_expected_item where assessment_year=#{year} order by org_id,item_id
+    </select>
+    <select id="selectExpectedTasks" resultType="map">
+        select assessment_year as year,task_id as taskId,org_id as orgId,item_id as itemId,
+            scoring_mode as scoringMode,assessment_phase as assessmentPhase,collection_task_id as collectionTaskId,
+            final_end_at as finalEndAt,config_hash as configHash
+        from qc_it_year_expected_task where assessment_year=#{year} order by task_id
+    </select>
+    <!-- READ COMMITTED under the year fence: no workflow/task/user locks in reverse order. -->
+    <select id="selectStates" resultType="map">
+        select e.task_id as taskId,e.org_id as orgId,e.item_id as itemId,e.scoring_mode as scoringMode,
+            e.assessment_phase as assessmentPhase,e.final_end_at as finalEndAt,
+            f.freeze_id as freezeId,f.frozen_sub_id as frozenSubId,f.initial_deduct as initialDeduct,
+            m.member_id as memberId,m.selected as selected,m.eligible as eligible,
+            b.status as sampleStatus,b.policy_version as samplePolicyVersion,b.final_end_at as sampleFinalEndAt,
+            w.policy_version as policyVersion,r.review_task_id as reviewTaskId,r.status as reviewStatus,
+            r.effective_deduct as effectiveDeduct,r.effective_verdict_id as effectiveVerdictId,
+            v.verdict_id as referencedVerdictId
+        from qc_it_year_expected_task e
+        left join qc_it_workflow_task w on w.task_id=e.task_id
+        left join qc_it_task_freeze f on f.task_id=e.task_id
+        left join qc_it_sample_member m on m.task_id=e.task_id and m.freeze_id=f.freeze_id
+        left join qc_it_sample_batch b on b.batch_id=m.batch_id
+        left join qc_it_sample_review_task r on r.freeze_id=f.freeze_id
+        left join qc_it_sample_verdict v on v.verdict_id=r.effective_verdict_id and v.review_task_id=r.review_task_id
+        where e.assessment_year=#{year} order by e.task_id
+    </select>
+    <insert id="insertExpectedItem" parameterType="map">
+        insert into qc_it_year_expected_item(assessment_year,org_id,item_id,org_code,org_name,item_code,item_name,
+            scoring_mode,full_score,required_scored_tasks,required_stage_tasks)
+        values(#{year},#{orgId},#{itemId},#{orgCode},#{orgName},#{itemCode},#{itemName},
+            #{scoringMode},#{fullScore},#{requiredScoredTasks},#{requiredStageTasks})
+    </insert>
+    <insert id="insertExpectedTask" parameterType="map">
+        insert into qc_it_year_expected_task(assessment_year,task_id,org_id,item_id,scoring_mode,
+            assessment_phase,collection_task_id,final_end_at,config_hash)
+        values(#{year},#{taskId},#{orgId},#{itemId},#{scoringMode},#{assessmentPhase},#{collectionTaskId},#{finalEndAt},#{configHash})
+    </insert>
+    <update id="sealManifest" parameterType="map">
+        update qc_it_workflow_year set manifest_sealed_at=#{now},expected_count=#{expectedCount},
+            manifest_hash=#{manifestHash},last_end_at=#{lastEndAt},plan_json=#{planJson}
+        where assessment_year=#{year} and manifest_sealed_at is null and score_frozen_at is null
+    </update>
+    <select id="selectSavedResults" resultType="map">
+        select org_id as orgId,result_json as resultJson from qc_it_year_result
+        where assessment_year=#{year} order by org_id
+    </select>
+    <insert id="insertResult" parameterType="map">
+        insert into qc_it_year_result(assessment_year,org_id,full_score,total_deduct,final_score,result_json,frozen_at)
+        values(#{year},#{orgId},#{fullScore},#{totalDeduct},#{tentativeScore},#{resultJson},#{now})
+    </insert>
+    <update id="freezeYear">
+        update qc_it_workflow_year set score_frozen_at=#{now}
+        where assessment_year=#{year} and manifest_sealed_at is not null and score_frozen_at is null
+    </update>
+</mapper>

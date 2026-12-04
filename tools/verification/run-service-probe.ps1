@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('SubmissionVersionProbe','ReturnMessageProbe','UsabilityProbe','WorkPriorityProbe','S1AdminProbe','ReviewCorrectionProbe','LeaderReviewFilterProbe','LeaderScopeProbe','GlobalPresentationProbe','AttachmentPreviewProbe','MmsqFeedbackProbe','MmSystemRowsProbe','WorkflowSubmissionProbe','WorkflowFreezeConcurrencyProbe','WorkflowReviewProbe','RoleBoundaryProbe','WorkflowSamplingConcurrencyProbe','WorkflowReviewConcurrencyProbe')][string]$Probe = 'ReturnMessageProbe',
+    [ValidateSet('SubmissionVersionProbe','ReturnMessageProbe','UsabilityProbe','WorkPriorityProbe','S1AdminProbe','ReviewCorrectionProbe','LeaderReviewFilterProbe','LeaderScopeProbe','GlobalPresentationProbe','AttachmentPreviewProbe','MmsqFeedbackProbe','MmSystemRowsProbe','WorkflowSubmissionProbe','WorkflowFreezeConcurrencyProbe','WorkflowReviewProbe','RoleBoundaryProbe','WorkflowSamplingConcurrencyProbe','WorkflowReviewConcurrencyProbe','AnnualMaterialProbe','AnnualYearControlProbe','AnnualLockOrderProbe','WorkflowJobProbe')][string]$Probe = 'ReturnMessageProbe',
     [string[]]$ProbeArguments = @()
 )
 $ErrorActionPreference = 'Stop'

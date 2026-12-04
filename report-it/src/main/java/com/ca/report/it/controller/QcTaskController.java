@@ -58,6 +58,8 @@ public class QcTaskController extends BaseController
 
     @Autowired
     private com.ca.report.it.mapper.QcItemMapper itemMapper;
+    @Autowired private com.ca.report.it.service.QcAnnualMaterialService annualMaterials;
+    @Autowired private com.ca.report.it.service.QcWorkflowService workflows;
 
     private boolean overdueSubmitAllowed()
     {
@@ -101,6 +103,13 @@ public class QcTaskController extends BaseController
     @GetMapping("/fill/{taskId}")
     public String fill(@PathVariable Long taskId, ModelMap model)
     {
+        Long annualAnchor=annualMaterials.selectAnchorTaskId(taskId);
+        if(annualAnchor!=null)
+        {
+            // Check access to the requested task as well as the collection entry.
+            scopeService.checkTaskAccess(taskMapper.selectTaskById(taskId));
+            return "redirect:/qc/annual/collection/"+annualAnchor;
+        }
         Map<String, Object> data = submissionService.getFillData(taskId);
         model.addAttribute("data", data);
         model.addAttribute("overdueAllow", overdueSubmitAllowed());
@@ -111,6 +120,13 @@ public class QcTaskController extends BaseController
     @GetMapping("/view/{taskId}")
     public String view(@PathVariable Long taskId, @RequestParam(required = false) Long subId, ModelMap model)
     {
+        Long annualAnchor=annualMaterials.selectAnchorTaskId(taskId);
+        if(annualAnchor!=null)
+        {
+            scopeService.checkTaskAccess(taskMapper.selectTaskById(taskId));
+            if(workflows.frozen(taskId)!=null)return "redirect:/qc/annual/snapshot/"+taskId;
+            return "redirect:/qc/annual/collection/"+annualAnchor;
+        }
         Map<String, Object> data = submissionService.getFillData(taskId, subId, false);
         data.put("forceReadOnly", true);
         model.addAttribute("data", data);

@@ -37,6 +37,7 @@ public class WorkflowSamplingConcurrencyProbe extends SubmissionVersionProbe {
     static PlatformTransactionManager transactionManager;
     static String formId,scoreBefore;
     static boolean areaGuarded,cleaned;
+    static boolean ownYearFence;
     record ClockBinding(Object bean,Field field,Clock previous) { }
     record Overlap(String sampleOutcome,long freezeId) { }
 
@@ -151,6 +152,10 @@ public class WorkflowSamplingConcurrencyProbe extends SubmissionVersionProbe {
             if(formId!=null)db.update("delete from qc_it_form_def where form_id=?",formId);
             return null;
         });
+        if(ownYearFence && number("select count(*) from qc_it_workflow_task where assessment_year=2026")==0
+                && number("select count(*) from qc_it_year_expected_task where assessment_year=2026")==0
+                && number("select count(*) from qc_it_year_result where assessment_year=2026")==0)
+            db.update("delete from qc_it_workflow_year where assessment_year=2026 and manifest_sealed_at is null and score_frozen_at is null");
         cleaned=true;
         for(long taskId:ownTasks)if(number("select count(*) from qc_it_task where task_id=?",taskId)!=0)cleaned=false;
         for(long batchId:ownBatches)if(number("select count(*) from qc_it_sample_batch where batch_id=?",batchId)!=0)cleaned=false;
@@ -163,6 +168,7 @@ public class WorkflowSamplingConcurrencyProbe extends SubmissionVersionProbe {
             context=new SpringApplication(RuoYiApplication.class).run("--spring.profiles.active=druid,local","--spring.config.additional-location=optional:file:./.local/","--server.port=0","--spring.quartz.auto-startup=false","--ruoyi.profile="+root.resolve(".local/verify-uploads"),"--spring.datasource.druid.master.url=jdbc:mysql://127.0.0.1:3306/"+database+"?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=GMT%2B8","--spring.datasource.druid.master.password="+password);
             db=new JdbcTemplate(context.getBean(DataSource.class));if(!database.equals(text("select database()")))throw new IllegalStateException("Wrong database");
             guardEmpty();areaGuarded=true;scoreBefore=scores();
+            ownYearFence=number("select count(*) from qc_it_workflow_year where assessment_year=2026")==0;
             org=number("select org_id from qc_it_org where org_code='CA011'");filler=number("select user_id from sys_user where login_name='verify_a_filler'");
             workflow=context.getBean(QcWorkflowService.class);sampling=context.getBean(QcSamplingService.class);mapper=context.getBean(QcSamplingMapper.class);
             submissions=context.getBean(IQcSubmissionService.class);transactionManager=context.getBean(PlatformTransactionManager.class);

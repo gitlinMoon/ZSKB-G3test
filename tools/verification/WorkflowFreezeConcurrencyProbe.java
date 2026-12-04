@@ -37,6 +37,7 @@ public class WorkflowFreezeConcurrencyProbe extends SubmissionVersionProbe {
     static String formId;
     static String scoreBefore;
     static boolean areaGuarded;
+    static boolean ownYearFence;
     static boolean cleaned;
     static long deadlineSub;
 
@@ -142,6 +143,10 @@ public class WorkflowFreezeConcurrencyProbe extends SubmissionVersionProbe {
         for(long s:ownSubIds)db.update("delete from qc_it_submission where sub_id=?",s);
         for(long t:taskIds)db.update("delete from qc_it_task where task_id=?",t);
         if(formId!=null)db.update("delete from qc_it_form_def where form_id=?",formId);
+        if(ownYearFence && number("select count(*) from qc_it_workflow_task where assessment_year=2026")==0
+                && number("select count(*) from qc_it_year_expected_task where assessment_year=2026")==0
+                && number("select count(*) from qc_it_year_result where assessment_year=2026")==0)
+            db.update("delete from qc_it_workflow_year where assessment_year=2026 and manifest_sealed_at is null and score_frozen_at is null");
         cleaned=true;
         for(long t:taskIds)if(number("select count(*) from qc_it_task where task_id=?",t)!=0||freezeCount(t)!=0||number("select count(*) from qc_it_workflow_task where task_id=?",t)!=0)cleaned=false;
         if(formId!=null&&number("select count(*) from qc_it_form_def where form_id=?",formId)!=0)cleaned=false;
@@ -157,6 +162,7 @@ public class WorkflowFreezeConcurrencyProbe extends SubmissionVersionProbe {
             if(number("select count(*) from qc_it_workflow_task")!=0||number("select count(*) from qc_it_task_freeze")!=0)
                 throw new IllegalStateException("Existing V2 rows detected; refusing committed-fixture/global-scanner probe");
             areaGuarded=true;scoreBefore=scores();
+            ownYearFence=number("select count(*) from qc_it_workflow_year where assessment_year=2026")==0;
             org=number("select org_id from qc_it_org where org_code='CA011'");filler=number("select user_id from sys_user where login_name='verify_a_filler'");
             workflow=context.getBean(QcWorkflowService.class);mapper=context.getBean(QcWorkflowMapper.class);submissions=context.getBean(IQcSubmissionService.class);
             transactionManager=context.getBean(PlatformTransactionManager.class);prepareClock();user(filler);at("2026-12-05T04:00:00Z");

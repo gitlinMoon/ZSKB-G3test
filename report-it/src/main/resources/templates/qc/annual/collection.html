@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head><th:block th:include="include :: header('年度累计材料')" />
+<style>.annual-card{background:#fff;padding:18px;margin:14px;border-radius:5px}.annual-field{margin:12px 0}.annual-record{border:1px solid #ddd;padding:14px;margin:10px 0;border-radius:4px}.annual-value{white-space:pre-wrap;overflow-wrap:anywhere}.annual-table{overflow:auto}.annual-table table{width:100%;min-width:400px}.annual-table td,.annual-table th{border:1px solid #ddd;padding:5px}.annual-files a{display:inline-block;margin-right:12px}.annual-actions{margin-top:12px}</style>
+</head><body class="gray-bg">
+<div class="annual-card">
+    <h3 th:text="${data.task.orgName+' · '+data.task.itemName}"></h3>
+    <p>全年要求 <strong th:text="${data.collection.requiredCount}"></strong> 条真实业务记录；按业务记录累计，重复上传不增加次数。</p>
+    <p>请如实提报，会抽查证明材料。已完成阶段复核的记录定档，不能撤回、补传或替换；后续可以新增其他记录。</p>
+    <p th:if="${data.canWrite!=true}" th:text="${data.writeUnavailableReason}"></p>
+    <button th:if="${data.canWrite}" type="button" class="btn btn-primary" id="annualAdd">新增一条记录</button>
+</div>
+<div class="annual-card"><h4>已登记记录</h4><div id="annualRecords"></div></div>
+<div class="annual-card" id="annualEditor" style="display:none">
+    <h4 id="annualEditorTitle">新增记录</h4><div id="annualFields"></div>
+    <div class="annual-actions"><button type="button" class="btn btn-success" id="annualSave">保存本条记录</button>
+        <button type="button" class="btn btn-default" id="annualCancel">取消</button></div>
+</div>
+<th:block th:include="include :: footer" />
+<script th:inline="javascript">window.annualMaterialData=[[${data}]];</script>
+<script th:src="@{/qc/js/annual-material.js}"></script>
+</body></html>

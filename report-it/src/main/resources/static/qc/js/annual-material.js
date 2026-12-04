@@ -1,0 +1,123 @@
+(function () {
+    'use strict';
+    var data=window.annualMaterialData;
+    if(!data)return;
+    var schema=JSON.parse(data.formJson||'{}'),editing=null,files={},saving=false,pending=0;
+    function display(v){return v===true?'是':v===false?'否':v==null||v===''?'未填写':typeof v==='object'?JSON.stringify(v):String(v);}
+    function url(path){return ctx.replace(/\/$/,'')+path;}
+    function proofLink(a){return $('<a>').attr({href:url(a.url),target:'_blank',rel:'noopener noreferrer'}).text(a.fileName||'附件');}
+    function showValue(parent,field,values,attachments){
+        var box=$('<div>').addClass('annual-field');$('<strong>').text(field.label||field.key).appendTo(box);
+        var value=values[field.key];
+        if(field.type==='file'||field.type==='photo'){
+            var relevant=(attachments||[]).filter(function(a){return a.fieldKey===field.key;});
+            if(!relevant.length)$('<p>').text('未提交附件').appendTo(box);
+            relevant.forEach(function(a){box.append(' ').append(proofLink(a));});
+        }else if(field.type==='table'){
+            var table=$('<table>'),head=$('<tr>'),body=$('<tbody>');
+            (field.columns||[]).forEach(function(c){$('<th>').text(c).appendTo(head);});
+            $('<thead>').append(head).appendTo(table);
+            (Array.isArray(value)?value:[]).forEach(function(cells){var row=$('<tr>');(field.columns||[]).forEach(function(c,i){$('<td>').text(display(cells[i])).appendTo(row);});body.append(row);});
+            $('<div>').addClass('annual-table').append(table.append(body)).appendTo(box);
+        }else $('<p>').addClass('annual-value').text(display(value)).appendTo(box);
+        parent.append(box);
+    }
+    function renderRecords(){
+        var records=data.records||[];
+        if(!records.length)$('<p>').text('尚未登记业务记录。').appendTo('#annualRecords');
+        records.forEach(function(record,index){
+            var card=$('<div>').addClass('annual-record');
+            var state=record.locked?'已复核定档':record.pendingReview?'待抽验，材料暂时锁定':record.withdrawn?'已撤回':'已登记';
+            $('<h4>').text('记录 '+(index+1)+' · '+state).appendTo(card);
+            var form=JSON.parse(record.formJson||record.formSnapshotJson||'{}'),values=JSON.parse(record.valuesJson||'{}');
+            (form.fields||[]).forEach(function(field){showValue(card,field,values,record.attachments);});
+            if(record.canEdit&&data.canWrite){
+                $('<button>').attr({type:'button'}).addClass('btn btn-info btn-sm').text(record.withdrawn?'重新提交本记录':'编辑本记录').on('click',function(){edit(record);}).appendTo(card);
+                if(!record.withdrawn)$('<button>').attr({type:'button'}).addClass('btn btn-warning btn-sm').text('撤回本记录').on('click',function(){withdraw(record);}).appendTo(card);
+            }
+            card.appendTo('#annualRecords');
+        });
+    }
+    function fileList(target,key){
+        target.empty();(files[key]||[]).forEach(function(a){
+            var item=$('<p>').append(proofLink(a));
+            $('<button>').attr({type:'button'}).addClass('btn btn-link btn-xs').text('移除').on('click',function(){files[key]=files[key].filter(function(v){return v.attId!==a.attId;});fileList(target,key);}).appendTo(item);
+            item.appendTo(target);
+        });
+    }
+    function tableRow(body,field,cells){
+        var row=$('<tr>');(field.columns||[]).forEach(function(c,i){$('<td>').append($('<input>').attr({type:field.column_types&&field.column_types[i]==='date'?'date':'text'}).addClass('form-control').val(cells[i]||'')).appendTo(row);});
+        $('<td>').append($('<button>').attr({type:'button'}).addClass('btn btn-link').text('删除').on('click',function(){row.remove();})).appendTo(row);body.append(row);
+    }
+    function edit(record){
+        if(!data.canWrite||saving||pending)return;
+        editing=record||null;files={};$('#annualFields').empty();
+        var values=record?JSON.parse(record.valuesJson||'{}'):{};
+        (record&&record.attachments||[]).forEach(function(a){if(!files[a.fieldKey])files[a.fieldKey]=[];files[a.fieldKey].push(a);});
+        $('#annualEditorTitle').text(record?'编辑本条未定档记录':'新增一条真实业务记录');
+        (schema.fields||[]).forEach(function(field){
+            var group=$('<div>').addClass('annual-field').data('field',field),value=values[field.key];
+            $('<label>').text((field.label||field.key)+(field.required?' *':'')).appendTo(group);
+            var control;
+            if(field.type==='boolean'){
+                control=$('<select>').append($('<option>').val('').text('请选择')).append($('<option>').val('true').text('是')).append($('<option>').val('false').text('否')).val(value==null?'':String(value));
+            }else if(field.type==='select'){
+                control=$('<select>').append($('<option>').val('').text('请选择'));
+                (field.options||[]).forEach(function(o){var v=typeof o==='object'?o.value:o;control.append($('<option>').val(v).text(typeof o==='object'?o.label:o));});control.val(value==null?'':value);
+            }else if(field.type==='textarea')control=$('<textarea>').attr({rows:3}).val(value||'');
+            else if(field.type==='file'||field.type==='photo'){
+                var list=$('<div>').addClass('annual-files');fileList(list,field.key);
+                control=$('<input>').attr({type:'file',multiple:true});
+                if(field.type==='photo')control.attr('accept','.png,.jpg,.jpeg,.gif,.bmp');
+                control.on('change',function(){Array.from(this.files||[]).forEach(function(file){
+                    pending++;var body=new FormData();body.append('file',file);body.append('fieldKey',field.key);body.append('taskId',data.task.taskId);
+                    $.ajax({url:ctx+'qc/task/upload',type:'post',data:body,processData:false,contentType:false,dataType:'json',
+                        success:function(r){if(r&&r.code===0&&r.attId){if(!files[field.key])files[field.key]=[];files[field.key].push({attId:r.attId,fileName:r.fileName,url:r.url,fieldKey:field.key});fileList(list,field.key);}else $.modal.msgError(r&&r.msg?r.msg:'上传失败');},
+                        error:function(){$.modal.msgError('上传失败，请确认登录和网络状态');},complete:function(){pending--;}});
+                });this.value='';});group.append(control,list);control=null;
+            }else if(field.type==='table'){
+                var table=$('<table>'),head=$('<tr>'),body=$('<tbody>');(field.columns||[]).forEach(function(c){$('<th>').text(c).appendTo(head);});
+                head.append($('<th>').text('操作'));table.append($('<thead>').append(head),body);
+                (Array.isArray(value)&&value.length?value:[[]]).forEach(function(cells){tableRow(body,field,cells);});
+                group.append($('<div>').addClass('annual-table').append(table));
+                group.append($('<button>').attr({type:'button'}).addClass('btn btn-link').text('增加一行').on('click',function(){tableRow(body,field,[]);}));control=null;
+            }else control=$('<input>').attr({type:['number','date'].includes(field.type)?field.type:'text'}).val(value==null?'':value);
+            if(control)group.append(control.addClass('form-control').attr('data-value','1'));
+            if(field.tip)$('<p>').text(field.tip).appendTo(group);
+            $('#annualFields').append(group);
+        });
+        $('#annualEditor').show();
+    }
+    function collect(){
+        var values={},missing=[];
+        $('#annualFields>.annual-field').each(function(){var group=$(this),field=group.data('field'),value;
+            if(field.type==='file'||field.type==='photo')value=(files[field.key]||[]).map(function(a){return a.attId;});
+            else if(field.type==='table'){value=[];group.find('tbody tr').each(function(){var row=[];$(this).find('input').each(function(){row.push(this.value.trim());});if(row.some(function(c){return c!=='';}))value.push(row);});}
+            else{value=group.find('[data-value]').val();if(typeof value==='string')value=value.trim();if(field.type==='boolean')value=value===''?null:value==='true';}
+            if(field.required&&(value==null||value===''||(Array.isArray(value)&&value.length===0)))missing.push(field.label||field.key);
+            if(value!=null&&value!=='')values[field.key]=value;
+        });return {values:values,missing:missing};
+    }
+    function save(){
+        if(!data.canWrite||saving)return;if(pending){$.modal.msgWarning('附件上传中，请稍候');return;}
+        var result=collect();if(result.missing.length){$.modal.msgWarning('请补全：'+result.missing.join('、'));return;}
+        saving=true;$('#annualSave').prop('disabled',true);
+        $.ajax({url:ctx+'qc/annual/record',type:'post',contentType:'application/json',dataType:'json',
+            data:JSON.stringify({collectionTaskId:data.task.taskId,recordId:editing?editing.recordId:null,recordRevision:editing?editing.recordRevision:null,
+                collectionRevision:data.task.rowRevision,requestKey:data.requestKey,valuesJson:JSON.stringify(result.values)}),
+            success:function(r){if(r&&r.code===0)window.location.reload();else $.modal.msgError(r&&r.msg?r.msg:'保存失败，请刷新后重试');},
+            error:function(){$.modal.msgError('请求失败，已填写内容保留，请确认网络后重试');},
+            complete:function(){saving=false;$('#annualSave').prop('disabled',false);}});
+    }
+    function withdraw(record){
+        if(!record.canEdit||!data.canWrite||saving)return;
+        $.modal.confirm('撤回本条记录？原材料和历史仍会保留。',function(){
+            saving=true;$.ajax({url:ctx+'qc/annual/record/withdraw',type:'post',contentType:'application/json',dataType:'json',
+                data:JSON.stringify({collectionTaskId:data.task.taskId,recordId:record.recordId,recordRevision:record.recordRevision}),
+                success:function(r){if(r&&r.code===0)window.location.reload();else $.modal.msgError(r&&r.msg?r.msg:'撤回失败');},
+                error:function(){$.modal.msgError('撤回失败，请确认网络后重试');},complete:function(){saving=false;}});
+        });
+    }
+    $('#annualAdd').on('click',function(){edit(null);});$('#annualSave').on('click',save);
+    $('#annualCancel').on('click',function(){if(!saving&&!pending)$('#annualEditor').hide();});renderRecords();
+}());

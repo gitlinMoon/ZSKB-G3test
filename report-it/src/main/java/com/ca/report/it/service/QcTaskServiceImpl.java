@@ -18,6 +18,8 @@ public class QcTaskServiceImpl implements IQcTaskService
     @Autowired
     private QcScopeService scopeService;
     @Autowired private QcSubmissionPolicy submissionPolicy;
+    @Autowired private QcWorkflowService workflows;
+    @Autowired private QcAnnualMaterialService annualMaterials;
 
     @Override
     public List<QcTask> selectTaskList(QcTask query)
@@ -39,6 +41,17 @@ public class QcTaskServiceImpl implements IQcTaskService
     {
         for (QcTask task : tasks)
         {
+            var workflow=workflows.window(task.getTaskId());
+            if(workflow!=null && "ANNUAL_COUNT".equals(workflow.getScoringMode()))
+            {
+                task.setCanSubmit(false);task.setCanWithdraw(false);
+                if("FINAL".equals(workflow.getAssessmentPhase()))
+                {
+                    try{annualMaterials.checkCollectionWrite(task.getTaskId());task.setCanSubmit(true);}
+                    catch(com.ruoyi.common.exception.ServiceException e){task.setCanSubmit(false);}
+                }
+                continue;
+            }
             var latest = task.getSubId() == null ? null : new com.ca.report.it.domain.QcSubmission();
             if (latest != null) { latest.setStatus(task.getSubStatus()); }
             try { scopeService.checkTaskWriteAccess(task); submissionPolicy.checkSubmit(task, latest); task.setCanSubmit(true); }

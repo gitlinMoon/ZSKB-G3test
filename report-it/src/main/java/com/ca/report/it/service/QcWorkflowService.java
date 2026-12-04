@@ -30,6 +30,8 @@ public class QcWorkflowService
     @Autowired private QcFormDefMapper formMapper;
     @Autowired private QcItemMapper itemMapper;
     @Autowired private PlatformTransactionManager transactionManager;
+    @Autowired private QcAnnualMaterialService annualMaterials;
+    @Autowired private QcYearService yearService;
     @Autowired(required = false) private Clock clock = Clock.systemUTC();
 
     public QcWorkflowTask window(Long taskId)
@@ -63,14 +65,41 @@ public class QcWorkflowService
     /** Internal registration for new jobs/configuration services; no public controller endpoint. */
     @Transactional
     public void register(QcWorkflowTask workflow)
+    { registerInternal(workflow, false); }
+
+    /** Creates the continuous collection and its final check atomically; no implicit annual rules. */
+    @Transactional
+    public void registerAnnual(QcWorkflowTask workflow, int requiredCount, java.math.BigDecimal missingPer,
+                               String recordRuleJson, String eventDateField)
+    {
+        if (workflow == null) { throw new ServiceException("年度任务配置不能为空"); }
+        workflow.setScoringMode("ANNUAL_COUNT");
+        workflow.setAssessmentPhase("FINAL");
+        workflow.setCollectionTaskId(workflow.getTaskId());
+        registerInternal(workflow, true);
+        annualMaterials.registerCollection(workflow, requiredCount, missingPer, recordRuleJson, eventDateField);
+    }
+
+    private void registerInternal(QcWorkflowTask workflow, boolean annualFinal)
     {
         if (workflow == null || workflow.getTaskId() == null || workflow.getTaskId() <= 0)
         { throw new ServiceException("请选择有效任务"); }
         if (workflow.getPolicyVersion() == null) { workflow.setPolicyVersion("V2"); }
         if (!"V2".equals(workflow.getPolicyVersion())) { throw new ServiceException("当前初判政策版本无效"); }
+        if (workflow.getAssessmentYear() == null || workflow.getAssessmentYear() < 2000 || workflow.getAssessmentYear() > 9999)
+        { throw new ServiceException("考核年度无效"); }
+        yearService.lockForRegistration(workflow.getAssessmentYear());
+        boolean annual = "ANNUAL_COUNT".equals(workflow.getScoringMode());
+        if ((!annual && (!"BATCH".equals(workflow.getScoringMode()) || !"BATCH".equals(workflow.getAssessmentPhase())
+                || workflow.getCollectionTaskId() != null))
+                || (annual && (!java.util.Set.of("STAGE","FINAL").contains(workflow.getAssessmentPhase())
+                || workflow.getCollectionTaskId() == null || ("FINAL".equals(workflow.getAssessmentPhase()) && !annualFinal))))
+        { throw new ServiceException("计分模式或阶段配置不一致；年度收口请使用完整年度配置入口"); }
         QcWorkflowWindow dates = timeWindow(workflow);
         // Cohort first: registration and whole-pool sealing share this lock ordering.
         samplingService.lockForRegistration(workflow.getPolicyVersion(), Date.from(dates.getFinalEndExclusive()));
+        QcTask anchor = null;
+        if (annual && !annualFinal) { anchor = taskMapper.selectTaskForUpdate(workflow.getCollectionTaskId()); }
         QcTask task = taskMapper.selectTaskForUpdate(workflow.getTaskId());
         if (task == null) { throw new ServiceException("任务不存在"); }
         if (lockedWindow(task.getTaskId()) != null) { throw new ServiceException("任务已配置新流程，不能重复注册或静默修改"); }
@@ -88,6 +117,17 @@ public class QcWorkflowService
         try { year = Integer.parseInt(task.getPeriodKey().substring(0, 4)); }
         catch (RuntimeException e) { throw new ServiceException("任务考核年度无效"); }
         if (!Objects.equals(workflow.getAssessmentYear(), year)) { throw new ServiceException("任务考核年度不一致"); }
+        if (annual && !annualFinal)
+        {
+            QcWorkflowTask finalWindow = workflowMapper.selectWorkflowForUpdate(workflow.getCollectionTaskId());
+            if (anchor == null || finalWindow == null || !"ANNUAL_COUNT".equals(finalWindow.getScoringMode())
+                    || !"FINAL".equals(finalWindow.getAssessmentPhase())
+                    || !Objects.equals(task.getOrgId(),anchor.getOrgId()) || !Objects.equals(task.getItemId(),anchor.getItemId())
+                    || !Objects.equals(workflow.getAssessmentYear(),finalWindow.getAssessmentYear())
+                    || !Objects.equals(task.getFormId(),anchor.getFormId())
+                    || !Date.from(dates.getFinalEndExclusive()).before(finalWindow.getFinalEndAt()))
+            { throw new ServiceException("阶段任务须关联同机构同事项同年度收口，且阶段截止早于收口"); }
+        }
         if (workflow.getWorkflowVersion() != null && workflow.getWorkflowVersion() != 2)
         { throw new ServiceException("流程版本无效"); }
         QcInitialScoring.evaluate(workflow.getInitialRuleJson(), workflow.getFullScoreSnapshot(), null, false);
@@ -129,6 +169,8 @@ public class QcWorkflowService
     {
         QcWorkflowTask workflow = lockedWindow(task.getTaskId());
         if (workflow == null) { throw new ServiceException("任务尚未配置新流程"); }
+        if ("ANNUAL_COUNT".equals(workflow.getScoringMode()))
+        { throw new ServiceException("年度累计材料请从年度记录入口逐条登记，不能覆盖整项材料"); }
         checkWritable(task, workflow);
         if (latest != null && !java.util.Set.of("已提交", "已撤回").contains(latest.getStatus()))
         { throw new ServiceException("材料状态与新流程不一致，请联系维护人员"); }
@@ -138,6 +180,8 @@ public class QcWorkflowService
     {
         QcWorkflowTask workflow = lockedWindow(task.getTaskId());
         if (workflow == null) { throw new ServiceException("任务尚未配置新流程"); }
+        if ("ANNUAL_COUNT".equals(workflow.getScoringMode()))
+        { throw new ServiceException("年度累计材料请逐条操作，不能整项撤回已归档记录"); }
         checkWritable(task, workflow);
         if (latest == null || !"已提交".equals(latest.getStatus())) { throw new ServiceException("没有可撤回的当前材料"); }
     }
@@ -156,6 +200,14 @@ public class QcWorkflowService
     @Transactional
     public QcTaskFreeze freeze(Long taskId)
     {
+        QcWorkflowTask hint = window(taskId);
+        if (hint != null)
+        {
+            yearService.lockForMaterialWrite(hint.getAssessmentYear());
+            if ("ANNUAL_COUNT".equals(hint.getScoringMode()) && hint.getCollectionTaskId() != null
+                    && !taskId.equals(hint.getCollectionTaskId()))
+            { taskMapper.selectTaskForUpdate(hint.getCollectionTaskId()); }
+        }
         QcTask task = taskMapper.selectTaskForUpdate(taskId);
         if (task == null) { throw new ServiceException("任务不存在"); }
         QcWorkflowTask workflow = lockedWindow(taskId);
@@ -165,6 +217,8 @@ public class QcWorkflowService
         Instant now = clock.instant();
         if (timeWindow(workflow).stateAt(now) != QcWorkflowWindow.State.CLOSED)
         { throw new ServiceException("最终提交窗口尚未结束，不能提前冻结"); }
+        if ("ANNUAL_COUNT".equals(workflow.getScoringMode()))
+        { return annualMaterials.freezeAnnual(task,workflow); }
         QcSubmission latest = submissionMapper.selectLatestForUpdate(taskId);
         boolean present = latest != null && "已提交".equals(latest.getStatus());
         if (latest != null && !present && !"已撤回".equals(latest.getStatus()))

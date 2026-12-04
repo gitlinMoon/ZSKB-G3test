@@ -30,6 +30,9 @@ public class QcSampleReviewService
     @Autowired private QcWorkflowMapper workflows;
     @Autowired private QcTaskMapper tasks;
     @Autowired private QcAttachmentMapper attachments;
+    @Autowired private QcAnnualMaterialMapper annualMaterials;
+    @Autowired private QcAnnualRecordVerdictMapper annualVerdicts;
+    @Autowired private QcAnnualResultResolver annualResults;
     @Autowired(required=false) private Clock clock=Clock.systemUTC();
 
     private Long actor()
@@ -102,6 +105,13 @@ public class QcSampleReviewService
             row.put("status",row.get("reviewStatus"));
             row.put("periodLabel",QcPeriodLabels.label(Objects.toString(row.get("periodKey"),"")));
             row.put("statusLabel","COMPLETED".equals(row.get("status"))?"已复核":"待复核");
+            if("ANNUAL_COUNT".equals(row.get("scoringMode")) && "COMPLETED".equals(row.get("status")))
+            {
+                var config=workflows.selectWorkflow(number(row.get("taskId")));
+                var frozen=verdicts.selectFreezeById(number(row.get("freezeId")));
+                row.put("verdictDeduct",row.get("effectiveDeduct"));
+                row.put("effectiveDeduct",annualResults.resolve(frozen,config).get("effectiveDeduct"));
+            }
         }
         return rows;
     }
@@ -158,6 +168,9 @@ public class QcSampleReviewService
         data.put("formJson",frozen.getFormSnapshotJson());
         data.put("valuesJson",frozen.getValuesSnapshotJson()==null?"{}":frozen.getValuesSnapshotJson());
         data.put("initialDetailJson",frozen.getInitialDetailJson());
+        boolean annual = "ANNUAL_COUNT".equals(workflow.getScoringMode());
+        data.put("annual",annual);
+        data.put("annualPhase",workflow.getAssessmentPhase());
         data.put("periodLabel",QcPeriodLabels.label(task.getPeriodKey()));
         data.put("historical",historical);data.put("scoreFrozen",scoreFrozen);
         data.put("canDecide",!historical && !scoreFrozen);
@@ -172,6 +185,34 @@ public class QcSampleReviewService
             file.put("previewUrl",QcAttachmentPreview.supportsName(a.getFileName())?url+"/preview":null);files.add(file);
         }
         data.put("attachments",files);
+        if (annual)
+        {
+            List<Map<String,Object>> recordViews=new ArrayList<>();
+            for (var raw : annualMaterials.selectSnapshotRecords(frozen.getFreezeId()))
+            {
+                Map<String,Object> record=new HashMap<>(raw);
+                Long recordId=number(raw.get("recordId")),subId=number(raw.get("subId"));
+                var effective=annualVerdicts.selectEffectiveRecord(recordId,subId);
+                Long source=effective==null?null:number(effective.get("reviewTaskId"));
+                record.put("inherited",source!=null && !source.equals(review.getReviewTaskId()));
+                record.put("canReview",!historical && !scoreFrozen && (source==null || source.equals(review.getReviewTaskId())));
+                record.put("effectiveDeduct",effective==null?raw.get("initialDeduct"):effective.get("recordDeduct"));
+                record.put("priorVerdict",effective);
+                List<Map<String,Object>> recordFiles=new ArrayList<>();
+                for (var a:attachments.selectAttachmentsByBiz("submission",subId))
+                {
+                    String url="/qc/review/task/"+review.getReviewTaskId()+"/freeze/"+frozen.getFreezeId()+"/att/"+a.getAttId();
+                    Map<String,Object> file=new HashMap<>();file.put("attId",a.getAttId());file.put("fieldKey",a.getFieldKey());
+                    file.put("fileName",a.getFileName());file.put("url",url);
+                    file.put("previewUrl",QcAttachmentPreview.supportsName(a.getFileName())?url+"/preview":null);
+                    recordFiles.add(file);
+                }
+                record.put("attachments",recordFiles);recordViews.add(record);
+            }
+            data.put("annualRecords",recordViews);
+            data.put("annualCollection",annualMaterials.selectCollection(workflow.getCollectionTaskId()));
+            data.put("annualResult",annualResults.resolve(frozen,workflow));
+        }
         var previous=historical?List.<Map<String,Object>>of():verdicts.selectHistory(currentTask.getOrgId(),currentTask.getItemId(),currentWindow.getFinalEndAt());
         for(var row:previous)row.put("periodLabel",QcPeriodLabels.label(Objects.toString(row.get("periodKey"),"")));
         data.put("history",previous);
@@ -183,6 +224,22 @@ public class QcSampleReviewService
     {
         QcSampleReviewTask review=owned(reviewTaskId,false);
         QcTaskFreeze frozen=allowedFreeze(review,freezeId);
+        var workflow=workflows.selectWorkflow(frozen.getTaskId());
+        if (workflow!=null && "ANNUAL_COUNT".equals(workflow.getScoringMode()))
+        {
+            for (var record:annualMaterials.selectSnapshotRecords(frozen.getFreezeId()))
+            {
+                for (var attachment:attachments.selectAttachmentsByBiz("submission",number(record.get("subId"))))
+                {
+                    if (Objects.equals(attachment.getAttId(),attId) && Objects.equals(attachment.getTaskId(),workflow.getCollectionTaskId()))
+                    {
+                        attachment.setFilePath(StringUtils.replaceOnce(attachment.getFilePath(),Constants.RESOURCE_PREFIX,RuoYiConfig.getProfile()));
+                        return attachment;
+                    }
+                }
+            }
+            throw new UnauthorizedException("附件不属于本次年度材料快照");
+        }
         QcAttachment attachment=attachments.selectAttachmentsByBiz("submission",frozen.getFrozenSubId()).stream()
                 .filter(a->Objects.equals(a.getAttId(),attId) && Objects.equals(a.getTaskId(),frozen.getTaskId()))
                 .findFirst().orElseThrow(()->new UnauthorizedException("附件不属于获授权的冻结材料"));
@@ -204,6 +261,8 @@ public class QcSampleReviewService
         QcTaskFreeze frozen=requiredFreeze(found.getFreezeId());
         QcWorkflowTask config=workflows.selectWorkflow(frozen.getTaskId());
         if(config==null)throw new ServiceException("复核任务配置缺失");
+        if ("ANNUAL_COUNT".equals(config.getScoringMode()))
+        { throw new ServiceException("年度累计材料须逐条裁定，不得覆盖已复核记录的结论"); }
         // Lock order: assessment year -> review task. All future year sealing must use this fence.
         verdicts.ensureYear(config.getAssessmentYear());
         Map<String,Object> year=verdicts.lockYear(config.getAssessmentYear());
@@ -245,10 +304,122 @@ public class QcSampleReviewService
         // The freeze and legacy annual score remain immutable. New annual aggregation consumes this effective total.
     }
 
+    /** New annual decisions address real record IDs; inherited material cannot be re-adjudicated here. */
+    @Transactional
+    public void decideAnnual(Long reviewTaskId,List<Map<String,Object>> recordDecisions,String comment,
+                             String correctionReason,Long rowRevision,String requestKey)
+    {
+        QcSampleReviewTask found=owned(reviewTaskId,false);
+        QcTaskFreeze frozen=requiredFreeze(found.getFreezeId());
+        QcWorkflowTask config=workflows.selectWorkflow(frozen.getTaskId());
+        if(config==null || !"ANNUAL_COUNT".equals(config.getScoringMode()))
+        { throw new ServiceException("该任务不是年度累计复核"); }
+        var frozenRule=JSON.parseObject(frozen.getRuleSnapshotJson());
+        if(frozenRule==null || frozenRule.getInteger("requiredCount")==null || frozenRule.getBigDecimal("missingPerRecord")==null
+                || frozenRule.getBigDecimal("fullScore")==null || !Set.of("STAGE","FINAL").contains(frozenRule.getString("phase")))
+        { throw new ServiceException("年度计分规则快照不完整"); }
+        BigDecimal frozenFullScore=frozenRule.getBigDecimal("fullScore");
+        if(requestKey==null || !requestKey.matches("[A-Za-z0-9_-]{16,64}") || rowRevision==null || rowRevision<0)
+        { throw new ServiceException("复核请求或版本参数无效，请刷新后重试"); }
+        comment=text(comment,"备注",1000);correctionReason=text(correctionReason,"更正原因",1000);
+        if(recordDecisions==null)throw new ServiceException("请提供本轮需复核记录的裁定");
+        TreeMap<Long,Map<String,Object>> requested=new TreeMap<>();
+        for(var raw:recordDecisions)
+        {
+            if(raw==null)throw new ServiceException("记录裁定不能为空");
+            Long recordId=number(raw.get("recordId")),subId=number(raw.get("subId"));
+            if(recordId<=0 || subId<=0 || requested.containsKey(recordId))throw new ServiceException("记录裁定编号无效或重复");
+            String conclusion=Objects.toString(raw.get("conclusion"),"扣分");
+            if(!Set.of("通过","扣分").contains(conclusion))throw new ServiceException("记录复核结论无效");
+            BigDecimal amount=null;
+            if(!"通过".equals(conclusion))
+            {
+                try { amount=new BigDecimal(String.valueOf(raw.get("totalDeduct"))); }
+                catch(RuntimeException e){throw new ServiceException("记录最终扣分格式无效");}
+                if(amount.signum()<0 || amount.stripTrailingZeros().scale()>2 || amount.compareTo(frozenFullScore)>0)
+                { throw new ServiceException("每条记录扣分须在0与事项满分之间，最多两位小数"); }
+            }
+            String reason=text(raw.get("deductReason")==null?null:String.valueOf(raw.get("deductReason")),"记录裁定理由",1000);
+            if("扣分".equals(conclusion) && reason==null)throw new ServiceException("调整记录扣分必须说明理由");
+            Map<String,Object> normalized=new LinkedHashMap<>();normalized.put("recordId",recordId);normalized.put("subId",subId);
+            normalized.put("conclusion",conclusion);normalized.put("totalDeduct",amount==null?null:amount.stripTrailingZeros().toPlainString());
+            normalized.put("deductReason",reason);requested.put(recordId,normalized);
+        }
+        String requestHash=hash(JSONArray.of(reviewTaskId,new ArrayList<>(requested.values()),comment,correctionReason).toJSONString());
+        // Same year fence as batch verdicts, followed by collection before review and record locks.
+        verdicts.ensureYear(config.getAssessmentYear());var year=verdicts.lockYear(config.getAssessmentYear());
+        tasks.selectTaskForUpdate(config.getCollectionTaskId());
+        QcSampleReviewTask review=owned(reviewTaskId,true);
+        if(!Objects.equals(found.getFreezeId(),review.getFreezeId()))throw new ServiceException("复核材料已变化，请刷新");
+        var replay=verdicts.selectRequest(reviewTaskId,requestKey);
+        if(replay!=null)
+        {
+            if(ShiroUtils.getUserId().equals(((Number)replay.get("reviewerId")).longValue()) && requestHash.equals(replay.get("requestHash")))return;
+            throw new ServiceException("该复核请求标识已用于其他内容，请刷新后操作");
+        }
+        if(year==null || year.get("scoreFrozenAt")!=null)throw new ServiceException("本年度分数已冻结，不能更改裁定");
+        if(!rowRevision.equals(review.getRowRevision()))throw new ServiceException("裁定结果已变化，请刷新后操作");
+        if(!Set.of("PENDING","COMPLETED").contains(review.getStatus()))throw new ServiceException("该复核任务尚未分派");
+        if("COMPLETED".equals(review.getStatus()) && correctionReason==null)throw new ServiceException("修改已完成的裁定须填写更正原因");
+        var rows=annualMaterials.selectSnapshotRecords(frozen.getFreezeId());
+        Set<Long> expected=new HashSet<>();List<Map<String,Object>> lines=new ArrayList<>();
+        BigDecimal quality=BigDecimal.ZERO;
+        for(var snapshot:rows)
+        {
+            Long recordId=number(snapshot.get("recordId")),subId=number(snapshot.get("subId"));
+            var record=annualMaterials.selectRecordForUpdate(recordId);
+            if(record==null || !Objects.equals(record.getCollectionTaskId(),config.getCollectionTaskId()))
+            { throw new ServiceException("年度记录关联不完整"); }
+            var prior=annualVerdicts.selectEffectiveRecordForUpdate(recordId,subId);
+            if(prior!=null && !reviewTaskId.equals(number(prior.get("reviewTaskId"))))
+            {
+                quality=quality.add(new BigDecimal(String.valueOf(prior.get("recordDeduct"))));
+                continue;
+            }
+            expected.add(recordId);var decision=requested.get(recordId);
+            if(decision==null || !subId.equals(number(decision.get("subId"))))
+            { throw new ServiceException("请逐条裁定本轮新增或未复核记录，不得改动继承的旧记录"); }
+            if(!Objects.equals(record.getLatestSubId(),subId) || Boolean.TRUE.equals(record.getWithdrawn()))
+            { throw new ServiceException("记录已有不同有效版本，不能裁定旧材料"); }
+            if(record.getLockedReviewTaskId()!=null && !record.getLockedReviewTaskId().equals(reviewTaskId))
+            { throw new ServiceException("该记录已经由其他复核任务定档，不能重复裁定"); }
+            BigDecimal initial=new BigDecimal(String.valueOf(snapshot.get("initialDeduct")));
+            BigDecimal amount="通过".equals(decision.get("conclusion"))?initial:new BigDecimal(String.valueOf(decision.get("totalDeduct")));
+            if(amount.compareTo(initial)<0 && correctionReason==null)throw new ServiceException("降低记录初判扣分必须说明更正原因");
+            Map<String,Object> line=new HashMap<>();line.put("recordId",recordId);line.put("subId",subId);
+            line.put("recordDeduct",amount);line.put("reason",decision.get("deductReason"));lines.add(line);quality=quality.add(amount);
+        }
+        if(!expected.equals(requested.keySet()))throw new ServiceException("不能重复裁定继承的已审记录或传入其他记录");
+        BigDecimal missing="FINAL".equals(frozenRule.getString("phase"))
+                ?frozenRule.getBigDecimal("missingPerRecord").multiply(BigDecimal.valueOf(Math.max(0,frozenRule.getIntValue("requiredCount")-rows.size()))):BigDecimal.ZERO;
+        BigDecimal total=quality.add(missing).min(frozenFullScore);
+        Map<String,Object> verdict=new HashMap<>();verdict.put("reviewTaskId",reviewTaskId);verdict.put("reviewerId",ShiroUtils.getUserId());
+        verdict.put("rowRevision",rowRevision);verdict.put("nextRevision",Math.addExact(rowRevision,1L));
+        verdict.put("conclusion","逐条复核");verdict.put("totalDeduct",total);verdict.put("deductReason","逐条材料裁定；已审结论继承，缺量按收口计算");
+        verdict.put("comment",comment);verdict.put("correctionReason",correctionReason);verdict.put("requestKey",requestKey);
+        verdict.put("requestHash",requestHash);verdict.put("previousVerdictId",review.getEffectiveVerdictId());
+        Date now=Date.from(clock.instant());verdict.put("createdAt",now);
+        if(verdicts.insertVerdict(verdict)!=1)throw new ServiceException("年度裁定保存失败");
+        for(var line:lines)
+        {
+            line.put("verdictId",verdict.get("verdictId"));
+            if(annualVerdicts.insertLine(line)!=1)throw new ServiceException("记录裁定保存失败");
+            var record=annualMaterials.selectRecordForUpdate(number(line.get("recordId")));
+            if(record.getLockedReviewTaskId()==null && annualMaterials.lockRecord(record.getRecordId(),number(line.get("subId")),reviewTaskId,now)!=1)
+            { throw new ServiceException("记录定档失败，请刷新后重试"); }
+        }
+        if(verdicts.applyVerdict(verdict)!=1)throw new ServiceException("年度裁定状态已变化，请刷新");
+    }
+
     private static String text(String value,String name,int max)
     {
         if(value==null || value.isBlank())return null;
         value=value.trim();if(value.length()>max)throw new ServiceException(name+"不能超过"+max+"字");return value;
+    }
+    private static Long number(Object value)
+    {
+        try { return new BigDecimal(String.valueOf(value)).longValueExact(); }
+        catch (RuntimeException e) { throw new ServiceException("年度记录或版本编号无效"); }
     }
     private static String hash(String value)
     {

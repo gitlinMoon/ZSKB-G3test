@@ -88,6 +88,9 @@ public class QcSamplingService
     {
         if (finalEndAt == null || finalEndAt.getTime() > clock.millis())
         { throw new ServiceException("最终提交窗口尚未结束，不能提前抽样"); }
+        // Reviewer/user locks precede cohort locks. Annual work holds year before cohort,
+        // while a reviewer holds user before year; taking user after cohort would close a cycle.
+        List<Long> reviewers = samplingMapper.selectActiveReviewerIdsForUpdate();
         QcSampleBatch batch = lockBatch(policyVersion, finalEndAt);
         if ("SEALED".equals(batch.getStatus())) { return batch; }
         if (!"OPEN".equals(batch.getStatus())) { throw new ServiceException("抽样批次状态异常"); }
@@ -140,7 +143,6 @@ public class QcSamplingService
         batch.setSealedAt(now);
 
         // Same ordered user locks as retry assignment; pending load is read after obtaining them.
-        List<Long> reviewers = samplingMapper.selectActiveReviewerIdsForUpdate();
         Map<Long,Integer> loads = pendingLoads(reviewers);
         for (QcSampleMember member : members)
         {

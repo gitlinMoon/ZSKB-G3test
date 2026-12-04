@@ -23,6 +23,9 @@ public class QcWorkflowTask implements Serializable
     private String initialRuleJson;
     private BigDecimal fullScoreSnapshot;
     private Date createdAt;
+    private String scoringMode = "BATCH";
+    private String assessmentPhase = "BATCH";
+    private Long collectionTaskId;
 
     public Long getTaskId() { return taskId; }
     public void setTaskId(Long value) { this.taskId = value; }
@@ -52,4 +55,10 @@ public class QcWorkflowTask implements Serializable
     public void setFullScoreSnapshot(BigDecimal value) { this.fullScoreSnapshot = value; }
     public Date getCreatedAt() { return createdAt; }
     public void setCreatedAt(Date value) { this.createdAt = value; }
+    public String getScoringMode() { return scoringMode; }
+    public void setScoringMode(String value) { scoringMode = value; }
+    public String getAssessmentPhase() { return assessmentPhase; }
+    public void setAssessmentPhase(String value) { assessmentPhase = value; }
+    public Long getCollectionTaskId() { return collectionTaskId; }
+    public void setCollectionTaskId(Long value) { collectionTaskId = value; }
 }

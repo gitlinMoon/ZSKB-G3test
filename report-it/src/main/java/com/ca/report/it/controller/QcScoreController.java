@@ -32,6 +32,18 @@ public class QcScoreController extends BaseController
     @Autowired
     private QcScoreBoardService scoreBoardService;
     @Autowired private com.ca.report.it.service.QcScopeService scope;
+    @Autowired private com.ca.report.it.service.QcYearService years;
+
+    @GetMapping("/workflow")
+    public String workflowScore(@RequestParam(required=false) Integer year,@RequestParam(required=false) Long orgId,ModelMap model)
+    {
+        model.addAttribute("data",years.summary(year==null?LocalDate.now().getYear():year,orgId));
+        return prefix+"/workflow";
+    }
+
+    @GetMapping("/workflow/summary") @ResponseBody
+    public AjaxResult workflowSummary(@RequestParam(required=false) Integer year,@RequestParam(required=false) Long orgId)
+    { return AjaxResult.success(years.summary(year==null?LocalDate.now().getYear():year,orgId)); }
 
     @GetMapping
     public String score(@RequestParam(value = "year", required = false) Integer year, ModelMap model)

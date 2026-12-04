@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcAnnualMaterialMapper">
+ <resultMap id="Collection" type="com.ca.report.it.domain.QcAnnualCollection">
+  <id property="collectionTaskId" column="collection_task_id"/><result property="orgId" column="org_id"/><result property="itemId" column="item_id"/>
+  <result property="assessmentYear" column="assessment_year"/><result property="requiredCount" column="required_count"/>
+  <result property="missingPerRecord" column="missing_per_record"/><result property="recordRuleJson" column="record_rule_json"/><result property="eventDateField" column="event_date_field"/>
+ </resultMap>
+ <resultMap id="Record" type="com.ca.report.it.domain.QcAnnualRecord">
+  <id property="recordId" column="record_id"/><result property="collectionTaskId" column="collection_task_id"/>
+  <result property="latestSubId" column="latest_sub_id"/><result property="withdrawn" column="withdrawn"/><result property="recordRevision" column="record_revision"/>
+  <result property="lockedSubId" column="locked_sub_id"/><result property="lockedReviewTaskId" column="locked_review_task_id"/><result property="lockedAt" column="locked_at"/>
+ </resultMap>
+ <select id="selectCollection" resultMap="Collection">select * from qc_it_annual_collection where collection_task_id=#{collectionTaskId}</select>
+ <select id="selectCollectionForUpdate" resultMap="Collection">select * from qc_it_annual_collection where collection_task_id=#{collectionTaskId} for update</select>
+ <insert id="insertCollection" parameterType="com.ca.report.it.domain.QcAnnualCollection">
+  insert into qc_it_annual_collection(collection_task_id,org_id,item_id,assessment_year,required_count,missing_per_record,record_rule_json,event_date_field)
+  values(#{collectionTaskId},#{orgId},#{itemId},#{assessmentYear},#{requiredCount},#{missingPerRecord},#{recordRuleJson},#{eventDateField})
+ </insert>
+ <select id="selectRecord" resultMap="Record">select * from qc_it_annual_record where record_id=#{recordId}</select>
+ <select id="selectRecordForUpdate" resultMap="Record">select * from qc_it_annual_record where record_id=#{recordId} for update</select>
+ <select id="selectRecordBySubmission" resultMap="Record">
+  select r.* from qc_it_annual_record r join qc_it_annual_record_event e on e.record_id=r.record_id
+  where e.sub_id=#{subId} and e.action='SUBMIT' order by e.record_revision desc limit 1
+ </select>
+ <sql id="recordRows">
+  r.record_id as recordId,r.collection_task_id as collectionTaskId,r.latest_sub_id as latestSubId,r.withdrawn,
+  r.record_revision as recordRevision,r.locked_sub_id as lockedSubId,r.locked_review_task_id as lockedReviewTaskId,r.locked_at as lockedAt,
+  s.sub_id as subId,s.form_snapshot_json as formSnapshotJson,s.values_json as valuesJson,s.submitted_time as submittedTime,s.submitted_by as submittedBy
+ </sql>
+ <select id="selectRecords" resultType="map">
+  select <include refid="recordRows"/> from qc_it_annual_record r join qc_it_submission s on s.sub_id=r.latest_sub_id
+  where r.collection_task_id=#{collectionTaskId} order by r.record_id
+ </select>
+ <select id="selectRecordIdsForUpdate" resultType="java.lang.Long">
+  select record_id from qc_it_annual_record where collection_task_id=#{collectionTaskId} order by record_id for update
+ </select>
+ <select id="selectLatestEventBeforeForUpdate" resultType="map">
+  select event_id as eventId,record_id as recordId,sub_id as subId,action,effective_at as effectiveAt
+  from qc_it_annual_record_event where record_id=#{recordId} and effective_at &lt; #{endAt}
+  order by effective_at desc,record_revision desc limit 1 for update
+ </select>
+ <select id="selectRecordsAt" resultType="map">
+  select <include refid="recordRows"/> from qc_it_annual_record r
+  join qc_it_annual_record_event e on e.event_id=(select e2.event_id from qc_it_annual_record_event e2
+   where e2.record_id=r.record_id and e2.effective_at &lt; #{endAt} order by e2.effective_at desc,e2.record_revision desc limit 1)
+  join qc_it_submission s on s.sub_id=e.sub_id
+  where r.collection_task_id=#{collectionTaskId} and e.action='SUBMIT' order by r.record_id
+ </select>
+ <insert id="insertRecord" parameterType="com.ca.report.it.domain.QcAnnualRecord" useGeneratedKeys="true" keyProperty="recordId">
+  insert into qc_it_annual_record(collection_task_id,latest_sub_id,withdrawn,record_revision)
+  values(#{collectionTaskId},#{latestSubId},#{withdrawn},#{recordRevision})
+ </insert>
+ <update id="updateRecord" parameterType="com.ca.report.it.domain.QcAnnualRecord">
+  update qc_it_annual_record set latest_sub_id=#{latestSubId},withdrawn=#{withdrawn},record_revision=#{recordRevision}
+  where record_id=#{recordId} and collection_task_id=#{collectionTaskId} and locked_sub_id is null
+ </update>
+ <insert id="insertEvent" parameterType="map">
+  insert into qc_it_annual_record_event(record_id,record_revision,sub_id,action,effective_at,actor_id)
+  values(#{recordId},#{recordRevision},#{subId},#{action},#{effectiveAt},#{actorId})
+ </insert>
+ <sql id="blockingSnapshots">
+  from qc_it_annual_snapshot_record a join qc_it_task_freeze f on f.freeze_id=a.freeze_id
+  join qc_it_workflow_task w on w.task_id=f.task_id
+  left join qc_it_sample_batch b on b.policy_version=w.policy_version and b.final_end_at=w.final_end_at
+  left join qc_it_sample_review_task v on v.freeze_id=a.freeze_id
+  where a.record_id=#{recordId} and a.sub_id=#{subId}
+   and (b.batch_id is null or b.status!='SEALED' or v.status in ('PENDING_ASSIGNMENT','PENDING'))
+ </sql>
+ <select id="selectBlockingSnapshotsForUpdate" resultType="java.lang.Long">
+  select a.freeze_id <include refid="blockingSnapshots"/> order by a.freeze_id for update
+ </select>
+ <select id="countPendingReviewForRecordVersion" resultType="int">select count(*) <include refid="blockingSnapshots"/></select>
+ <select id="countDueUnfrozenStages" resultType="int">
+  select count(*) from qc_it_workflow_task w left join qc_it_task_freeze f on f.task_id=w.task_id
+  where w.scoring_mode='ANNUAL_COUNT' and w.assessment_phase='STAGE' and w.collection_task_id=#{collectionTaskId}
+   and w.final_end_at &lt;= #{now} and f.freeze_id is null
+ </select>
+ <select id="selectSnapshotRecords" resultType="map">
+  select <include refid="recordRows"/>,a.initial_deduct as initialDeduct
+  from qc_it_annual_snapshot_record a join qc_it_annual_record r on r.record_id=a.record_id
+  join qc_it_submission s on s.sub_id=a.sub_id where a.freeze_id=#{freezeId} order by a.record_id
+ </select>
+ <insert id="insertSnapshotRecord" parameterType="map">
+  insert into qc_it_annual_snapshot_record(freeze_id,record_id,sub_id,initial_deduct)
+  values(#{freezeId},#{recordId},#{subId},#{initialDeduct})
+ </insert>
+ <update id="lockRecord">
+  update qc_it_annual_record set locked_sub_id=#{subId},locked_review_task_id=#{reviewTaskId},locked_at=#{now},record_revision=record_revision+1
+  where record_id=#{recordId} and latest_sub_id=#{subId} and withdrawn=0 and locked_sub_id is null
+ </update>
+ <insert id="insertSystemSubmission" parameterType="com.ca.report.it.domain.QcSubmission" useGeneratedKeys="true" keyProperty="subId">
+  insert into qc_it_submission(task_id,version_no,request_key,request_hash,form_version,form_snapshot_json,rule_snapshot_json,values_json,status,submit_source,submitted_by,submitted_time)
+  values(#{taskId},#{versionNo},#{requestKey},#{requestHash},#{formVersion},#{formSnapshotJson},#{ruleSnapshotJson},#{valuesJson},#{status},#{submitSource},#{submittedBy},#{submittedTime})
+ </insert>
+</mapper>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcAnnualRecordVerdictMapper">
+    <sql id="effectiveRecordSql">
+        select l.record_id as recordId,l.sub_id as subId,l.record_deduct as recordDeduct,l.reason,
+               v.verdict_id as verdictId,v.review_task_id as reviewTaskId,v.revision_no as revisionNo,
+               v.reviewer_id as reviewerId,u.user_name as reviewerName,v.created_at as reviewedAt
+        from qc_it_annual_record a
+        join qc_it_sample_review_task r on r.review_task_id=a.locked_review_task_id and r.status='COMPLETED'
+        join qc_it_sample_verdict v on v.verdict_id=r.effective_verdict_id
+        join qc_it_annual_record_verdict l on l.verdict_id=v.verdict_id and l.record_id=a.record_id
+        left join sys_user u on u.user_id=v.reviewer_id
+        where a.record_id=#{recordId} and a.locked_sub_id=#{subId} and l.sub_id=#{subId}
+    </sql>
+    <select id="selectEffectiveRecord" resultType="map"><include refid="effectiveRecordSql"/></select>
+    <!-- Do not join-lock the source reviewer: actor locks user before the year fence. -->
+    <select id="selectEffectiveRecordForUpdate" resultType="map">
+        select l.record_id as recordId,l.sub_id as subId,l.record_deduct as recordDeduct,l.reason,
+               v.verdict_id as verdictId,v.review_task_id as reviewTaskId,v.revision_no as revisionNo,
+               v.reviewer_id as reviewerId,v.created_at as reviewedAt
+        from qc_it_annual_record a
+        join qc_it_sample_review_task r on r.review_task_id=a.locked_review_task_id and r.status='COMPLETED'
+        join qc_it_sample_verdict v on v.verdict_id=r.effective_verdict_id
+        join qc_it_annual_record_verdict l on l.verdict_id=v.verdict_id and l.record_id=a.record_id
+        where a.record_id=#{recordId} and a.locked_sub_id=#{subId} and l.sub_id=#{subId} for update
+    </select>
+    <select id="selectVerdictLines" resultType="map">
+        select record_id as recordId,sub_id as subId,record_deduct as recordDeduct,reason
+        from qc_it_annual_record_verdict where verdict_id=#{verdictId} order by record_id
+    </select>
+    <insert id="insertLine" parameterType="map">
+        insert into qc_it_annual_record_verdict(verdict_id,record_id,sub_id,record_deduct,reason)
+        values(#{verdictId},#{recordId},#{subId},#{recordDeduct},#{reason})
+    </insert>
+</mapper>

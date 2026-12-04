@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head><th:block th:include="include :: header('年度考核结果')" /></head>
+<body class="gray-bg"><div class="wrapper wrapper-content">
+<div class="ibox"><div class="ibox-content">
+    <h3 th:text="${data.year+'年度考核结果'}"></h3>
+    <p th:text="${data.scoreFrozen?'年度结果已封分':'当前为阶段结果，完成全部材料及抽验后自动封分'}"></p>
+    <p th:if="${data.manifestSealed!=true}">本年度考核任务尚未配置完成，暂不显示已确认总分。</p>
+    <ul><li th:each="reason:${data.blockingReasons}" th:text="${reason}"></li></ul>
+    <button class="btn btn-primary" onclick="window.location.reload()">刷新结果</button>
+    <div id="yearResultOrgs"></div>
+</div></div></div>
+<th:block th:include="include :: footer" />
+<script th:inline="javascript">
+window.workflowYearData=[[${data}]];
+(function(){var data=window.workflowYearData;
+    (data.orgs||[]).forEach(function(org){var box=$('<div>').css('margin-top','20px');
+        $('<h4>').text((org.orgCode||'')+' '+(org.orgName||'')).appendTo(box);
+        $('<p>').text('暂计得分 '+org.tentativeScore+' / '+org.fullScore+'；已确认得分 '+org.confirmedScore+' / '+org.confirmedFullScore).appendTo(box);
+        var table=$('<table>').addClass('table table-bordered'),head=$('<tr>'),body=$('<tbody>');
+        ['事项','满分','当前有效扣分','已冻结批次','应考核批次','确认状态'].forEach(function(label){$('<th>').text(label).appendTo(head);});
+        $('<thead>').append(head).appendTo(table);
+        (org.items||[]).forEach(function(item){var row=$('<tr>');[item.itemName,item.fullScore,item.effectiveDeduct,item.frozenScoredTasks,item.expectedScoredTasks,item.confirmed?'已确认':'待完成'].forEach(function(value){$('<td>').text(value==null?'':String(value)).appendTo(row);});body.append(row);});
+        box.append($('<div>').addClass('table-responsive').append(table.append(body))).appendTo('#yearResultOrgs');
+    });
+}());
+</script></body></html>

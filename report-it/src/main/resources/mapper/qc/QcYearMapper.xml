@@ -3,7 +3,8 @@
 <mapper namespace="com.ca.report.it.mapper.QcYearMapper">
     <sql id="yearColumns">assessment_year as year,score_frozen_at as scoreFrozenAt,
         manifest_sealed_at as manifestSealedAt,expected_count as expectedCount,
-        manifest_hash as manifestHash,last_end_at as lastEndAt,plan_json as planJson</sql>
+        manifest_hash as manifestHash,last_end_at as lastEndAt,plan_json as planJson,dynamic_source_enabled as dynamicSourceEnabled</sql>
+    <update id="enableDynamicSources">update qc_it_workflow_year set dynamic_source_enabled=1 where assessment_year=#{year} and score_frozen_at is null</update>
     <!-- Duplicate-key UPDATE takes the write fence directly; INSERT IGNORE leaves shared
          duplicate-key locks that can deadlock when two callers subsequently upgrade to FOR UPDATE. -->
     <insert id="ensureYear">insert into qc_it_workflow_year(assessment_year) values(#{year})

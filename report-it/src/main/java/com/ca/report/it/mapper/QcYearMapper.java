@@ -22,6 +22,7 @@ public interface QcYearMapper
     int sealManifest(Map<String,Object> year);
     int insertResult(Map<String,Object> row);
     int freezeYear(@Param("year") Integer year, @Param("now") Date now);
+    int enableDynamicSources(Integer year);
     List<Map<String,Object>> selectSourceEvidence(@Param("year") Integer year);
     List<Map<String,Object>> selectSourceEvents(Integer year);
     Map<String,Object> selectSourceEvent(Long eventId);

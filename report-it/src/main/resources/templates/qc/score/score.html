@@ -23,7 +23,7 @@
                                 <a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()"><i class="fa fa-refresh"></i>&nbsp;刷新得分</a>
                                 <a class="btn btn-default btn-rounded btn-sm" onclick="$.modal.openTab('年度考核结果',ctx+'qc/score/workflow?year='+$('#yearSel').val())">年度考核结果</a>
 								<a class="btn btn-info btn-rounded btn-sm" onclick="doExport()"><i class="fa fa-download"></i>&nbsp;一键导出</a>
-                                <a th:if="${@qcScopeService.isGroupAdmin()}" class="btn btn-warning btn-rounded btn-sm" onclick="doRefresh()"><i class="fa fa-refresh"></i>&nbsp;重算全部机构台账分</a>
+                                <a th:if="${@qcScopeService.isGroupAdmin() and legacyReadOnly != true}" class="btn btn-warning btn-rounded btn-sm" onclick="doRefresh()"><i class="fa fa-refresh"></i>&nbsp;重算全部机构台账分</a>
 							</li>
 						</ul>
 					</div>

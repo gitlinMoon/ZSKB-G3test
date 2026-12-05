@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcRbMapper">
+ <sql id="cols">task_id as taskId,expected_reports as expectedReports,row_revision as rowRevision,updated_by as updatedBy,updated_at as updatedAt</sql>
+ <select id="baseline" resultType="map">select <include refid="cols"/> from qc_it_rb_baseline where task_id=#{taskId}</select>
+ <select id="lockBaseline" resultType="map">select <include refid="cols"/> from qc_it_rb_baseline where task_id=#{taskId} for update</select>
+ <insert id="insertBaseline">insert into qc_it_rb_baseline(task_id,expected_reports,row_revision,updated_by,updated_at) values(#{taskId},#{expectedReports},#{rowRevision},#{actor},#{acceptedAt})</insert>
+ <update id="updateBaseline">update qc_it_rb_baseline set expected_reports=#{expectedReports},row_revision=#{rowRevision},updated_by=#{actor},updated_at=#{acceptedAt} where task_id=#{taskId} and row_revision=#{previousRevision}</update>
+ <insert id="insertAudit">insert into qc_it_rb_baseline_audit(task_id,row_revision,before_expected_reports,after_expected_reports,actor_id,accepted_at,reason) values(#{taskId},#{rowRevision},#{beforeExpected},#{expectedReports},#{actor},#{acceptedAt},#{reason})</insert>
+ <select id="history" resultType="map">select row_revision as rowRevision,before_expected_reports as beforeExpected,after_expected_reports as expectedReports,actor_id as actorId,accepted_at as acceptedAt,reason from qc_it_rb_baseline_audit where task_id=#{taskId} order by row_revision desc</select>
+</mapper>

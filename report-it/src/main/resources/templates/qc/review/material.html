@@ -12,6 +12,10 @@
     <div id="initialFacts"></div>
 </div>
 <div class="sample-card"><h4>填报内容</h4><div id="sampleMaterial"></div></div>
+<div class="sample-card" th:if="${data['mailReviewUrl'] != null}"><h4>冻结邮件原件</h4><a th:href="${data.mailReviewUrl}">查看原邮件及其附件</a><p>不执行邮件HTML，不自动判断正文或附件内容。</p></div>
+<div class="sample-card" th:if="${data['sourceRecords'] != null}"><h4>本检查批次关联的销毁事件</h4><p th:if="${#lists.isEmpty(data.sourceRecords)}">没有关联的实际销毁事件。</p>
+<div th:each="event:${data.sourceRecords}"><h5 th:text="${'事件 ' + event.eventId}"></h5><p th:text="${'销毁日期：'+event.values.time+'；方式：'+event.values.way}"></p><p th:text="${'执行人：'+event.values.executor+'；监督人：'+event.values.supervisor}"></p><p th:text="${event.values.material_note}"></p><p th:text="${'受理时间：' + event.acceptedAt}"></p><a class="sample-proof" th:each="a:${event.attachments}" th:href="${a.url}" th:text="${a.fileName}"></a></div></div>
+<div class="sample-card" th:if="${data['correctiveContext'] != null}"><h4>整改任务来源</h4><p th:text="${data.correctiveContext.source}"></p><p th:text="${data.correctiveContext.problem}"></p><p th:text="${'下发日：'+data.correctiveContext.issuedOn+'；整改期限：'+data.correctiveContext.due}"></p></div>
 <div class="sample-card" id="annualDeclarationSnapshot" th:if="${data.task.itemCode=='ZHLC' and data['declarationSnapshot']!=null}">
     <h4>冻结时的年度未发生类型声明</h4>
     <p>此声明只用于核验类型覆盖，不是案例，不增加全年5例的已交数量。</p>

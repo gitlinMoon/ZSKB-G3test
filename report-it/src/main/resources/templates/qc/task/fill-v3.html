@@ -186,6 +186,7 @@
 
 <body>
 	<div class="qc-wrap">
+        <section class="qc-card" th:if="${data['correctiveContext'] != null}"><h3>整改任务来源</h3><p th:text="${data.correctiveContext.source}"></p><p th:text="${data.correctiveContext.problem}"></p><p th:text="${'下发日：'+data.correctiveContext.issuedOn+'；整改期限：'+data.correctiveContext.due}"></p></section>
 		<div class="qc-card qc-head" style="position:relative">
 			<h3 id="taskTitle"></h3>
 			<p class="qc-meta" id="taskSubtitle"></p>

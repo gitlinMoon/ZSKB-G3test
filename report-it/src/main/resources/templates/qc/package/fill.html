@@ -15,6 +15,7 @@
       <div class="package-meta" id="packageMeta"></div>
       <p class="text-warning" id="packageUnavailable" style="display:none"></p>
       <p>本页合并处理当前填写人负责的同包事项。各事项分别留存材料和评分，任一事项提交失败时，本次全部不提交。</p>
+      <p th:if="${data['linkedSjxhTaskId'] != null}"><a th:href="@{/qc/sjxh/check/{id}(id=${data['linkedSjxhTaskId']})}">查看本批关联的实时销毁记录</a>：销毁证明从常驻入口逐笔登记，这里无需重复上传。</p>
     </section>
     <div class="alert alert-warning"><strong>请如实提报，会抽查证明材料。</strong> 选“否”、数量为0或材料缺漏，按对应事项规则处理。</div>
     <div class="alert alert-info">提交窗口内可再次提交或撤回，历史版本保留；最终截止后冻结材料并初判，再按批次抽样复核。</div>

@@ -103,6 +103,9 @@ public class QcTaskController extends BaseController
     @GetMapping("/fill/{taskId}")
     public String fill(@PathVariable Long taskId, ModelMap model)
     {
+        var window=workflows.window(taskId);
+        if(window!=null && "MAIL".equals(window.getSourceKind())){scopeService.checkTaskAccess(taskMapper.selectTaskById(taskId));return "redirect:/qc/bf/task/"+taskId;}
+        if(window!=null && "EVENT".equals(window.getSourceKind())){scopeService.checkTaskAccess(taskMapper.selectTaskById(taskId));return "redirect:/qc/sjxh/check/"+taskId;}
         Long annualAnchor=annualMaterials.selectAnchorTaskId(taskId);
         if(annualAnchor!=null)
         {
@@ -120,6 +123,9 @@ public class QcTaskController extends BaseController
     @GetMapping("/view/{taskId}")
     public String view(@PathVariable Long taskId, @RequestParam(required = false) Long subId, ModelMap model)
     {
+        var window=workflows.window(taskId);
+        if(window!=null && "MAIL".equals(window.getSourceKind())){scopeService.checkTaskAccess(taskMapper.selectTaskById(taskId));return "redirect:/qc/bf/task/"+taskId;}
+        if(window!=null && "EVENT".equals(window.getSourceKind())){scopeService.checkTaskAccess(taskMapper.selectTaskById(taskId));return "redirect:/qc/sjxh/check/"+taskId;}
         Long annualAnchor=annualMaterials.selectAnchorTaskId(taskId);
         if(annualAnchor!=null)
         {

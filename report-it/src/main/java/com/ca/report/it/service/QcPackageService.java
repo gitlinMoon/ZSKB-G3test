@@ -30,6 +30,7 @@ public class QcPackageService {
     @Autowired private QcRuleCatalogService catalog;
     @Autowired private IQcSubmissionService submissions;
     @Autowired private QcScopeService scope;
+    @Autowired @org.springframework.context.annotation.Lazy private QcChannelPlanService channels;
     @Autowired(required=false) private Clock clock=Clock.systemUTC();
 
     /** Trusted scheduling API only. No controller exposes membership registration. */
@@ -97,7 +98,9 @@ public class QcPackageService {
         var result=new HashMap<String,Object>();result.put("batch",batch);result.put("anchorTaskId",anchorTaskId);result.put("assigneeId",group.assigneeId());
         result.put("assigneeName",Objects.toString(group.members().get(0).getAssigneeName(),"暂未指定"));result.put("requestKey",UUID.randomUUID().toString());
         result.put("members",views);result.put("canSubmit",canSubmit);result.put("canWithdraw",canWithdraw);result.put("submitUnavailableReason",reason);
-        result.put("history",history(group));return viewDates(result);
+        result.put("history",history(group));
+        if("P4".equals(group.batch().get("packageCode")))result.put("linkedSjxhTaskId",channels.linkedSjxh(number(group.batch().get("orgId"),false),String.valueOf(group.batch().get("periodKey"))));
+        return viewDates(result);
     }
 
     @Transactional(isolation=Isolation.READ_COMMITTED)

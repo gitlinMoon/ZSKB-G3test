@@ -28,7 +28,7 @@ public final class QcScoreComponents
 
     /** Namespace comes from the trusted caller's task or exact annual record/submission identity. */
     public record Contribution(String namespace, String detailJson) { }
-    private record Component(String id, String label, BigDecimal cap, String aggregation) { }
+    private record Component(String id, String label, BigDecimal cap, String aggregation,String zeroDenominatorPolicy) { }
     private record Policy(JSONObject json, BigDecimal itemCap, Map<String,Component> components) { }
     private record Rule(Policy policy, JSONArray missing, JSONArray checks) { }
 
@@ -86,7 +86,7 @@ public final class QcScoreComponents
                     long numerator = count(values.get(check.getString("num")), "报送率分子");
                     long denominator = count(values.get(check.getString("den")), "报送率分母");
                     if (numerator > denominator) { throw invalid("报送率分子不能大于分母"); }
-                    if (denominator == 0 && "WEIGHTED_RATE".equals(component.aggregation()))
+                    if (denominator == 0 && "WEIGHTED_RATE".equals(component.aggregation()) && !"ZERO_RATE".equals(component.zeroDenominatorPolicy()))
                     { throw invalid("加权报送率应报量为0的业务口径尚未确定，不能默认满分或零分"); }
                     BigDecimal points = money(check.get("points"), "报送率分项分值");
                     fact.put("points", rateDeduct(points, numerator, denominator, true));
@@ -278,18 +278,21 @@ public final class QcScoreComponents
         Map<String,Component> components = new TreeMap<>();
         for (Object value : rawComponents)
         {
-            if (!(value instanceof JSONObject component) || !Set.of("id", "label", "cap", "aggregation").containsAll(component.keySet()))
+            if (!(value instanceof JSONObject component) || !Set.of("id", "label", "cap", "aggregation","zeroDenominatorPolicy").containsAll(component.keySet()))
             { throw invalid("分项定义含未定义字段"); }
             String id = identifier(component.get("id"), "分项ID"), label = text(component.get("label"), "分项名称", 200);
             String aggregation = text(component.get("aggregation"), "分项累计方式", 32);
             if (!Set.of("SUM", "WEIGHTED_RATE").contains(aggregation)) { throw invalid("不支持的分项累计方式"); }
+            String zeroPolicy=component.getString("zeroDenominatorPolicy");
+            if(zeroPolicy!=null && (!"WEIGHTED_RATE".equals(aggregation)||!"ZERO_RATE".equals(zeroPolicy)))throw invalid("零应报量政策仅支持已明确的加权零报送率");
             BigDecimal cap = money(component.get("cap"), "分项上限");
-            if (cap.compareTo(itemCap) > 0 || components.putIfAbsent(id, new Component(id, label, cap, aggregation)) != null)
+            if (cap.compareTo(itemCap) > 0 || components.putIfAbsent(id, new Component(id, label, cap, aggregation,zeroPolicy)) != null)
             { throw invalid("分项ID重复或额度大于事项满分"); }
         }
         JSONArray normalized = new JSONArray();
         for (Component component : components.values())
-        { normalized.add(JSONObject.of("id", component.id(), "label", component.label(), "cap", component.cap(), "aggregation", component.aggregation())); }
+        { var row=JSONObject.of("id", component.id(), "label", component.label(), "cap", component.cap(), "aggregation", component.aggregation());
+            if(component.zeroDenominatorPolicy()!=null)row.put("zeroDenominatorPolicy",component.zeroDenominatorPolicy());normalized.add(row); }
         JSONObject snapshot = JSONObject.of("policyId", policyId, "revision", revision, "itemCap", itemCap, "components", normalized);
         if(raw.containsKey("missingRecordComponentId"))
         {
@@ -331,8 +334,8 @@ public final class QcScoreComponents
         {
             long numerator = count(fact.get("numerator"), "加权报送率分子"), denominator = count(fact.get("denominator"), "加权报送率分母");
             if (numerator > denominator) { throw invalid("加权报送率分子不能大于分母"); }
-            if (denominator == 0) { throw invalid("加权报送率应报量为0的业务口径尚未确定"); }
-            BigDecimal expected = rateDeduct(component.cap(), numerator, denominator, false);
+            if (denominator == 0 && !"ZERO_RATE".equals(component.zeroDenominatorPolicy())) { throw invalid("加权报送率应报量为0的业务口径尚未确定"); }
+            BigDecimal expected = rateDeduct(component.cap(), numerator, denominator, "ZERO_RATE".equals(component.zeroDenominatorPolicy()));
             if (points.compareTo(expected) != 0) { throw invalid("加权报送率扣分须与认定的分子分母一致"); }
             fact.put("numerator", numerator);fact.put("denominator", denominator);
         }
@@ -368,18 +371,19 @@ public final class QcScoreComponents
         JSONArray components = new JSONArray();BigDecimal rawTotal = ZERO, cappedTotal = ZERO;
         for (Component component : policy.components().values())
         {
-            BigDecimal raw = ZERO, numerator = BigDecimal.ZERO, denominator = BigDecimal.ZERO;
+            BigDecimal raw = ZERO, numerator = BigDecimal.ZERO, denominator = BigDecimal.ZERO;int weightedFacts=0;
             for (JSONObject fact : facts)
             {
                 if (!component.id().equals(fact.getString("componentId"))) { continue; }
                 if ("SUM".equals(component.aggregation())) { raw = raw.add(fact.getBigDecimal("points")); }
-                else { numerator = numerator.add(fact.getBigDecimal("numerator"));denominator = denominator.add(fact.getBigDecimal("denominator")); }
+                else { numerator = numerator.add(fact.getBigDecimal("numerator"));denominator = denominator.add(fact.getBigDecimal("denominator"));weightedFacts++; }
             }
             JSONObject row = JSONObject.of("componentId", component.id(), "label", component.label(), "cap", component.cap(), "aggregation", component.aggregation());
             if ("WEIGHTED_RATE".equals(component.aggregation()))
             {
                 // An empty year has no current contribution, unlike an explicitly submitted 0/0 fact.
-                raw = denominator.signum() == 0 ? ZERO : component.cap().multiply(denominator.subtract(numerator)).divide(denominator, 2, RoundingMode.HALF_UP);
+                raw = denominator.signum() == 0 ? weightedFacts>0 && "ZERO_RATE".equals(component.zeroDenominatorPolicy()) ? component.cap() : ZERO
+                    : component.cap().multiply(denominator.subtract(numerator)).divide(denominator, 2, RoundingMode.HALF_UP);
                 row.put("numerator", numerator);row.put("denominator", denominator);
             }
             BigDecimal capped = raw.min(component.cap()).setScale(2, RoundingMode.UNNECESSARY);

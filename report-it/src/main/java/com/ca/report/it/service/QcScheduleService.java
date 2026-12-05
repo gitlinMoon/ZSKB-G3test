@@ -54,6 +54,8 @@ public class QcScheduleService
     @Autowired private QcAnnualPackageService annualPackages;
     @Autowired private QcYearService years;
     @Autowired private QcScopeService scope;
+    @Autowired @org.springframework.context.annotation.Lazy private QcChannelPlanService channels;
+    @Autowired @org.springframework.context.annotation.Lazy private QcCorrectiveService corrective;
     @Autowired(required = false) private Clock clock = Clock.systemUTC();
     private final QcSchedulePlan plan = new QcSchedulePlan();
 
@@ -245,6 +247,15 @@ public class QcScheduleService
             row.put("message", "请查看本机构任务及本年度材料完成情况；已到期材料按冻结结果处理。");
             result.add(row);
         }
+        result.addAll(channels.reminders());
+        for(var raw:corrective.reminders()) {
+            var row=new LinkedHashMap<>(raw);row.put("itemName","检查与审计整改闭环");row.put("itemCode","ZGZL");
+            row.put("periodLabel","整改期限提醒");row.put("normalDue",row.get("dueDate"));row.put("finalDue",row.get("dueDate"));result.add(row);
+        }
+        var priority=List.of("待填报","待重报","待复核","已提交","已计分","已逾期");
+        result.sort(Comparator.comparingLong((Map<String,Object> row)->((Number)row.get("orgId")).longValue())
+            .thenComparingInt(row->{int order=priority.indexOf(String.valueOf(row.get("taskStatus")));return order<0?6:order;})
+            .thenComparing(row->Objects.toString(row.get("normalDue"),"9999-12-31")));
         return result;
     }
 

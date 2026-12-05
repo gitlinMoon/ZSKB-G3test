@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="zh" xmlns:th="http://www.thymeleaf.org"><head><th:block th:include="include :: header('冻结邮件原件')"/></head>
+<body class="gray-bg"><main class="wrapper wrapper-content"><div class="ibox"><div class="ibox-content">
+<h3>冻结邮件原件</h3><p>本页只提供本次冻结版本的原件；正文按纯文本显示，HTML和附件均不执行。材料质量在原复核任务中裁定。</p>
+<p th:text="${data.subject}"></p><p th:text="${data.receivedAt}"></p>
+<a th:href="@{/qc/bf/mail/{id}/raw(id=${data.mailId},reviewTaskId=${data.reviewTaskId},freezeId=${data.freezeId})}">下载原始EML邮件</a>
+<pre style="white-space:pre-wrap" th:text="${data.plainText}"></pre><ul><li th:each="p:${data.parts}"><a th:href="@{/qc/bf/part/{id}(id=${p.partId},reviewTaskId=${data.reviewTaskId},freezeId=${data.freezeId})}" th:text="${p.fileName}"></a></li></ul>
+</div></div></main><th:block th:include="include :: footer"/></body></html>

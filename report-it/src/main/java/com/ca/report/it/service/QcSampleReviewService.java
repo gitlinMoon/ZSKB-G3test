@@ -34,6 +34,8 @@ public class QcSampleReviewService
     @Autowired private QcAnnualRecordVerdictMapper annualVerdicts;
     @Autowired private QcAnnualResultResolver annualResults;
     @Autowired private QcYearService yearService;
+    @Autowired @org.springframework.context.annotation.Lazy private QcCorrectiveService corrective;
+    @Autowired @org.springframework.context.annotation.Lazy private QcSjxhService sjxh;
     @Autowired(required=false) private Clock clock=Clock.systemUTC();
 
     private Long actor()
@@ -177,6 +179,9 @@ public class QcSampleReviewService
         data.put("annualPhase",workflow.getAssessmentPhase());
         data.put("periodLabel",QcPeriodLabels.label(task.getPeriodKey()));
         data.put("historical",historical);data.put("scoreFrozen",scoreFrozen);
+        if("MAIL".equals(workflow.getSourceKind()))data.put("mailReviewUrl","/qc/bf/review/"+review.getReviewTaskId()+"/freeze/"+frozen.getFreezeId());
+        if("EVENT".equals(workflow.getSourceKind()))data.put("sourceRecords",sjxh.material(task.getTaskId(),review.getReviewTaskId()));
+        if("ZGZL".equals(workflow.getSourceKind()))data.put("correctiveContext",corrective.taskContext(task.getTaskId()));
         data.put("canDecide",!historical && !scoreFrozen);
         data.put("requestKey",UUID.randomUUID().toString());
         List<Map<String,Object>> files=new ArrayList<>();
@@ -343,7 +348,10 @@ public class QcSampleReviewService
         if(verdicts.insertVerdict(verdict)!=1 || verdicts.applyVerdict(verdict)!=1)
         { throw new ServiceException("裁定保存失败，请刷新后重试"); }
         if (!"ZGZL".equals(config.getSourceKind()))
-        { yearService.beginSource(config.getAssessmentYear(), frozen.getTaskId(), "VERDICT", number(verdict.get("verdictId"))); }
+        {
+            yearService.beginSource(config.getAssessmentYear(), frozen.getTaskId(), "VERDICT", number(verdict.get("verdictId")));
+            if(yearService.sourceAutomationEnabled(config.getAssessmentYear()))corrective.processSource(config.getAssessmentYear(),frozen.getTaskId(),"VERDICT",number(verdict.get("verdictId")));
+        }
         // The freeze and legacy annual score remain immutable. New annual aggregation consumes this effective total.
     }
 
@@ -502,6 +510,7 @@ public class QcSampleReviewService
         }
         if(verdicts.applyVerdict(verdict)!=1)throw new ServiceException("年度裁定状态已变化，请刷新");
         yearService.beginSource(config.getAssessmentYear(), frozen.getTaskId(), "VERDICT", number(verdict.get("verdictId")));
+        if(yearService.sourceAutomationEnabled(config.getAssessmentYear()))corrective.processSource(config.getAssessmentYear(),frozen.getTaskId(),"VERDICT",number(verdict.get("verdictId")));
     }
 
     private static String text(String value,String name,int max)

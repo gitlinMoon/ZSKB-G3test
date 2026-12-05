@@ -54,6 +54,7 @@ public class QcScoreBoardService
 
     @Autowired
     private QcScopeService scopeService;
+    @Autowired private QcYearService years;
 
     /** 机构年度汇总：未产生明细的事项按满分计 */
     public List<Map<String, Object>> summary(Integer year, Long orgId)
@@ -85,6 +86,7 @@ public class QcScoreBoardService
     @Transactional
     public int refreshLedger(Integer year)
     {
+        if(year!=null && years.sourceAutomationEnabled(year))throw new ServiceException("本年度已启用自动整改及新流程得分，历史台账仅供追溯，不能再按旧规则重算");
         if (!scopeService.isGroupAdmin())
         { throw new ServiceException("仅系统管理员可重算全部机构台账得分"); }
         com.ca.report.it.domain.QcItem zgzl = itemMapper.selectItemByCode("ZGZL");

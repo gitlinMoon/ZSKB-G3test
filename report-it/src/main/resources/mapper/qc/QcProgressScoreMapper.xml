@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcProgressScoreMapper">
+<select id="states" resultType="map">
+ select t.task_id as taskId,t.org_id as orgId,t.item_id as itemId,t.period_key as periodKey,t.batch,t.status as taskStatus,
+ w.scoring_mode as scoringMode,w.assessment_phase as assessmentPhase,w.opening_date as openingDate,
+ w.normal_due_date as normalDueDate,w.final_end_at as finalEndAt,w.source_kind as sourceKind,
+ w.collection_task_id as collectionTaskId,w.policy_version as policyVersion,w.initial_rule_json as initialRuleJson,
+ w.full_score_snapshot as fullScore,
+ f.freeze_id as freezeId,f.frozen_sub_id as frozenSubId,f.initial_deduct as initialDeduct,
+ f.initial_detail_json as initialDetailJson,f.rule_snapshot_json as freezeRuleSnapshotJson,
+ m.member_id as memberId,m.selected,m.eligible,b.status as sampleStatus,b.policy_version as samplePolicyVersion,b.final_end_at as sampleFinalEndAt,
+ r.review_task_id as reviewTaskId,r.status as reviewStatus,r.effective_deduct as effectiveDeduct,r.effective_verdict_id as effectiveVerdictId,
+ v.verdict_id as referencedVerdictId,v.component_detail_json as componentDetailJson,
+ s.sub_id as latestSubId,s.status as latestSubStatus,s.submitted_time as submittedTime,
+ case when d.status='CANCELLED' then 1 else 0 end as cancelled
+ from qc_it_workflow_task w join qc_it_task t on t.task_id=w.task_id
+ left join qc_it_task_freeze f on f.task_id=t.task_id
+ left join qc_it_sample_member m on m.task_id=t.task_id and m.freeze_id=f.freeze_id
+ left join qc_it_sample_batch b on b.batch_id=m.batch_id
+ left join qc_it_sample_review_task r on r.freeze_id=f.freeze_id
+ left join qc_it_sample_verdict v on v.verdict_id=r.effective_verdict_id and v.review_task_id=r.review_task_id
+ left join qc_it_submission s on s.sub_id=(select s2.sub_id from qc_it_submission s2 where s2.task_id=t.task_id order by s2.version_no desc limit 1)
+ left join qc_it_dynamic_obligation d on d.obligation_id=w.source_id and w.source_kind='ZGZL'
+ where w.assessment_year=#{year} order by t.org_id,t.item_id,w.final_end_at,t.task_id
+</select>
+</mapper>

@@ -1,3 +1,14 @@
+# 当前：2026-12-05 通道与得分候选
+
+先查工作区outputs中的开发进度核对报告V7.2；下文12/2—12/4内容为历史，不覆盖当前取消A/B、取消打回和冻结后评分的流程。
+
+- 三个实际通道：BF邮箱EML/MIME、SJXH逐笔事件/检查引用、ZGZL具体来源/动态任务；得分投影及三表导出。RB只有候选算法/基数页，业务策略未决时PAUSED，完整年度通道计划不允许启用。
+- 本轮仅测试库`ca_report_verify_20261202_closeout_v2`，备份后按报告证据应用8份通道SQL，75→94表；不转换旧221任务/28提交、不改原库。测试要求新workflow/通道表无用户业务，已启用人工验收年度时不要重跑空表专用探针。
+- `run-channel-service-probes.ps1`顺序运行真实服务/数据库探针，不并行，保留每份日志。业务夹具回滚，上传物理文件按自身ID清理。`RbServiceProbe`明确测试候选Policy，不视为用户批准；`ChannelPlanGuardProbe`明确验证未决时拒绝启用。
+- `run-channel-view-probes.ps1`运行真实模板、纯规则/MIME和生产脚本；`run-annual-template-render.ps1`验证37表单。它们不替代浏览器布局、登录过滤链或真机。
+- 新候选启动`tools/start-channels-acceptance.ps1`，默认8091，localhost回环/仅测试库/作业关闭；与8090共用同一个持久化验收时钟，不能倒退日期。无需停止用户IDEA。
+- 真实邮箱只读探针结果单列；50个邮件头无匹配不等于真实业务收报闭环，不自动向任何人发送测试邮件，也不打印授权码或邮件内容。
+
 # 2026-12-02 修复检查
 
 12/3 Office上传补验：先备份并仅在测试库应用qc_attachment_mime_20261203.sql（mime 64→255）。AttachmentPreviewProbe现23项，新增真实POI生成的xlsx/docx/pptx上传、完整标准MIME保存和下载字节一致性；原预览与权限回归保留。结果仍写attachment-preview-results-20261203.json，本批日志office-upload-test-20261203.log。业务夹具回滚，自身上传文件清理。此前19项没有覆盖实际Office MIME，不足证明xlsx上传可用。

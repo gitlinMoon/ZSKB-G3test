@@ -21,6 +21,8 @@ public class QcTaskServiceImpl implements IQcTaskService
     @Autowired private QcWorkflowService workflows;
     @Autowired private QcAnnualMaterialService annualMaterials;
     @Autowired private QcScheduleService schedules;
+    @Autowired private com.ca.report.it.mapper.QcProgressScoreMapper scoreMapper;
+    @Autowired private QcAnnualResultResolver annualResults;
 
     @Override
     public List<QcTask> selectTaskList(QcTask query)
@@ -41,6 +43,7 @@ public class QcTaskServiceImpl implements IQcTaskService
     private List<QcTask> decorate(List<QcTask> tasks)
     {
         var metadata=schedules.taskMetadata(tasks.stream().map(QcTask::getTaskId).toList());
+        var scoreViews=new java.util.HashMap<Integer,java.util.Map<Long,java.util.Map<String,Object>>>();
         for (QcTask task : tasks)
         {
             if(metadata.containsKey(task.getTaskId()))task.getParams().putAll(metadata.get(task.getTaskId()));
@@ -49,8 +52,22 @@ public class QcTaskServiceImpl implements IQcTaskService
             {
                 task.getParams().put("workflowVersion",workflow.getWorkflowVersion());
                 task.getParams().put("assessmentPhase",workflow.getAssessmentPhase());
+                task.getParams().put("sourceKind",workflow.getSourceKind());
+                if(!scoreViews.containsKey(workflow.getAssessmentYear()))
+                {
+                    var index=new java.util.HashMap<Long,java.util.Map<String,Object>>();
+                    for(var row:scoreMapper.states(workflow.getAssessmentYear()))index.put(((Number)row.get("taskId")).longValue(),row);
+                    scoreViews.put(workflow.getAssessmentYear(),index);
+                }
+                var score=scoreViews.get(workflow.getAssessmentYear()).get(task.getTaskId());
+                if(score!=null && score.get("freezeId")!=null && !"STAGE".equals(workflow.getAssessmentPhase()))
+                    task.getParams().put("taskEffectiveDeduct","ANNUAL_COUNT".equals(workflow.getScoringMode())?
+                        annualResults.resolve(workflows.frozen(task.getTaskId()),workflow).get("effectiveDeduct"):
+                        "COMPLETED".equals(score.get("reviewStatus"))?score.get("effectiveDeduct"):score.get("initialDeduct"));
                 task.getParams().put("finalDue",workflows.timeWindow(workflow).getFinalEndExclusive()
                     .atZone(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE).toLocalDate().minusDays(1).toString());
+                if(java.util.Set.of("MAIL","EVENT").contains(workflow.getSourceKind()))
+                {task.setCanSubmit(false);task.setCanWithdraw(false);task.getParams().put("channelTask",true);continue;}
             }
             if(workflow!=null && "ANNUAL_COUNT".equals(workflow.getScoringMode()))
             {

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcBfMapper">
+ <sql id="binding">b.task_id as taskId,b.org_code as orgCode,b.business_month as businessMonth,b.mailbox_key as mailboxKey</sql>
+ <select id="selectBinding" resultType="map">select <include refid="binding"/> from qc_it_bf_binding b where b.task_id=#{taskId}</select>
+ <select id="selectBindingByPeriod" resultType="map">select <include refid="binding"/> from qc_it_bf_binding b where b.org_code=#{orgCode} and b.business_month=#{businessMonth}</select>
+ <select id="selectBindings" resultType="map">select <include refid="binding"/> from qc_it_bf_binding b order by b.task_id</select>
+ <insert id="insertBinding">insert into qc_it_bf_binding(task_id,org_code,business_month,mailbox_key) values(#{taskId},#{orgCode},#{businessMonth},#{mailboxKey})</insert>
+ <select id="selectMailbox" resultType="map">select mailbox_key as mailboxKey,uid_validity as uidValidity,scanned_uid as scannedUid,success_through as successThrough,lease_until as leaseUntil,last_error as lastError from qc_it_bf_mailbox where mailbox_key=#{mailboxKey}</select>
+ <insert id="ensureMailbox">insert ignore into qc_it_bf_mailbox(mailbox_key,scanned_uid) values(#{mailboxKey},0)</insert>
+ <update id="resetCoverage">update qc_it_bf_mailbox set scanned_uid=0,success_through=null where mailbox_key=#{mailboxKey} and lease_token is null</update>
+ <update id="acquireLease">update qc_it_bf_mailbox set lease_token=#{token},lease_until=#{leaseUntil} where mailbox_key=#{mailboxKey} and (lease_token is null or lease_until&lt;#{now})</update>
+ <update id="initializeUid">update qc_it_bf_mailbox set scanned_uid=if(uid_validity is null or uid_validity&lt;&gt;#{uidValidity},0,scanned_uid),success_through=if(uid_validity is null or uid_validity&lt;&gt;#{uidValidity},null,success_through),uid_validity=#{uidValidity} where mailbox_key=#{mailboxKey} and lease_token=#{token}</update>
+ <update id="advanceCursor">update qc_it_bf_mailbox set scanned_uid=greatest(scanned_uid,#{uid}) where mailbox_key=#{mailboxKey} and lease_token=#{token}</update>
+ <update id="finishScan">update qc_it_bf_mailbox set success_through=if(#{error} is null,#{through},null),last_error=#{error},lease_token=null,lease_until=null where mailbox_key=#{mailboxKey} and lease_token=#{token}</update>
+ <sql id="messageColumns">mail_id as mailId,task_id as taskId,mailbox_key as mailboxKey,uid_validity as uidValidity,mail_uid as mailUid,subject,received_at as receivedAt,raw_sha256 as rawSha256,message_id_hash as messageIdHash,plain_text as plainText,processing_state as processingState,state_reason as stateReason,sub_id as subId,created_at as createdAt</sql>
+ <select id="selectByUid" resultType="map">select <include refid="messageColumns"/> from qc_it_bf_message where mailbox_key=#{mailboxKey} and uid_validity=#{uidValidity} and mail_uid=#{uid}</select>
+ <select id="selectDuplicate" resultType="map">select <include refid="messageColumns"/> from qc_it_bf_message where task_id=#{taskId} and raw_sha256=#{sha256} order by mail_id limit 1</select>
+ <insert id="insertMessage" useGeneratedKeys="true" keyProperty="mailId">insert into qc_it_bf_message(task_id,mailbox_key,uid_validity,mail_uid,subject,received_at,raw_sha256,message_id_hash,raw_eml,plain_text,processing_state,state_reason,created_at) values(#{taskId},#{mailboxKey},#{uidValidity},#{mailUid},#{subject},#{receivedAt},#{rawSha256},#{messageIdHash},#{rawEml},#{plainText},#{processingState},#{stateReason},#{createdAt})</insert>
+ <update id="updateMessageState">update qc_it_bf_message set processing_state=#{state},sub_id=#{subId},state_reason=#{reason} where mail_id=#{mailId}</update>
+ <insert id="insertPart" useGeneratedKeys="true" keyProperty="partId">insert into qc_it_bf_part(mail_id,part_no,file_name,mime_type,byte_size,sha256,body_bytes) values(#{mailId},#{partNo},#{fileName},#{mimeType},#{byteSize},#{sha256},#{bodyBytes})</insert>
+ <select id="selectMessage" resultType="map">select <include refid="messageColumns"/> from qc_it_bf_message where mail_id=#{mailId}</select>
+ <select id="selectMessages" resultType="map">select <include refid="messageColumns"/> from qc_it_bf_message where task_id=#{taskId} order by received_at desc,mail_id desc limit 100</select>
+ <select id="selectParts" resultType="map">select part_id as partId,mail_id as mailId,file_name as fileName,mime_type as mimeType,byte_size as byteSize,sha256 from qc_it_bf_part where mail_id=#{mailId} order by part_no</select>
+ <select id="selectRaw" resultType="map">select mail_id as mailId,task_id as taskId,raw_eml as bodyBytes,raw_sha256 as sha256 from qc_it_bf_message where mail_id=#{mailId}</select>
+ <select id="selectPart" resultType="map">select p.part_id as partId,p.mail_id as mailId,m.task_id as taskId,p.file_name as fileName,p.mime_type as mimeType,p.body_bytes as bodyBytes,p.sha256 from qc_it_bf_part p join qc_it_bf_message m on m.mail_id=p.mail_id where p.part_id=#{partId}</select>
+ <select id="selectEffective" resultType="map">select <include refid="messageColumns"/> from qc_it_bf_message where task_id=#{taskId} and processing_state='APPLIED' order by received_at desc,mail_uid desc,mail_id desc limit 1</select>
+ <insert id="insertBlobChunk">insert into qc_it_bf_blob_chunk(mail_id,content_key,chunk_no,byte_count,chunk_count,whole_sha256,chunk_sha256,body_bytes) values(#{mailId},#{contentKey},#{chunkNo},#{byteCount},#{chunkCount},#{wholeSha256},#{chunkSha256},#{bodyBytes})</insert>
+ <select id="selectBlobChunk" resultType="map" useCache="false" flushCache="true">select chunk_no as chunkNo,byte_count as byteCount,chunk_count as chunkCount,whole_sha256 as wholeSha256,chunk_sha256 as chunkSha256,body_bytes as bodyBytes from qc_it_bf_blob_chunk where mail_id=#{mailId} and content_key=#{contentKey} and chunk_no=#{chunkNo}</select>
+ <select id="countBlobChunks" resultType="int">select count(*) from qc_it_bf_blob_chunk where mail_id=#{mailId} and content_key=#{contentKey}</select>
+ <sql id="quarantineColumns">quarantine_id as quarantineId,task_id as taskId,mailbox_key as mailboxKey,uid_validity as uidValidity,mail_uid as mailUid,subject,received_at as receivedAt,declared_size as declaredSize,processing_state as processingState,state_reason as stateReason</sql>
+ <insert id="insertQuarantine" useGeneratedKeys="true" keyProperty="quarantineId">insert into qc_it_bf_quarantine(task_id,mailbox_key,uid_validity,mail_uid,subject,received_at,declared_size,processing_state,state_reason,created_at) values(#{taskId},#{mailboxKey},#{uidValidity},#{mailUid},#{subject},#{receivedAt},#{declaredSize},#{processingState},#{stateReason},#{createdAt})</insert>
+ <select id="selectQuarantineUid" resultType="map">select <include refid="quarantineColumns"/> from qc_it_bf_quarantine where mailbox_key=#{mailboxKey} and uid_validity=#{uidValidity} and mail_uid=#{uid}</select>
+ <select id="selectQuarantines" resultType="map">select <include refid="quarantineColumns"/> from qc_it_bf_quarantine where task_id=#{taskId} order by received_at desc,quarantine_id desc limit 100</select>
+ <select id="selectUnresolvedQuarantines" resultType="map">
+  select <include refid="quarantineColumns"/> from qc_it_bf_quarantine q where task_id=#{taskId} and processing_state='OVERSIZE'
+  and not exists(select 1 from qc_it_bf_message m where m.task_id=q.task_id and m.processing_state='APPLIED'
+    and (m.received_at&gt;q.received_at or (m.received_at=q.received_at and m.uid_validity=q.uid_validity and m.mail_uid&gt;q.mail_uid)))
+ </select>
+</mapper>

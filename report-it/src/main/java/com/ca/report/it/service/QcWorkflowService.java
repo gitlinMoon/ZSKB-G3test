@@ -32,6 +32,9 @@ public class QcWorkflowService
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private QcAnnualMaterialService annualMaterials;
     @Autowired private QcYearService yearService;
+    @Autowired @org.springframework.context.annotation.Lazy private QcBfService bf;
+    @Autowired @org.springframework.context.annotation.Lazy private QcSjxhService sjxh;
+    @Autowired @org.springframework.context.annotation.Lazy private QcCorrectiveService corrective;
     @Autowired(required = false) private Clock clock = Clock.systemUTC();
 
     public QcWorkflowTask window(Long taskId)
@@ -67,6 +70,19 @@ public class QcWorkflowService
     public void register(QcWorkflowTask workflow)
     { registerInternal(workflow, false); }
 
+    /** Trusted adapter registration. The persisted task/item and official rule must match its channel. */
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public void registerChannel(QcWorkflowTask workflow)
+    {
+        if(workflow==null || !java.util.Set.of("MAIL","EVENT").contains(java.util.Objects.toString(workflow.getSourceKind(),"")))
+            throw new ServiceException("专用通道类型无效");
+        var task=taskMapper.selectTaskById(workflow.getTaskId());var item=task==null?null:itemMapper.selectItemById(task.getItemId());
+        String code="MAIL".equals(workflow.getSourceKind())?"BF":"SJXH";
+        if(item==null || !code.equals(item.getCode()) || !Objects.equals(task.getFormId(),"F_V3_2026_"+code))
+            throw new ServiceException("专用通道必须绑定对应正式事项和表单");
+        registerInternal(workflow,false,false,true);
+    }
+
     /** Only a persisted, source-linked corrective obligation may extend a sealed dynamic plan. */
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void registerDynamic(QcWorkflowTask workflow)
@@ -89,6 +105,9 @@ public class QcWorkflowService
     { registerInternal(workflow, annualFinal, false); }
 
     private void registerInternal(QcWorkflowTask workflow, boolean annualFinal, boolean dynamic)
+    { registerInternal(workflow,annualFinal,dynamic,false); }
+
+    private void registerInternal(QcWorkflowTask workflow, boolean annualFinal, boolean dynamic, boolean channel)
     {
         if (workflow == null || workflow.getTaskId() == null || workflow.getTaskId() <= 0)
         { throw new ServiceException("请选择有效任务"); }
@@ -117,7 +136,7 @@ public class QcWorkflowService
         if (!"待填报".equals(task.getStatus())) { throw new ServiceException("仅新建待填报任务可配置新流程"); }
         // Other channels require their own input adapters; registering FORM must not fake their completion.
         if (workflow.getSourceKind() == null) { workflow.setSourceKind("FORM"); }
-        if ((!dynamic && !"FORM".equals(workflow.getSourceKind()))
+        if ((!dynamic && !channel && !"FORM".equals(workflow.getSourceKind()))
                 || (dynamic && (!"ZGZL".equals(workflow.getSourceKind()) || annual)) || task.getFormId() == null)
         { throw new ServiceException("本批新流程仅支持普通表单任务"); }
         if (!dynamic && workflow.getSourceId() != null) { throw new ServiceException("普通表单任务不能指定特殊通道来源"); }
@@ -200,6 +219,8 @@ public class QcWorkflowService
     {
         QcWorkflowTask workflow = lockedWindow(task.getTaskId());
         if (workflow == null) { throw new ServiceException("任务尚未配置新流程"); }
+        if(java.util.Set.of("MAIL","EVENT").contains(workflow.getSourceKind()))
+            throw new ServiceException("此事项由专用邮件或实时事件入口受理，不能重复手工提交");
         if ("ANNUAL_COUNT".equals(workflow.getScoringMode()))
         { throw new ServiceException("年度累计材料请从年度记录入口逐条登记，不能覆盖整项材料"); }
         checkWritable(task, workflow);
@@ -211,6 +232,8 @@ public class QcWorkflowService
     {
         QcWorkflowTask workflow = lockedWindow(task.getTaskId());
         if (workflow == null) { throw new ServiceException("任务尚未配置新流程"); }
+        if(java.util.Set.of("MAIL","EVENT").contains(workflow.getSourceKind()))
+            throw new ServiceException("专用通道材料不能从普通填报入口撤回");
         if ("ANNUAL_COUNT".equals(workflow.getScoringMode()))
         { throw new ServiceException("年度累计材料请逐条操作，不能整项撤回已归档记录"); }
         checkWritable(task, workflow);
@@ -273,8 +296,11 @@ public class QcWorkflowService
         {
             QcTaskFreeze result = annualMaterials.freezeAnnual(task,workflow);
             yearService.beginSource(workflow.getAssessmentYear(), taskId, "FREEZE", result.getFreezeId());
+            if(yearService.sourceAutomationEnabled(workflow.getAssessmentYear()))corrective.processSource(workflow.getAssessmentYear(),taskId,"FREEZE",result.getFreezeId());
             return result;
         }
+        if("MAIL".equals(workflow.getSourceKind()))bf.beforeFreeze(taskId);
+        if("EVENT".equals(workflow.getSourceKind()))sjxh.prepare(taskId);
         QcSubmission latest = submissionMapper.selectLatestForUpdate(taskId);
         boolean present = latest != null && "已提交".equals(latest.getStatus());
         if (latest != null && !present && !"已撤回".equals(latest.getStatus()))
@@ -282,7 +308,8 @@ public class QcWorkflowService
         var values = present ? JSON.parseObject(latest.getValuesJson()) : null;
         var evaluationValues=values==null?null:JSON.parseObject(values.toJSONString());
         if(evaluationValues!=null)applyIntervalContext(taskId,workflow,evaluationValues);
-        var initial = QcInitialScoring.evaluate(workflow.getInitialRuleJson(), workflow.getFullScoreSnapshot(), evaluationValues, present);
+        var initial = "EVENT".equals(workflow.getSourceKind()) ? sjxh.initial(taskId)
+            : QcInitialScoring.evaluate(workflow.getInitialRuleJson(), workflow.getFullScoreSnapshot(), evaluationValues, present);
         QcTaskFreeze result = new QcTaskFreeze();
         result.setTaskId(taskId);
         result.setFrozenSubId(present ? latest.getSubId() : null);
@@ -303,7 +330,10 @@ public class QcWorkflowService
         task.setStatus(present ? "已冻结" : "已冻结缺报");
         taskMapper.updateTaskStatus(task);
         if (!"ZGZL".equals(workflow.getSourceKind()))
-        { yearService.beginSource(workflow.getAssessmentYear(), taskId, "FREEZE", result.getFreezeId()); }
+        {
+            yearService.beginSource(workflow.getAssessmentYear(), taskId, "FREEZE", result.getFreezeId());
+            if(yearService.sourceAutomationEnabled(workflow.getAssessmentYear()))corrective.processSource(workflow.getAssessmentYear(),taskId,"FREEZE",result.getFreezeId());
+        }
         return result;
     }
 

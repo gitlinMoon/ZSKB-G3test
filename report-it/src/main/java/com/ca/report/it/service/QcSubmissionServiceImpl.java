@@ -28,6 +28,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
     @Autowired private IQcScoringService scoringService;
     @Autowired private QcSubmissionPolicy policy;
     @Autowired private QcWorkflowService workflowService;
+    @Autowired @org.springframework.context.annotation.Lazy private QcCorrectiveService corrective;
     @org.springframework.beans.factory.annotation.Value("${spring.servlet.multipart.max-file-size:10MB}")
     private String uploadMaxSize;
 
@@ -91,6 +92,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
             }
         }
         data.put("formJson",schema); data.put("valuesJson",valuesJson);
+        if(workflow!=null && "ZGZL".equals(workflow.getSourceKind()))data.put("correctiveContext",corrective.taskContext(taskId));
         data.put("uploadMaxSize",uploadMaxSize);
         data.put("submission",sub); data.put("forceReadOnly",!editing);
         var reviews=sub==null?java.util.List.<Map<String,Object>>of():reviewMapper.selectSubmissionReviews(sub.getSubId());
@@ -161,6 +163,18 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         JSONObject fj=JSON.parseObject(schema);
         QcFormValidator.validate(fj,values,task);
         var newConfig = workflowService.lockedWindow(taskId);
+        if(newConfig!=null && "ZGZL".equals(newConfig.getSourceKind()))
+        {
+            if(values.getJSONArray("rec")==null || values.getJSONArray("rec").isEmpty())throw new ServiceException("请上传整改证明材料");
+            if(Boolean.TRUE.equals(values.getBoolean("completed")))
+            {
+                java.time.LocalDate completed;
+                try{completed=java.time.LocalDate.parse(values.getString("closed_at"));}catch(RuntimeException e){throw new ServiceException("已完成整改须填写有效的实际完成日期");}
+                var accepted=workflowService.acceptedMaterialTime(task).toInstant().atZone(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE).toLocalDate();
+                if(completed.isAfter(accepted) || completed.isAfter(QcWorkflowService.businessDate(newConfig.getNormalDueDate())))
+                    throw new ServiceException("整改完成日期不能晚于当前日期或整改期限");
+            }
+        }
         if("V3".equals(fj.getString("validationProfile")) && newConfig==null)
         { throw new ServiceException("正式新版表单尚未配置评分窗口，不能按旧流程提交"); }
         if (newConfig != null)

@@ -1,0 +1,10 @@
+<!DOCTYPE html><html lang="zh" xmlns:th="http://www.thymeleaf.org"><head><th:block th:include="include :: header('备份邮件填报')"/></head>
+<body class="gray-bg"><main class="wrapper wrapper-content"><div class="ibox"><div class="ibox-content">
+<h3 th:text="${data.task.orgName + ' · HIS核心系统备份'}"></h3>
+<p>本事项由系统读取邮箱收报，无需重复上传。请按以下主题发送真实月报：</p><pre th:text="${data.subjectTemplate}"></pre>
+<p>实际收信时间决定是否在填报窗口内；窗口内新的有效邮件形成新版本，原件与历史保留。最终截止后锁定材料，抽样复核内容。</p>
+<p th:if="${data.effective.isEmpty()}">目前没有生效的本月邮件。邮箱故障或读取未完成不会被直接当作缺报判分。</p>
+<div class="alert alert-warning" th:if="${data.quarantines != null and !#lists.isEmpty(data.quarantines)}"><strong>超限邮件隔离记录</strong><p>以下只有服务器元数据，未保存原件，不能下载或视为已填报；同任务后续有效及时重发可解除冻结等待，其它机构任务不受影响。</p><ul><li th:each="q:${data.quarantines}" th:text="${q.receivedAt + ' · ' + q.subject + ' · ' + q.declaredSize + '字节：' + q.stateReason}"></li></ul></div>
+<table class="table table-bordered"><thead><tr><th>实际收信时间</th><th>主题</th><th>处理情况</th><th>说明</th><th>原件</th></tr></thead><tbody>
+<tr th:each="m:${data.messages}"><td th:text="${m.receivedAt}"></td><td th:text="${m.subject}"></td><td th:text="${m.stateLabel}"></td><td th:text="${m.stateReason}"></td><td><a th:href="@{/qc/bf/mail/{id}/raw(id=${m.mailId})}">下载原邮件</a><details><summary>正文及附件</summary><pre style="white-space:pre-wrap" th:text="${m.plainText}"></pre><ul><li th:each="p:${m.parts}"><a th:href="@{/qc/bf/part/{id}(id=${p.partId})}" th:text="${p.fileName}"></a></li></ul></details></td></tr>
+</tbody></table></div></div></main><th:block th:include="include :: footer"/></body></html>

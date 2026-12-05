@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcCorrectiveMapper">
+ <select id="selectCurrentVerdict" resultType="map">
+  select r.review_task_id as reviewTaskId,r.effective_verdict_id as verdictId,r.effective_deduct as effectiveDeduct,
+   v.component_detail_json as detailJson,v.created_at as verdictAt
+  from qc_it_task_freeze f join qc_it_sample_review_task r on r.freeze_id=f.freeze_id and r.status='COMPLETED'
+  join qc_it_sample_verdict v on v.verdict_id=r.effective_verdict_id and v.review_task_id=r.review_task_id where f.task_id=#{taskId}
+ </select>
+ <select id="selectFirstRecordTask" resultType="java.lang.Long">
+  select f.task_id from qc_it_annual_snapshot_record s join qc_it_task_freeze f on f.freeze_id=s.freeze_id
+  join qc_it_workflow_task w on w.task_id=f.task_id where s.record_id=#{recordId} and s.sub_id=#{subId}
+  order by w.final_end_at,f.freeze_id limit 1
+ </select>
+ <select id="selectSourceObligations" resultType="map">
+  select o.obligation_id as obligationId,o.issue_key as issueKey,o.source_task_id as sourceTaskId,
+   o.details_json as detailsJson,o.status,o.target_year as targetYear,o.task_id as taskId
+  from qc_it_dynamic_obligation o join qc_it_workflow_task w on w.task_id=o.source_task_id
+  where o.source_task_id=#{sourceTaskId}
+  <if test="collectionTaskId != null">or w.collection_task_id=#{collectionTaskId}</if>
+  order by o.obligation_id
+ </select>
+ <select id="selectBaseIssues" resultType="map">
+  select obligation_id as obligationId,issue_key as issueKey,status,source_task_id as sourceTaskId,details_json as detailsJson
+  from qc_it_dynamic_obligation where org_id=#{orgId} and source_item_id=#{itemId}
+   and JSON_UNQUOTE(JSON_EXTRACT(details_json,'$.baseIssueKey'))=#{baseIssueKey} order by obligation_id desc
+ </select>
+ <select id="selectSourceYears" resultType="java.lang.Integer">
+  select distinct w.assessment_year from qc_it_workflow_task w join qc_it_task_freeze f on f.task_id=w.task_id
+  join qc_it_workflow_year y on y.assessment_year=w.assessment_year and y.score_frozen_at is null
+  where w.source_kind!='ZGZL' order by w.assessment_year limit #{limit}
+ </select>
+ <select id="selectDeferredReady" resultType="java.lang.Long">
+  select obligation_id from qc_it_dynamic_obligation where status='DEFERRED' and target_year=#{year} order by obligation_id limit #{limit}
+ </select>
+ <select id="selectUnboundActive" resultType="java.lang.Long">
+  select obligation_id from qc_it_dynamic_obligation where status='ACTIVE' and task_id is null order by target_year,obligation_id limit #{limit}
+ </select>
+ <insert id="insertTask" parameterType="com.ca.report.it.domain.QcTask" useGeneratedKeys="true" keyProperty="taskId">
+  insert into qc_it_task(org_id,item_id,form_id,period_key,batch,due_date,remind_at,status,assignee_id)
+  values(#{orgId},#{itemId},#{formId},#{periodKey},#{batch},#{dueDate},#{remindAt},#{status},#{assigneeId})
+ </insert>
+ <insert id="insertReminder">
+  insert into qc_it_corrective_reminder(obligation_id,task_id,remind_date,created_at)
+  values(#{obligationId},#{taskId},#{remindDate},#{createdAt})
+ </insert>
+ <select id="selectReminders" resultType="map">
+  select n.task_id as taskId,n.remind_date as remindDate,t.status as taskStatus,t.assignee_id as assigneeId,
+   o.org_id as orgId,o.org_name as orgName,i.name as itemName,t.due_date as dueDate,d.details_json as detailsJson
+  from qc_it_corrective_reminder n join qc_it_task t on t.task_id=n.task_id join qc_it_org o on o.org_id=t.org_id
+  join qc_it_item i on i.item_id=t.item_id join qc_it_dynamic_obligation d on d.obligation_id=n.obligation_id and d.status='ACTIVE'
+  where n.remind_date &lt;=#{today}
+  <if test="orgId != null">and t.org_id=#{orgId}</if>
+  <if test="assigneeId != null">and t.assignee_id=#{assigneeId}</if>
+  <if test="managedOrgIds != null">and t.org_id in <foreach collection="managedOrgIds" item="id" open="(" close=")" separator=",">#{id}</foreach></if>
+  order by t.org_id,case t.status when '待填报' then 0 when '已提交' then 3 when '已计分' then 4 else 6 end,t.due_date,t.task_id
+  limit 1000
+ </select>
+ <select id="selectDynamicTaskDetail" resultType="map">
+  select d.obligation_id as obligationId,d.issue_key as issueKey,d.source_task_id as sourceTaskId,d.details_json as detailsJson,
+   d.status,d.issued_at as issuedAt,d.due_date as dueDate,d.target_year as targetYear,
+   i.code as sourceItemCode,i.name as sourceItemName,t.period_key as sourcePeriod
+  from qc_it_workflow_task w join qc_it_dynamic_obligation d on d.obligation_id=w.source_id and d.task_id=w.task_id
+  join qc_it_task t on t.task_id=d.source_task_id join qc_it_item i on i.item_id=t.item_id
+  where w.task_id=#{taskId} and w.source_kind='ZGZL'
+ </select>
+ <select id="selectRecordScope" resultType="map">
+  select s.record_id as recordId,s.sub_id as subId from qc_it_task_freeze f join qc_it_annual_snapshot_record s on s.freeze_id=f.freeze_id where f.task_id=#{taskId}
+ </select>
+ <select id="selectObligationList" resultType="map">
+  select d.obligation_id as obligationId,d.target_year as targetYear,d.status as obligationStatus,d.details_json as detailsJson,
+   d.issued_at as issuedAt,d.due_date as dueDate,d.task_id as taskId,t.status as taskStatus,t.assignee_id as assigneeId,
+   o.org_id as orgId,o.org_name as orgName,o.org_code as orgCode,i.code as sourceItemCode,i.name as sourceItemName,
+   u.user_name as assigneeName
+  from qc_it_dynamic_obligation d join qc_it_org o on o.org_id=d.org_id join qc_it_item i on i.item_id=d.source_item_id
+  left join qc_it_task t on t.task_id=d.task_id left join sys_user u on u.user_id=t.assignee_id
+  where d.target_year=#{year}
+  <if test="orgId != null">and d.org_id=#{orgId}</if>
+  <if test="assigneeId != null">and t.assignee_id=#{assigneeId}</if>
+  <if test="managedOrgIds != null">and d.org_id in <foreach collection="managedOrgIds" item="id" open="(" close=")" separator=",">#{id}</foreach></if>
+  order by d.org_id,case d.status when 'ACTIVE' then 0 when 'DEFERRED' then 1 else 2 end,
+   case t.status when '待填报' then 0 when '已提交' then 3 when '已计分' then 4 else 6 end,d.due_date,d.obligation_id
+  limit 1000
+ </select>
+</mapper>

@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="zh" xmlns:th="http://www.thymeleaf.org"><head><th:block th:include="include :: header('销毁检查材料')" /></head>
+<body class="gray-bg"><main class="wrapper wrapper-content"><h3>本批销毁事件材料</h3><p>以下为本检查归档时引用的具体版本，后续新增事件不会改写这些材料。五工作日及时性及证明内容由复核员核验。</p>
+<p th:if="${#lists.isEmpty(records)}">本检查未关联有效销毁事件，不据此虚构缺报或用户零业务声明。</p>
+<section class="panel panel-default" th:each="r:${records}"><div class="panel-heading" th:text="${'事件 #'+r.eventId+' · 版本 #'+r.versionId}"></div><div class="panel-body">
+<p th:text="${'销毁日期：'+r.values.time+'；方式：'+r.values.way}"></p><p th:text="${'执行人：'+r.values.executor+'；监督人：'+r.values.supervisor}"></p><p th:text="${'受理时间：'+r.acceptedAt}"></p>
+<p th:text="${r.values.material_note}"></p><a th:each="a:${r.attachments}" th:href="@{${a.url}}" th:text="${a.fileName}" style="margin-right:15px"></a></div></section>
+</main><th:block th:include="include :: footer" /></body></html>

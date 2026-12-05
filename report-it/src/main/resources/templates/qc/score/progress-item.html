@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="zh" xmlns:th="http://www.thymeleaf.org"><head><th:block th:include="include :: header('事项进度与扣分')" />
+<style>main{max-width:1450px;padding:20px;margin:auto}.score-card{background:white;border-radius:10px;padding:20px;margin-bottom:18px}.score-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px solid #e5ebf1}th{background:#f4f7fa}.score-muted{color:#657585}@media(max-width:600px){main{padding:8px}.score-card{padding:12px}table{min-width:850px}}</style></head>
+<body class="gray-bg"><main><section class="score-card"><h2 th:text="${data.itemCode + ' · ' + data.itemName}"></h2>
+<p th:text="${'满分 ' + #numbers.formatDecimal(data.fullScore,1,2) + '；当前暂计 ' + #numbers.formatDecimal(data.currentScore,1,2) + '；有效扣分 ' + #numbers.formatDecimal(data.effectiveDeduct,1,2)}"></p>
+<p th:text="${'批次完成 ' + data.completedBatches + ' / ' + data.expectedBatches + '；未开放 ' + data.unopenedBatches + '；待复核 ' + data.pendingReviews}"></p>
+<p>未完成进度不作为扣分。下表区分冻结初判扣分与当前有效扣分；复核替换本批有效结果，阶段检查不叠加年度分，年度分项和事项各自封顶。</p>
+<button class="btn btn-default" onclick="history.back()">返回得分汇总</button><button class="btn btn-default" onclick="window.location.reload()">刷新</button></section>
+<section class="score-card"><h3>已生效的扣分事实</h3><p class="score-muted">以下展示原始扣分条款；分项和事项封顶后的当前总扣分以上方汇总为准。</p>
+<p th:if="${#lists.isEmpty(data.deductionFacts)}">当前没有已生效的扣分事实。</p><ul><li th:each="f:${data.deductionFacts}" th:text="${'['+(f['category'] ?: '条款扣分')+'] '+f.component + '：' + f.reason + '（条款扣分 ' + #numbers.formatDecimal(f.points,1,2) + '）'}"></li></ul></section>
+<section class="score-card"><h3>各批次进度与材料</h3><div class="score-scroll"><table><thead><tr><th>材料所属期</th><th>检查批次</th><th>状态</th><th>正常截止</th><th>最终截止</th><th>本批初判扣分</th><th>本批有效扣分</th><th>是否计入年度</th><th>材料</th></tr></thead>
+<tbody><tr th:each="b:${data.batches}"><td th:text="${b.periodLabel}"></td><td th:text="${b.batch}"></td><td th:text="${b.status}"></td><td th:text="${b.normalDue}"></td><td th:text="${b.finalDue}"></td>
+<td th:text="${b.initialDeduct == null ? '尚未初判' : #numbers.formatDecimal(b.initialDeduct,1,2)}"></td><td th:text="${b.effectiveDeduct == null ? '尚未裁定' : #numbers.formatDecimal(b.effectiveDeduct,1,2)}"></td><td th:text="${b.countsTowardYear ? '是' : '否'}"></td>
+<td><a th:if="${b.canViewMaterial}" th:href="@{/qc/task/view/{id}(id=${b.taskId})}">查看材料</a><span th:unless="${b.canViewMaterial}">按任务授权查看</span></td></tr></tbody></table></div></section>
+<section class="score-card"><h3>材料抽验规则</h3><ul><li th:each="r:${data.manualRules}" th:text="${r}"></li></ul></section></main><th:block th:include="include :: footer" /></body></html>

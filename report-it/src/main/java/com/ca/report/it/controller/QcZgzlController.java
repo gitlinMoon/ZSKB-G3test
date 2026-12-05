@@ -35,9 +35,15 @@ public class QcZgzlController extends BaseController
     @GetMapping
     public String zgzl(ModelMap model)
     {
+        scope.checkNonReviewAccess();
+        return "redirect:/qc/corrective";
+    }
+
+    @GetMapping("/legacy")
+    public String legacy(ModelMap model)
+    {
         model.addAttribute("orgs", zgzlService.manageableOrgs());
-        model.addAttribute("canManage", !scope.isSystemAdmin() && !scope.isReviewer()
-                && scope.hasRole(com.ca.report.it.service.QcScopeService.ROLE_LEADER));
+        model.addAttribute("canManage", false);
         return prefix + "/zgzl";
     }
 

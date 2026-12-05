@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcChannelPlanMapper">
+<select id="countMailBindings" resultType="int">select count(*) from qc_it_bf_binding</select>
+<select id="reminders" resultType="map">
+ select c.task_id as taskId,t.org_id as orgId,o.org_name as orgName,i.name as itemName,c.item_code as itemCode,
+ t.assignee_id as assigneeId,t.status as taskStatus,w.normal_due_date as normalDue,w.final_end_at as finalEnd,
+ t.period_key as periodKey,w.opening_date as remindDate
+ from qc_it_channel_plan_task c join qc_it_channel_plan p on p.assessment_year=c.assessment_year
+ join qc_it_task t on t.task_id=c.task_id join qc_it_workflow_task w on w.task_id=c.task_id
+ join qc_it_org o on o.org_id=t.org_id join qc_it_item i on i.item_id=t.item_id
+ where w.opening_date &lt;=#{now} and w.final_end_at &gt;#{now} order by t.org_id,t.due_date,t.task_id
+</select>
+<select id="plan" resultType="map">select assessment_year as year,plan_hash as planHash,config_json as configJson from qc_it_channel_plan where assessment_year=#{year}</select>
+<insert id="insertPlan">insert into qc_it_channel_plan(assessment_year,plan_hash,config_json,created_at) values(#{year},#{planHash},#{configJson},#{createdAt})</insert>
+<insert id="insertTask">insert into qc_it_channel_plan_task(assessment_year,org_id,item_code,period_code,task_id) values(#{year},#{orgId},#{code},#{period},#{taskId})</insert>
+<select id="taskRows" resultType="map">select assessment_year as year,org_id as orgId,item_code as code,period_code as period,task_id as taskId from qc_it_channel_plan_task where assessment_year=#{year} order by org_id,item_code,period_code</select>
+<select id="task" resultType="map">select task_id as taskId from qc_it_channel_plan_task where org_id=#{orgId} and item_code=#{code} and period_code=#{period}</select>
+</mapper>

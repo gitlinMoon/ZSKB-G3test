@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="zh" xmlns:th="http://www.thymeleaf.org"><head><th:block th:include="include :: header('数据销毁事件')" />
+<style>.sjxh-body{max-width:1100px;margin:20px auto;padding:20px;background:white}.sjxh-form label{display:block;margin-top:12px}.sjxh-form input,.sjxh-form select,.sjxh-form textarea{max-width:600px}.sjxh-file{display:inline-block;margin:8px;padding:6px;background:#eef4f8}.sjxh-table{width:100%;border-collapse:collapse}.sjxh-table td,.sjxh-table th{padding:8px;border:1px solid #dde4ec}.sjxh-actions .btn{margin:4px}details pre{white-space:pre-wrap}</style></head>
+<body class="gray-bg"><main class="sjxh-body"><h3>数据销毁与介质管理</h3>
+<form method="get" th:action="@{/qc/sjxh}"><label>机构 <select name="orgId" onchange="this.form.submit()"><option th:each="o:${orgs}" th:value="${o.orgId}" th:text="${o.orgCode+' '+o.orgName}" th:selected="${data!=null and data.org.orgId==o.orgId}"></option></select></label></form>
+<p>请如实提报，会抽查证明材料。销毁后5个工作日内提交由复核员人工核验；已归档的具体材料不能替换，仍可登记新的真实事件。</p>
+<div class="alert alert-warning">季度检查自动引用本期间事件和证明，无需重复上传。补录已经归档期间的历史事件会保留实际发生日并单独标记，不会改写原检查分数。</div>
+<p th:if="${data==null}">暂无可访问的机构，请先由机构负责人分配本事项。</p>
+<section th:if="${data!=null}"><h4 th:text="${data.org.orgName}"></h4><div id="sjxh-records"></div>
+<div th:if="${data.canWrite}" class="sjxh-actions"><button class="btn btn-primary" id="sjxh-new" type="button">新增真实销毁事件</button></div>
+<section id="sjxh-editor" class="sjxh-form" th:if="${data.canWrite}" hidden><h4 id="sjxh-editor-title">填报内容</h4>
+<label>销毁日期 <span class="text-danger">*</span><input class="form-control" id="sjxh-time" type="date" required /></label>
+<label>销毁方式 <span class="text-danger">*</span><select class="form-control" id="sjxh-way"><option value="">请选择</option><option>不可恢复擦除</option><option>物理销毁</option></select></label>
+<label>执行人 <span class="text-danger">*</span><input class="form-control" id="sjxh-executor" type="text" maxlength="100" /></label>
+<label>监督人 <span class="text-danger">*</span><input class="form-control" id="sjxh-supervisor" type="text" maxlength="100" /></label>
+<label>销毁记录（表4）（证明材料）<input id="sjxh-file" type="file" multiple /></label><p class="text-warning">真实事件缺证明仍可如实提交，按原规则计缺漏；文字说明不会自动免扣。</p><div id="sjxh-files"></div>
+<label>缺少材料或其他情况说明<textarea class="form-control" id="sjxh-note" maxlength="1000"></textarea></label>
+<p id="sjxh-message" class="text-danger"></p><button class="btn btn-success" id="sjxh-save" type="button">保存本次事件材料</button> <button class="btn btn-default" id="sjxh-cancel" type="button">取消编辑</button>
+</section></section></main><th:block th:include="include :: footer" /><script th:src="@{/qc/js/review-feedback.js}"></script>
+<script th:inline="javascript">window.sjxhData=[[${data}]];</script><script th:src="@{/qc/js/sjxh.js}"></script></body></html>

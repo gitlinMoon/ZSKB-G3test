@@ -31,7 +31,8 @@ const rule={version:3,scorePolicy:policy};
 function detail(a=0.5,b=0.75){return {version:3,scorePolicy:policy,facts:[{componentId:'alpha',ruleId:'initial.a',factCode:'initial.a',points:a,reason:'第一分项已确定事实'},{componentId:'beta',ruleId:'initial.b',factCode:'initial.b',points:b,reason:'第二分项已确定事实'}],componentTotals:[{componentId:'alpha',deductAmount:a},{componentId:'beta',deductAmount:b}]};}
 function ordinary(overrides={}){return Object.assign({annual:false,canDecide:true,formJson:'{"fields":[]}',valuesJson:'{}',ruleJson:JSON.stringify(rule),initialComponentDetailJson:JSON.stringify(detail()),initialDetailJson:JSON.stringify(detail()),effectiveComponentDetailJson:null,freeze:{initialDeduct:1.25},workflow:{fullScoreSnapshot:2},reviewTask:{reviewTaskId:501,rowRevision:2,status:'PENDING'},requestKey:'component-test-request',attachments:[],history:[],verdicts:[]},overrides);}
 function editor(data=detail()){const h=harness();const instance=h.window.QcComponentVerdict.create('#components',rule,data,null,{editable:true});return {h,instance,inputs:h.all.filter(n=>n.tag==='input'),reasons:h.all.filter(n=>n.tag==='textarea')};}
-try{
+module.exports={harness,policy,rule,detail,ordinary,editor,sources};
+if(require.main===module){try{
  for(const [name,source]of Object.entries(sources))check(name+' actual production source parses',()=>new vm.Script(source,{filename:name+'.js'}));
  check('manual facts cover each component including zero and include strict rule identity',()=>{
   const {instance}=editor(detail(0,0)),result=instance.collect();assert.equal(result.totalDeduct,0);assert.equal(result.componentFacts.length,2);
@@ -52,8 +53,8 @@ try{
  check('readonly inherited details generate no editable inputs or new facts',()=>{
   const h=harness(),instance=h.window.QcComponentVerdict.create('#history',rule,detail(),detail(0.1,0.2),{editable:false});assert.equal(h.all.filter(n=>n.tag==='input'||n.tag==='textarea').length,0);assert.throws(()=>instance.collect(),/仅供查看/);
  });
- check('unavailable weighted policy and mismatched component snapshots fail closed',()=>{
-  const h=harness(),weighted=JSON.parse(JSON.stringify(rule));weighted.scorePolicy.components[0].aggregation='WEIGHTED_RATE';
+ check('unsupported aggregation and mismatched component snapshots fail closed',()=>{
+  const h=harness(),weighted=JSON.parse(JSON.stringify(rule));weighted.scorePolicy.components[0].aggregation='UNAPPROVED_AGGREGATION';
   assert.throws(()=>h.window.QcComponentVerdict.create('#bad',weighted,detail(),null,{editable:true}),/待确认/);
   assert.throws(()=>h.window.QcComponentVerdict.create('#missing',rule,null,null,{editable:true}),/不完整/);
  });
@@ -127,3 +128,4 @@ try{
  fs.writeFileSync('.local/component-verdict-results-20261204.json',JSON.stringify({checks:results,productionScripts:3,databaseWrites:false,browserLayoutClaimed:false},null,2));
 }
 console.log('SUMMARY '+results.length+' actual component UI script checks passed; no DB/browser');
+}

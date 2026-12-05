@@ -33,6 +33,8 @@ public class QcScoreController extends BaseController
     private QcScoreBoardService scoreBoardService;
     @Autowired private com.ca.report.it.service.QcScopeService scope;
     @Autowired private com.ca.report.it.service.QcYearService years;
+    @Autowired private com.ca.report.it.service.QcProgressScoreService progress;
+    @Autowired private com.ca.report.it.service.QcProgressExportService progressExport;
 
     @GetMapping("/workflow")
     public String workflowScore(@RequestParam(required=false) Integer year,@RequestParam(required=false) Long orgId,ModelMap model)
@@ -55,8 +57,26 @@ public class QcScoreController extends BaseController
         }
         model.addAttribute("year", year);
         model.addAttribute("orgs",scope.managedOrgs());
-        return prefix + "/score";
+        model.addAttribute("data",progress.summary(year,null));
+        return prefix + "/progress";
     }
+
+    @GetMapping("/progress")
+    public String progress(@RequestParam(defaultValue="2026") Integer year,@RequestParam(required=false) Long orgId,ModelMap model)
+    {model.addAttribute("data",progress.summary(year,orgId));return prefix+"/progress";}
+    @GetMapping("/progress/item")
+    public String progressItem(@RequestParam Integer year,@RequestParam Long orgId,@RequestParam String code,ModelMap model)
+    {model.addAttribute("data",progress.item(year,orgId,code));return prefix+"/progress-item";}
+    @GetMapping("/progress/data") @ResponseBody
+    public AjaxResult progressData(@RequestParam(defaultValue="2026") Integer year,@RequestParam(required=false) Long orgId)
+    {return AjaxResult.success(progress.summary(year,orgId));}
+    @GetMapping("/progress/export")
+    @Log(title="质控得分进度导出",businessType=BusinessType.EXPORT)
+    public void progressExport(@RequestParam Integer year,@RequestParam(required=false) Long orgId,HttpServletResponse response)
+    {progressExport.export(year,orgId,response);}
+    @GetMapping("/legacy")
+    public String legacy(@RequestParam(defaultValue="2026") Integer year,ModelMap model)
+    {scope.checkNonReviewAccess();model.addAttribute("year",year);model.addAttribute("orgs",scope.managedOrgs());model.addAttribute("legacyReadOnly",years.sourceAutomationEnabled(year));return prefix+"/score";}
 
     @PostMapping("/summary")
     @ResponseBody

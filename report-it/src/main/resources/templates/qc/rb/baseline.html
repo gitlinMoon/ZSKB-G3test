@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang="zh" xmlns:th="http://www.thymeleaf.org"><head><th:block th:include="include :: header('RB应报基数核对')" />
+<style>main{max-width:1200px;margin:20px auto;padding:20px;background:white}.rb-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{padding:9px;border:1px solid #e1e8ef}label{display:block;margin-top:14px}input,textarea{max-width:650px}pre{white-space:pre-wrap}</style></head>
+<body class="gray-bg"><main><h3>RB应报基数核对</h3><div class="alert alert-warning">RB评分口径尚未确认，本页仅核对应报基数并保留修改历史。保存不会启用评分、生成复核任务或改变得分。</div>
+<p>机构负责人核对本批实际应报报告数；已提交材料时不能改基数，窗口内可先协同撤回材料再核对。填写人和运维只读。</p>
+<div class="rb-scroll"><table><thead><tr><th>机构</th><th>材料期间</th><th>批次</th><th>截止日</th><th>状态</th><th>应报数</th><th>核对</th></tr></thead><tbody><tr th:each="t:${data.tasks}"><td th:text="${t.orgName}"></td><td th:text="${t.periodLabel}"></td><td th:text="${t.batch}"></td><td th:text="${t.dueDate}"></td><td th:text="${t.status}"></td><td th:text="${t.expectedReports==null?'尚未核对':t.expectedReports}"></td><td><a th:href="@{/qc/rb/baseline(taskId=${t.taskId})}">查看基数</a></td></tr></tbody></table></div>
+<p th:if="${#lists.isEmpty(data.tasks)}">暂无可访问的RB任务。本页不会补建或开启暂停的任务。</p>
+<section th:if="${data.selected!=null}" style="margin-top:24px"><h4 th:text="${data.selected.orgName+' · '+data.selected.periodLabel+' · RB'}"></h4>
+<p th:text="${data.baseline==null?'当前尚未设置应报基数':'当前基数版本：'+data.baseline.rowRevision+'；应报：'+data.baseline.expectedReports+'；核对时间：'+data.baseline.updatedAt}"></p>
+<p class="text-warning" th:unless="${data.canEdit}" th:text="${data.unavailableReason}"></p>
+<form id="rb-baseline-form" th:if="${data.canEdit}" onsubmit="return false;"><label>本批应报报告数 <span class="text-danger">*</span><input class="form-control" id="rb-expected" type="number" min="0" max="2147483647" step="1" th:value="${data.baseline==null?'':data.baseline.expectedReports}"></label>
+<label>核对或修改原因 <span class="text-danger">*</span><textarea class="form-control" id="rb-reason" rows="3" maxlength="1000"></textarea></label><p id="rb-message" class="text-danger"></p><button class="btn btn-primary" id="rb-save" type="button">保存候选应报基数</button></form>
+<h4 style="margin-top:24px">基数核对历史</h4><p th:if="${#lists.isEmpty(data.history)}">暂无基数核对历史。</p><div class="rb-scroll"><table th:unless="${#lists.isEmpty(data.history)}"><thead><tr><th>版本</th><th>修改前</th><th>修改后</th><th>核对人ID</th><th>核对时间</th><th>原因</th></tr></thead><tbody><tr th:each="h:${data.history}"><td th:text="${h.rowRevision}"></td><td th:text="${h.beforeExpected==null?'未设置':h.beforeExpected}"></td><td th:text="${h.expectedReports}"></td><td th:text="${h.actorId}"></td><td th:text="${h.acceptedAt}"></td><td th:text="${h.reason}"></td></tr></tbody></table></div></section>
+</main><th:block th:include="include :: footer" /><script th:src="@{/qc/js/review-feedback.js}"></script>
+<script th:inline="javascript">
+(function(){'use strict';var editable=[[${data.canEdit}]],taskId=[[${data.selected==null?null:data.selected.taskId}]],revision=[[${data.baseline==null?0:data.baseline.rowRevision}]],busy=false;
+if(editable!==true)return;var button=document.getElementById('rb-save');button.addEventListener('click',function(){if(busy)return;
+var count=document.getElementById('rb-expected').value.trim(),reason=document.getElementById('rb-reason').value.trim(),message=document.getElementById('rb-message');
+if(!/^\d+$/.test(count)||!Number.isSafeInteger(Number(count))||Number(count)>2147483647||!reason||reason.length>1000){message.textContent='请填写有效非负整数应报数和核对原因';return;}
+busy=true;button.disabled=true;message.textContent='';$.ajax({url:ctx+'qc/rb/baseline',type:'post',contentType:'application/json',data:JSON.stringify({taskId:taskId,expectedReports:Number(count),rowRevision:revision,reason:reason}),success:function(result){QcReviewFeedback.handle(result,function(){window.location.reload();});},error:QcReviewFeedback.handleError,complete:function(){busy=false;button.disabled=false;}});
+});}());
+</script></body></html>

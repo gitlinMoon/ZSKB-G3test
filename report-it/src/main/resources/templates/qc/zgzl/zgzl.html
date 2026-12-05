@@ -8,6 +8,7 @@
 </head>
 <body class="gray-bg">
     <div class="container-div">
+        <p class="alert alert-info">历史手动台账仅供追溯。当前自动生成的整改请从<a th:href="@{/qc/corrective}">整改任务</a>处理，不需要额外手动确认闭环。</p>
 		<div class="row">
 			<div class="col-sm-12 search-collapse">
 				<form id="zgzl-form">
@@ -51,17 +52,19 @@
         var manageFlag = canManage ? '' : 'hidden';
         var prefix = ctx + "qc/zgzl";
         var ownerCache = {};
+        function textHtml(value) { return String(value == null ? '' : value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 
         $(function() {
             var options = {
                 url: prefix + "/list",
                 modalName: "整改台账",
                 showExport: false,
+                escape: true,
                 columns: [{
 					field : 'orgCode',
 					title : '机构',
 					formatter: function(value, row, index) {
-						return value + ' ' + (row.orgName || '');
+						return textHtml(value) + ' ' + textHtml(row.orgName || '');
 					}
 				},
 				{
@@ -73,14 +76,14 @@
 					field: 'problem',
 					title: '问题描述',
 					formatter: function(value, row, index) {
-						return '<span class="qc-zgzl-problem" title="' + value + '">' + value + '</span>';
+						return '<span class="qc-zgzl-problem" title="' + textHtml(value) + '">' + textHtml(value) + '</span>';
 					}
 				},
 				{
 					field: 'measure',
 					title: '整改措施',
 					formatter: function(value) {
-						return value ? '<span class="qc-zgzl-problem" title="' + value + '">' + value + '</span>' : '';
+						return value ? '<span class="qc-zgzl-problem" title="' + textHtml(value) + '">' + textHtml(value) + '</span>' : '';
 					}
 				},
 				{
@@ -99,7 +102,7 @@
 					field: 'verify',
 					title: '验证情况',
 					formatter: function(value) {
-						return value ? '<span class="qc-zgzl-problem" title="' + value + '">' + value + '</span>' : '';
+						return value ? '<span class="qc-zgzl-problem" title="' + textHtml(value) + '">' + textHtml(value) + '</span>' : '';
 					}
 				},
 				{
@@ -115,7 +118,7 @@
 					title: '状态',
 					align: 'center',
 					formatter: function(value) {
-						return '<span class="label label-' + (value === '已闭环' ? 'success' : 'warning') + '">' + value + '</span>';
+						return '<span class="label label-' + (value === '已闭环' ? 'success' : 'warning') + '">' + textHtml(value) + '</span>';
 					}
 				},
 				{

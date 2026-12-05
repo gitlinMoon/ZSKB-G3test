@@ -18,14 +18,28 @@ public class QcWorkflowV2Job
     @Autowired private QcSamplingService sampling;
     @Autowired private QcYearService years;
     @Autowired private com.ca.report.it.service.QcScheduleService schedules;
+    @Autowired private com.ca.report.it.mapper.QcChannelPlanMapper channels;
+    @Autowired private com.ca.report.it.service.QcBfService bf;
+    @Autowired private com.ca.report.it.service.QcCorrectiveService corrective;
 
     public Map<String,Integer> execute()
     {
         var result=new LinkedHashMap<String,Integer>();
+        run(result,"mailApplied",()->{
+            if(channels.countMailBindings()==0)return 0;
+            var scan=bf.scanInbox(500);
+            if(!Boolean.TRUE.equals(scan.get("success")))throw new ServiceException("邮箱读取失败，BF保持未冻结，请核查邮箱状态");
+            return ((Number)scan.get("applied")).intValue();
+        });
         run(result,"reminders",()->schedules.remindReady(1000));
         run(result,"frozen",()->workflows.runReady(1000));
         run(result,"sampledCohorts",()->sampling.runReady(1000));
         run(result,"assigned",()->sampling.assignPending());
+        run(result,"correctiveSources",()->{
+            var response=corrective.runReady(1000);
+            if(response.getOrDefault("failed",0)>0)throw new ServiceException("部分整改来源未处理完成，年度不封分");
+            return response.getOrDefault("sourcesProcessed",0)+response.getOrDefault("deferredIssued",0)+response.getOrDefault("tasksRecovered",0);
+        });
         run(result,"sealedYears",()->years.trySealReady(100));
         LOG.info("V2 workflow execution results: {}",result);
         if(result.values().stream().anyMatch(value->value<0))throw new ServiceException("新流程部分作业失败，已继续处理其他阶段，请查看运行日志");

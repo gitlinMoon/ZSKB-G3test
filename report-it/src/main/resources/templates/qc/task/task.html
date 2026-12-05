@@ -59,6 +59,8 @@
 				</form>
                 <p class="text-muted">材料所属期表示材料对应的月份或季度，与实际提交时间不同。</p>
                 <a class="btn btn-default btn-sm" th:href="@{/qc/schedule/reminders}">查看填报提醒</a>
+                <a class="btn btn-default btn-sm" th:href="@{/qc/sjxh}">实时销毁上报</a>
+                <a class="btn btn-default btn-sm" th:href="@{/qc/score}">得分与进度</a>
 			</div>
 
 	        <div class="col-sm-12 select-table table-striped">
@@ -127,9 +129,10 @@
 				},
 				{
 					field : 'itemScore',
-					title : '分值',
+					title : '事项满分',
 					align: 'right'
 				},
+                {field:'params.taskEffectiveDeduct',title:'本批有效扣分',align:'right',formatter:function(v,row){var m=row.params||{};if(!m.workflowVersion)return '-';return m.assessmentPhase==='STAGE'?'阶段不计年度':v==null?'尚未初判':String(v);}},
 				{
 					field : 'dueDate',
 					title : '正常截止日',
@@ -160,6 +163,7 @@
 		            formatter: function(value, row, index) {
 		            	var actions = [];
                         var meta = row.params || {};
+                        if(meta.channelTask===true)actions.push('<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="openFill('+taskId+',true)">通道材料</a> ');
                         var taskId=taskIdValue(row.taskId),subId=taskIdValue(row.subId),anchor=taskIdValue(meta.packageAnchorTaskId),revision=Number(row.rowRevision);
                         if(!taskId)return '-';
                         if (meta.packageCode && anchor && meta.assessmentPhase !== 'STAGE') {

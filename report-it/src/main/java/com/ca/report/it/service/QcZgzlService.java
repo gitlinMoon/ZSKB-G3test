@@ -32,6 +32,8 @@ public class QcZgzlService
 
     @Autowired
     private QcScopeService scopeService;
+    @Autowired private QcYearService yearService;
+    @Autowired(required=false) private java.time.Clock clock=java.time.Clock.systemUTC();
 
     public List<QcZgzl> selectZgzlList(QcZgzl query)
     {
@@ -66,6 +68,7 @@ public class QcZgzlService
     /** 新增条目；集团侧必须指定机构，机构侧锁定本机构 */
     public Long add(Map<String, Object> body)
     {
+        checkLegacyWrite();
         Long orgId = resolveOrg(body);
         QcZgzl z = new QcZgzl();
         z.setOrgId(orgId);
@@ -85,6 +88,7 @@ public class QcZgzlService
 
     public void edit(Map<String, Object> body)
     {
+        checkLegacyWrite();
         Long zgzlId = longOf(body.get("zgzlId"));
         QcZgzl z = zgzlMapper.selectZgzlById(zgzlId);
         if (z == null)
@@ -109,6 +113,7 @@ public class QcZgzlService
     /** 闭环：登记验证情况与闭环日期 */
     public void close(Map<String, Object> body)
     {
+        checkLegacyWrite();
         Long zgzlId = longOf(body.get("zgzlId"));
         QcZgzl z = zgzlMapper.selectZgzlById(zgzlId);
         if (z == null)
@@ -170,6 +175,14 @@ public class QcZgzlService
     private String str(Object v)
     {
         return v == null ? null : String.valueOf(v);
+    }
+
+    private void checkLegacyWrite()
+    {
+        scopeService.checkNonReviewAccess();
+        int year=java.time.LocalDate.now(clock.withZone(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE)).getYear();
+        if(yearService.hasDynamicPlan(year))
+        { throw new ServiceException("本年度已启用自动整改，请从整改任务提交材料；旧台账保留历史查看，不再手动新增或确认闭环"); }
     }
 
     private Long longOf(Object v)

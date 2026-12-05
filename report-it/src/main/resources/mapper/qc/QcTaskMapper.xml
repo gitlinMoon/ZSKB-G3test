@@ -44,6 +44,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="params.beginDue != null and params.beginDue != ''"> and t.due_date &gt;= #{params.beginDue}</if>
             <if test="params.endDue != null and params.endDue != ''"> and t.due_date &lt;= #{params.endDue}</if>
             <if test="assigneeId != null"> and t.assignee_id = #{assigneeId}</if>
+            <if test="params.workflowMode == 'FORMAL'">and exists(select 1 from qc_it_workflow_task w where w.task_id=t.task_id)</if>
+            <if test="params.workflowMode == 'LEGACY'">and not exists(select 1 from qc_it_workflow_task w where w.task_id=t.task_id)</if>
         </where>
         <include refid="workPriorityOrder"><property name="submissionAlias" value="s"/></include>
     </select>
@@ -66,6 +68,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <insert id="insertTaskIgnore" parameterType="com.ca.report.it.domain.QcTask" useGeneratedKeys="true" keyProperty="taskId">
         insert ignore into qc_it_task (org_id, item_id, form_id, period_key, batch, due_date, remind_at, status, assignee_id)
+        values (#{orgId}, #{itemId}, #{formId}, #{periodKey}, #{batch}, #{dueDate}, #{remindAt}, #{status}, #{assigneeId})
+    </insert>
+    <insert id="insertScheduledTask" parameterType="com.ca.report.it.domain.QcTask" useGeneratedKeys="true" keyProperty="taskId">
+        insert into qc_it_task (org_id, item_id, form_id, period_key, batch, due_date, remind_at, status, assignee_id)
         values (#{orgId}, #{itemId}, #{formId}, #{periodKey}, #{batch}, #{dueDate}, #{remindAt}, #{status}, #{assigneeId})
     </insert>
 

@@ -17,10 +17,12 @@ public class QcWorkflowV2Job
     @Autowired private QcWorkflowService workflows;
     @Autowired private QcSamplingService sampling;
     @Autowired private QcYearService years;
+    @Autowired private com.ca.report.it.service.QcScheduleService schedules;
 
     public Map<String,Integer> execute()
     {
         var result=new LinkedHashMap<String,Integer>();
+        run(result,"reminders",()->schedules.remindReady(1000));
         run(result,"frozen",()->workflows.runReady(1000));
         run(result,"sampledCohorts",()->sampling.runReady(1000));
         run(result,"assigned",()->sampling.assignPending());

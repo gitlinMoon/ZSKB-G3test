@@ -113,13 +113,20 @@ public class WorkflowSubmissionProbe extends SubmissionVersionProbe {
                 at("2026-12-05T04:00:00Z");long att=screenshot(main);String request=key();String firstJson=values(att,true,5).toJSONString();long beforeRevision=revision(main);
                 var firstResult=submissions.submit(main,firstJson,request,beforeRevision);long first=((Number)firstResult.get("subId")).longValue();
                 check("WS04 V2 submit is retained without immediate score or review status",()->"已提交".equals(text("select status from qc_it_submission where sub_id=?",first))&&"已提交".equals(text("select status from qc_it_task where task_id=?",main))&&countFreezes(main)==0&&scoreBefore.equals(oldScoreState()));
+                check("WS04T ordinary submission persists the injected business time instead of database now",()->
+                    db.queryForObject("select submitted_time from qc_it_submission where sub_id=?",java.sql.Timestamp.class,first)
+                        .toInstant().equals(Instant.parse("2026-12-05T04:00:00Z")));
                 check("WS05 identical retry keeps one material version",()->Boolean.TRUE.equals(submissions.submit(main,firstJson,request,beforeRevision).get("replayed"))&&number("select count(*) from qc_it_submission where task_id=?",main)==1);
                 check("WS06 request key cannot be reused with changed content",()->denied(()->{submissions.submit(main,values(att,false,3).toJSONString(),request,beforeRevision);return true;}));
                 long second=submitValues(main,values(att,false,4));
                 check("WS07 direct resubmission creates new immutable version in open window",()->second!=first&&number("select version_no from qc_it_submission where sub_id=?",second)==2&&firstJson.equals(text("select values_json from qc_it_submission where sub_id=?",first)));
                 check("WS08 stale revision cannot withdraw current version",()->denied(()->{submissions.withdraw(main,second,beforeRevision);return true;}));
+                at("2026-12-05T05:17:19.987Z");
                 submissions.withdraw(main,second,revision(main));
                 check("WS09 withdrawal records actor and allows a new submission",()->"已撤回".equals(text("select status from qc_it_submission where sub_id=?",second))&&number("select withdrawn_by from qc_it_submission where sub_id=?",second)==filler&&Boolean.TRUE.equals(submissions.getFillData(main).get("canSubmit")));
+                check("WS09T ordinary withdrawal uses the same business clock and truncates the persisted second",()->
+                    db.queryForObject("select withdrawn_time from qc_it_submission where sub_id=?",java.sql.Timestamp.class,second)
+                        .toInstant().equals(Instant.parse("2026-12-05T05:17:19Z")));
                 check("WS09L real task list exposes resubmission after withdrawal without withdraw button",()->{
                     var listed=context.getBean(IQcTaskService.class).selectTaskList(new QcTask()).stream().filter(t->Objects.equals(t.getTaskId(),main)).findFirst();
                     return listed.isPresent()&&listed.get().isCanSubmit()&&!listed.get().isCanWithdraw();
@@ -165,12 +172,21 @@ public class WorkflowSubmissionProbe extends SubmissionVersionProbe {
                 at("2026-12-10T16:00:00Z");var zeroFrozen=workflow.freeze(zero);check("WS23 zero-day window freezes at normal cutoff with zero deduction",()->Objects.equals(zeroFrozen.getFrozenSubId(),zeroSub)&&zeroFrozen.getInitialDeduct().signum()==0&&denied(()->{submitValues(zero,values(zeroAtt,true,5));return true;}));
                 at("2026-12-05T04:00:00Z");long disabled=newTask("workflow-disabled-grace");workflow.register(config(disabled,false,15));at("2026-12-10T16:00:00Z");var missing=workflow.freeze(disabled);
                 check("WS24 disabled grace missing material has one explicit missing deduction",()->missing.getFrozenSubId()==null&&"MISSING".equals(missing.getFreezeReason())&&missing.getInitialDeduct().compareTo(new BigDecimal("0.75"))==0&&countFreezes(disabled)==1);
+                at("2026-12-10T15:59:59.999Z");long timed=newTask("workflow-business-time-boundary");workflow.register(config(timed,false,0));
+                long timedSub=submitValues(timed,values(screenshot(timed),true,5));
+                at("2026-12-10T16:00:00Z");var timedFreeze=workflow.freeze(timed);
+                check("WS24T last valid millisecond is stored before cutoff and remains the frozen material",()->
+                    db.queryForObject("select submitted_time from qc_it_submission where sub_id=?",java.sql.Timestamp.class,timedSub)
+                        .toInstant().equals(Instant.parse("2026-12-10T15:59:59Z"))
+                    &&Objects.equals(timedFreeze.getFrozenSubId(),timedSub)&&timedFreeze.getInitialDeduct().signum()==0);
                 at("2026-12-05T04:00:00Z");long invalid=newTask("workflow-invalid-source");var invalidDefinition=config(invalid,true,15);invalidDefinition.setSourceKind("UNSUPPORTED");
                 check("WS25 unsupported source cannot register disguised unimplemented channel",()->denied(()->{workflow.register(invalidDefinition);return true;})&&workflow.window(invalid)==null);
                 long withMaterial=newTask("workflow-cannot-convert-history");long historicAtt=screenshot(withMaterial);
                 var historic=new QcSubmission();historic.setTaskId(withMaterial);historic.setVersionNo(1);historic.setFormVersion(1);historic.setRequestKey(key());historic.setRequestHash("0".repeat(64));
                 historic.setFormSnapshotJson(text("select form_json from qc_it_form_def where form_id=?",formId));historic.setRuleSnapshotJson("{}");historic.setValuesJson(values(historicAtt,true,5).toJSONString());historic.setStatus("已提交");historic.setSubmitSource("pc");historic.setSubmittedBy(filler);
                 context.getBean(com.ca.report.it.mapper.QcSubmissionMapper.class).insertSubmission(historic);
+                check("WS26T legacy material without an explicit acceptance date retains database real-time insertion",()->
+                    Math.abs(number("select timestampdiff(second,submitted_time,now()) from qc_it_submission where sub_id=?",historic.getSubId()))<=10);
                 var attachmentMapper=context.getBean(com.ca.report.it.mapper.QcAttachmentMapper.class);attachmentMapper.referenceAttachment(historic.getSubId(),historicAtt,"proof");attachmentMapper.linkAttachments("submission",historic.getSubId(),List.of(historicAtt));
                 check("WS26 task with existing legacy material cannot silently become V2",()->denied(()->{workflow.register(config(withMaterial,true,15));return true;})&&workflow.window(withMaterial)==null);
                 long legacy=task("workflow-legacy-isolation",20,"QDB");taskIds.add(legacy);at("2026-12-25T16:00:00Z");

@@ -7,6 +7,10 @@ public final class QcPeriodLabels
     public static String label(String key)
     {
         if (key == null || key.isBlank()) { return "未设置"; }
+        if (key.startsWith("2026-N05-")) { return ScheduleLabels.TASKS.getOrDefault(key, "2026年度检查批次"); }
+        if (key.matches("2026-P[134]-Q[1-4]")) { return "2026年第"+key.substring(key.length()-1)+"季度"; }
+        if (key.equals("2026-P5-YEAR")) { return "2026年度检查"; }
+        if (key.equals("2026-P2-YEAR")) { return "2026年度案例集合"; }
         if (key.matches("\\d{4}-Q[1-4]"))
         { return key.substring(0,4) + "年第" + key.substring(6) + "季度"; }
         if (key.matches("\\d{4}")) { return key + "年度"; }
@@ -16,5 +20,9 @@ public final class QcPeriodLabels
             return key.length() > 7 ? result + "（" + key.substring(8) + "）" : result;
         }
         return key;
+    }
+    private static final class ScheduleLabels {
+        static final java.util.Map<String,String> TASKS=new QcSchedulePlan().batches().stream().collect(
+            java.util.stream.Collectors.toUnmodifiableMap(QcSchedulePlan::taskPeriod,QcSchedulePlan.Batch::periodLabel));
     }
 }

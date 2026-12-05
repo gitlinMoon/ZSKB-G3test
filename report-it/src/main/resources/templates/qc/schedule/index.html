@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org"><head><th:block th:include="include :: header('年度排程')" /></head>
+<body class="gray-bg"><div class="wrapper wrapper-content"><div class="ibox"><div class="ibox-content">
+<h3>2026年度排程</h3>
+<p>普通事项的开放日、截止日、补交和提醒已统一。启用后生成全集团本年度任务；未来任务到开放日才可填报。</p>
+<div class="alert alert-warning"><strong th:text="${'本轮范围：' + preview.ordinaryItemCount + '个普通事项、' + preview.batchCountPerOrg + '批次。'}"></strong><ul><li th:each="b:${blockers}" th:text="${b.code() + '：' + b.reason()}"></li></ul><span>以上事项完成前，年度总分保持未封分。</span></div>
+<p>机构数量：<strong th:text="${preview.orgCount}"></strong>；每家<strong th:text="${preview.batchCountPerOrg}"></strong>个批次；预计任务总数：<strong th:text="${preview.expectedTaskCount}"></strong>；已经登记：<strong th:text="${preview.registeredTaskCount}"></strong>；本次将新增：<strong th:text="${preview.tasksToCreate}"></strong>。</p>
+<p th:text="${preview.activated ? '排程已启用；再次执行只核对登记。' : '排程尚未启用。'}"></p>
+<p class="text-warning" th:if="${!preview.matchesInstalledConfiguration}">机构范围或已保存配置发生变化，请先核对变更，当前不能继续启用。</p>
+<button class="btn btn-primary" id="activate-plan" th:disabled="${!preview.canActivate}" th:text="${preview.activated ? '核对已启用排程' : '启用本年度排程'}"></button>
+<a class="btn btn-default" th:href="@{/qc/task}">填报任务</a>
+<a class="btn btn-default" th:href="@{/qc/schedule/reminders}">填报提醒</a>
+<a class="btn btn-warning" th:if="${acceptanceMode}" th:href="@{/qc/acceptance}">本地验收控制</a>
+<div class="table-responsive" style="margin-top:18px"><table class="table table-bordered"><thead><tr><th>事项</th><th>检查批次</th><th>合并包</th><th>开放日</th><th>正常截止</th><th>最终截止</th><th>提醒日期</th><th>材料覆盖期</th></tr></thead>
+<tbody><tr th:each="b:${batches}"><td th:text="${b.code + ' ' + b.name}"></td><td th:text="${b.periodLabel}"></td><td th:text="${b.packageCode ?: '单项'}"></td><td th:text="${b.opening}"></td><td th:text="${b.normalDue}"></td><td th:text="${b.finalDue}"></td><td th:text="${b.reminders}"></td><td th:text="${b.materialStart + ' 至 ' + b.reportThrough}"></td></tr></tbody></table></div>
+</div></div></div><th:block th:include="include :: footer" />
+<script th:src="@{/qc/js/review-feedback.js}"></script><script th:inline="javascript">
+var activation={configHash:[[${preview.configHash}]],orgScopeHash:[[${preview.orgScopeHash}]]},canActivate=[[${preview.canActivate}]],activating=false;
+var activateButton=document.getElementById('activate-plan');
+activateButton.addEventListener('click',function(){
+    if(activating||canActivate!==true)return;
+    $.modal.confirm('将按预览为全部启用机构生成年度任务；已有历史任务和材料保留。确认启用？',function(){
+        if(activating||canActivate!==true)return;activating=true;activateButton.disabled=true;
+        $.ajax({url:ctx+'qc/schedule/activate',type:'post',contentType:'application/json',data:JSON.stringify(activation),dataType:'json',success:function(result){QcReviewFeedback.handle(result,function(){window.location.reload();});},error:QcReviewFeedback.handleError,complete:function(){activating=false;activateButton.disabled=canActivate!==true;}});
+    });
+});
+</script></body></html>

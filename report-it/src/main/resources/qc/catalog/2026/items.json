@@ -290,9 +290,14 @@
         "ordinaryRequiredCount": 4,
         "privilegedRequiredCount": 5,
         "batchTypeFromTrustedTask": true,
-        "deadlinePolicy": "普通3/6/9月批次次月5日，10月加批11/5；特权2/4/6/8/10月5日；保留原正常日，补交最晚11/10裁短",
+        "deadlinePolicy": "普通3/6/9/10月及特权2/4/6/8/10月批次，均于次月5日正常截止；末批11月5日加5天至11月10日。",
         "automaticAnomalyDetection": false,
-        "reminderMonths": []
+        "reminderMonths": [],
+        "ordinaryNextMonthDueDay": 5,
+        "privilegedNextMonthDueDay": 5,
+        "lastNormalDue": "2026-11-05",
+        "lastGraceDays": 5,
+        "lastFinalDueInclusive": "2026-11-10"
       },
       "sourceCells": [
         "年终检查总表!J6",
@@ -1795,7 +1800,11 @@
         "requiredCount": 1,
         "coverageStart": "2025-11-05",
         "coverageEndInclusive": "2026-11-04",
-        "finalDueInclusive": "2026-11-04"
+        "finalDueInclusive": "2026-11-04",
+        "opening": "2026-10-01",
+        "normalDue": "2026-10-20",
+        "graceDays": 15,
+        "approvedScheduleText": "一年一次覆盖整个年度考核期；10月1日开放，10月20日正常截止，15天补交至11月4日。"
       },
       "sourceCells": [
         "年终检查总表!J21",
@@ -2377,7 +2386,6 @@
           9,
           10
         ],
-        "normalDueDay": 10,
         "quarterPeriodLabels": [
           "Q1",
           "Q2",
@@ -2393,7 +2401,18 @@
           6,
           9,
           10
-        ]
+        ],
+        "quarterNormalDueDays": [
+          10,
+          10,
+          10,
+          20
+        ],
+        "lastNormalDue": "2026-10-20",
+        "lastFinalDueInclusive": "2026-11-04",
+        "lastGraceDays": 15,
+        "annualAuditPublicityJoinLastPackage": true,
+        "approvedScheduleText": "当年Q1至Q4；3/6/9月1日开放、10日正常截止；末批10月1日开放、20日正常截止，15天补交至11月4日；年度审计与公示随末包一并提交。"
       },
       "sourceCells": [
         "年终检查总表!J27",
@@ -2533,7 +2552,6 @@
           9,
           10
         ],
-        "normalDueDay": 10,
         "quarterPeriodLabels": [
           "Q1",
           "Q2",
@@ -2549,7 +2567,18 @@
           6,
           9,
           10
-        ]
+        ],
+        "quarterNormalDueDays": [
+          10,
+          10,
+          10,
+          20
+        ],
+        "lastNormalDue": "2026-10-20",
+        "lastFinalDueInclusive": "2026-11-04",
+        "lastGraceDays": 15,
+        "annualAuditPublicityJoinLastPackage": true,
+        "approvedScheduleText": "当年Q1至Q4；3/6/9月1日开放、10日正常截止；末批10月1日开放、20日正常截止，15天补交至11月4日；年度审计与公示随末包一并提交。"
       },
       "sourceCells": [
         "年终检查总表!J28",
@@ -2723,7 +2752,6 @@
           9,
           10
         ],
-        "normalDueDay": 10,
         "quarterPeriodLabels": [
           "Q1",
           "Q2",
@@ -2739,7 +2767,18 @@
           6,
           9,
           10
-        ]
+        ],
+        "quarterNormalDueDays": [
+          10,
+          10,
+          10,
+          20
+        ],
+        "lastNormalDue": "2026-10-20",
+        "lastFinalDueInclusive": "2026-11-04",
+        "lastGraceDays": 15,
+        "annualAuditPublicityJoinLastPackage": true,
+        "approvedScheduleText": "当年Q1至Q4；3/6/9月1日开放、10日正常截止；末批10月1日开放、20日正常截止，15天补交至11月4日；年度审计与公示随末包一并提交。"
       },
       "sourceCells": [
         "年终检查总表!J29",

@@ -20,6 +20,7 @@
 				<form id="task-form">
 					<div class="select-list">
 						<ul>
+                            <li>任务流程：<select name="params[workflowMode]"><option value="">所有</option><option value="FORMAL">正式新流程</option><option value="LEGACY">历史旧流程</option></select></li>
 							<li th:if="${orgs != null}">
 								机构：<select name="orgId" id="taskOrg">
 									<option value="">所有</option>
@@ -57,6 +58,7 @@
 					</div>
 				</form>
                 <p class="text-muted">材料所属期表示材料对应的月份或季度，与实际提交时间不同。</p>
+                <a class="btn btn-default btn-sm" th:href="@{/qc/schedule/reminders}">查看填报提醒</a>
 			</div>
 
 	        <div class="col-sm-12 select-table table-striped">
@@ -70,6 +72,8 @@
     <script th:inline="javascript">
         var prefix = ctx + "qc/task";
         var overdueAllow = [[${overdueAllow}]];
+        function taskIdValue(value){var id=Number(value);return Number.isSafeInteger(id)&&id>0?id:null;}
+        function taskText(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
         var statusMap = {
             '待填报': ['qc-b-wait', '待填报'], '已提交': ['qc-b-a', '已提交'],
@@ -88,6 +92,7 @@
                 url: prefix + "/list",
                 modalName: "填报任务",
                 showExport: false,
+                escape: true,
                 columns: [{
 					field : 'orgCode',
 					title : '机构'
@@ -106,15 +111,18 @@
 				},
 				{
 					field : 'batch',
-					title : '批次'
+					title : '批次',
+                    formatter:function(v,row){var meta=row.params||{};return meta.assessmentPhase ?
+                        (meta.assessmentPhase==='STAGE'?'阶段检查':meta.assessmentPhase==='FINAL'?'年度收口':'独立批次') : taskText(v);}
 				},
 				{
 					field : 'autoLevel',
-					title : '判分级',
+					title : '判分方式',
 					align: 'center',
-					formatter: function(v) {
+					formatter: function(v, row) {
+                        if (row.params && row.params.workflowVersion) { return '到期初判＋抽样复核'; }
 						var m = levelMap[v] || ['', v];
-						return '<span class="qc-badge ' + m[0] + '">' + m[1] + '</span>';
+						return '<span class="qc-badge ' + m[0] + '">' + taskText(m[1]) + '</span>';
 					}
 				},
 				{
@@ -124,16 +132,17 @@
 				},
 				{
 					field : 'dueDate',
-					title : '截止日',
+					title : '正常截止日',
 					formatter: function(v) { return v ? v.substring(0,10) : ''; }
 				},
+                {field:'params.finalDue',title:'最终截止日'},
 				{
 					field : 'status',
 					title : '状态',
 					align: 'center',
 					formatter: function(v, row) {
 						var m = statusMap[v] || ['', v];
-						var html = '<span class="qc-badge ' + m[0] + '">' + m[1] + '</span>';
+						var html = '<span class="qc-badge ' + m[0] + '">' + taskText(m[1]) + '</span>';
 						if (row.submittedTime && row.dueDate && row.submittedTime.substring(0,10) > row.dueDate.substring(0,10)) {
 							html += ' <span class="qc-badge qc-b-b" title="提交时间晚于截止日">逾期补交</span>';
 						}
@@ -150,16 +159,26 @@
 		            align: 'center',
 		            formatter: function(value, row, index) {
 		            	var actions = [];
-                        var editable = row.canSubmit === true;
-		            	if (row.subId) {
-		            		actions.push('<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="openFill(' + row.taskId + ',true)"><i class="fa fa-eye"></i>查看</a> ');
-                            actions.push('<a class="btn btn-default btn-xs" href="javascript:void(0)" onclick="openHistory(' + row.taskId + ')">历史</a> ');
+                        var meta = row.params || {};
+                        var taskId=taskIdValue(row.taskId),subId=taskIdValue(row.subId),anchor=taskIdValue(meta.packageAnchorTaskId),revision=Number(row.rowRevision);
+                        if(!taskId)return '-';
+                        if (meta.packageCode && anchor && meta.assessmentPhase !== 'STAGE') {
+                            actions.push('<a class="btn btn-primary btn-xs" href="javascript:void(0)" onclick="openPackage(' +
+                                anchor + ',' + (meta.annualPackage === true) + ')">合并填报</a> ');
                         }
-                        if (row.canWithdraw) {
-                            actions.push('<a class="btn btn-warning btn-xs" href="javascript:void(0)" onclick="withdrawTask(' + row.taskId + ',' + row.subId + ',' + row.rowRevision + ')">撤回</a> ');
+                        if (meta.assessmentPhase === 'STAGE') {
+                            actions.push('<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="openFill(' + taskId + ',true)">阶段材料</a> ');
+                        }
+                        var editable = row.canSubmit === true;
+                        if (subId) {
+                        actions.push('<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="openFill(' + taskId + ',true)"><i class="fa fa-eye"></i>查看</a> ');
+                            actions.push('<a class="btn btn-default btn-xs" href="javascript:void(0)" onclick="openHistory(' + taskId + ')">历史</a> ');
+                        }
+                        if (row.canWithdraw===true&&subId&&Number.isSafeInteger(revision)&&revision>=0) {
+                            actions.push('<a class="btn btn-warning btn-xs" href="javascript:void(0)" onclick="withdrawTask(' + taskId + ',' + subId + ',' + revision + ')">撤回</a> ');
 		            	}
 		            	if (editable) {
-		            		actions.push('<a class="btn btn-success btn-xs" href="javascript:void(0)" onclick="openFill(' + row.taskId + ',false)"><i class="fa fa-pencil"></i>' + (row.subId ? '重交' : '填报') + '</a> ');
+                        actions.push('<a class="btn btn-success btn-xs" href="javascript:void(0)" onclick="openFill(' + taskId + ',false)"><i class="fa fa-pencil"></i>' + (subId ? '重交' : '填报') + '</a> ');
 		            	}
 						return actions.join('') || '-';
 		            }
@@ -169,11 +188,14 @@
         });
 
         function openFill(taskId, readonly) {
+            taskId=taskIdValue(taskId);if(!taskId)return;
             $.modal.openTab("质控填报", prefix + (readonly ? "/view/" : "/fill/") + taskId);
         }
 
-        function openHistory(taskId) { $.modal.openTab('提交历史', prefix + '/history/' + taskId); }
+        function openHistory(taskId) { if(taskIdValue(taskId))$.modal.openTab('提交历史', prefix + '/history/' + taskIdValue(taskId)); }
+        function openPackage(taskId, annual) { if(taskIdValue(taskId))$.modal.openTab('合并填报', ctx + (annual===true ? 'qc/annual-package/fill/' : 'qc/package/fill/') + taskIdValue(taskId)); }
         function withdrawTask(taskId, subId, rowRevision) {
+            if(!taskIdValue(taskId)||!taskIdValue(subId)||!Number.isSafeInteger(rowRevision)||rowRevision<0)return;
             $.modal.confirm('撤回后可在截止前重新填报，原材料仍保留。确认撤回？', function() {
                 $.ajax({url: prefix + '/withdraw', type: 'post', dataType: 'json', contentType: 'application/json',
                     data: JSON.stringify({taskId:taskId,subId:subId,rowRevision:rowRevision}),

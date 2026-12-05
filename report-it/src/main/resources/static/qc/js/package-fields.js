@@ -1,0 +1,83 @@
+/* Shared field controls for package members. Each upload keeps the member task and field identity. */
+(function () {
+    'use strict';
+    function node(tag, text) { var el=document.createElement(tag);if(text!==undefined)el.textContent=String(text);return el; }
+    function parse(value, fallback) { if(value==null||value==='')return fallback;return typeof value==='string'?JSON.parse(value):value; }
+    function endpoint(path) { return String(typeof ctx==='undefined'?'/':ctx).replace(/\/?$/,'/')+path.replace(/^\//,''); }
+    function error(label, detail) { return new Error(label+'：'+detail); }
+    function create(container, member, readOnly, instanceKey) {
+        var task=member.task||{},taskId=Number(task.taskId),schema=parse(member.formJson,{}),values=parse(member.valuesJson,{}),controls=[],pending=0;
+        if(!Number.isSafeInteger(taskId)||taskId<=0||schema.validationProfile!=='V3'||!Array.isArray(schema.fields)||!schema.fields.length)
+            throw new Error('合并事项的表单配置不完整，请刷新后重试');
+        var keys=new Set(),fields=schema.fields,attachments=member.attachments||[],instance=instanceKey==null?'':String(instanceKey);
+        if(instance&&!/^[A-Za-z0-9_-]{1,80}$/.test(instance))throw new Error('表单记录标识无效，请刷新页面');
+        if(schema.notice){var notice=node('p',schema.notice);notice.className='text-warning';container.appendChild(notice);}
+        fields.forEach(function(field,index){
+            if(!field||typeof field.key!=='string'||!/^[A-Za-z][A-Za-z0-9_]*$/.test(field.key)||keys.has(field.key))throw new Error('事项字段配置重复或无效');
+            keys.add(field.key);var value=values[field.key],label=field.label||field.key,wrap=node('div'),caption=node('label',label);
+            wrap.className='package-field';caption.htmlFor='package-'+taskId+(instance?'-'+instance:'')+'-'+index;
+            if(field.required){var required=node('span','*');required.className='package-required';caption.appendChild(required);}
+            wrap.appendChild(caption);container.appendChild(wrap);var collect;
+            function input(type){var el=node('input');el.type=type;el.id=caption.htmlFor;el.className='form-control';el.disabled=readOnly;wrap.appendChild(el);return el;}
+            if(['text','number','date'].indexOf(field.type)>=0){
+                var scalar=input(field.type);scalar.value=value==null?'':String(value);if(field.type==='number'){scalar.min='0';scalar.step='1';}
+                collect=function(){var v=scalar.value.trim();if(v==='')return undefined;if(field.type!=='number')return v;
+                    if(!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v)))throw error(label,'请填写有效的非负整数');return Number(v);};
+            }else if(field.type==='textarea'){
+                var area=node('textarea');area.id=caption.htmlFor;area.className='form-control';area.rows=3;area.value=value==null?'':String(value);area.disabled=readOnly;wrap.appendChild(area);
+                collect=function(){var v=area.value.trim();return v===''?undefined:v;};
+            }else if(field.type==='boolean'){
+                var answers=[];[true,false].forEach(function(answer){var option=node('label'),radio=node('input');option.className='package-answer';radio.type='radio';radio.name=caption.htmlFor;radio.value=String(answer);radio.checked=value===answer;radio.disabled=readOnly;
+                    radio.setAttribute('aria-label',label+'：'+(answer?'是':'否'));option.appendChild(radio);option.appendChild(node('span',answer?'是':'否'));wrap.appendChild(option);answers.push(radio);});
+                collect=function(){return answers[0].checked?true:answers[1].checked?false:undefined;};
+            }else if(field.type==='select'){
+                if(!Array.isArray(field.options)||field.options.some(function(v){return typeof v!=='string';}))throw error(label,'选项配置无效');
+                var select=node('select');select.id=caption.htmlFor;select.className='form-control';select.disabled=readOnly;
+                var empty=node('option','请选择');empty.value='';select.appendChild(empty);field.options.forEach(function(v){var option=node('option',v);option.value=v;select.appendChild(option);});select.value=value==null?'':String(value);wrap.appendChild(select);
+                collect=function(){var v=select.value;if(v==='')return undefined;if(field.options.indexOf(v)<0)throw error(label,'请选择有效选项');return v;};
+            }else if(field.type==='table'){
+                if(!Array.isArray(field.columns)||!field.columns.length)throw error(label,'表格列配置无效');
+                var scroll=node('div'),table=node('table'),head=node('thead'),header=node('tr'),body=node('tbody'),rows=[];scroll.className='package-table-scroll';table.className='package-table';
+                field.columns.forEach(function(name){header.appendChild(node('th',name));});if(!readOnly)header.appendChild(node('th','操作'));head.appendChild(header);table.appendChild(head);table.appendChild(body);scroll.appendChild(table);wrap.appendChild(scroll);
+                function addRow(cells){var row=node('tr'),inputs=[];field.columns.forEach(function(name,column){var cell=node('td'),el=node('input');el.type=field.column_types&&field.column_types[column]==='date'?'date':'text';el.disabled=readOnly;el.value=cells[column]==null?'':String(cells[column]);el.setAttribute('aria-label',label+'：'+name);cell.appendChild(el);row.appendChild(cell);inputs.push(el);});
+                    var entry={element:row,inputs:inputs};rows.push(entry);if(!readOnly){var action=node('td'),remove=node('button','删除');remove.type='button';remove.className='btn btn-default btn-xs';remove.addEventListener('click',function(){rows.splice(rows.indexOf(entry),1);row.remove();});action.appendChild(remove);row.appendChild(action);}body.appendChild(row);}
+                if(value!=null&&!Array.isArray(value))throw error(label,'已保存的表格格式无效');(value||[]).forEach(function(row){if(!Array.isArray(row)||row.length!==field.columns.length)throw error(label,'已保存的表格列数不一致');addRow(row);});
+                if(!readOnly){var add=node('button',field.key==='system_changes'?'增加系统':'增加一行');add.type='button';add.className='btn btn-default btn-sm';add.addEventListener('click',function(){addRow([]);});wrap.appendChild(add);}
+                collect=function(){var data=[];rows.forEach(function(row){var cells=row.inputs.map(function(el){return el.value.trim();});if(cells.some(function(v){return v!=='';}))data.push(cells);});return data;};
+            }else if(field.type==='file'||field.type==='photo'){
+                var files=[],list=node('div'),status=node('p');list.className='package-files';status.className='package-upload-status';
+                if(value!=null&&!Array.isArray(value))throw error(label,'已保存的附件格式无效');
+                (value||[]).forEach(function(id){if(!Number.isSafeInteger(id)||id<=0)throw error(label,'已保存的附件编号无效');var meta=attachments.find(function(a){return Number(a.attId)===id&&a.fieldKey===field.key;});files.push({attId:id,fileName:meta?meta.fileName:'已留存附件'});});
+                function render(){list.textContent='';files.forEach(function(file,index){var item=node('span'),link=node('a',file.fileName||'附件');item.className='package-attachment';link.href=endpoint('qc/task/att/'+file.attId);link.target='_blank';link.rel='noopener noreferrer';item.appendChild(link);
+                    if(/\.(png|jpe?g|gif|bmp|pdf)$/i.test(file.fileName||'')){var preview=node('a',' 预览');preview.href=endpoint('qc/task/att/'+file.attId+'/preview');preview.target='_blank';preview.rel='noopener noreferrer';item.appendChild(preview);}
+                    if(!readOnly){var remove=node('button','移除');remove.type='button';remove.setAttribute('aria-label','从本轮材料移除'+(file.fileName||'附件'));remove.addEventListener('click',function(){files.splice(index,1);render();});item.appendChild(remove);}list.appendChild(item);});}
+                if(!readOnly){var upload=input('file');upload.multiple=true;if(field.type==='photo')upload.accept='.bmp,.gif,.jpg,.jpeg,.png';
+                    upload.addEventListener('change',function(){Array.from(upload.files||[]).forEach(function(file){
+                        var payload=new FormData();payload.append('taskId',String(taskId));payload.append('fieldKey',field.key);payload.append('file',file);pending++;status.textContent='正在上传，请稍候…';
+                        $.ajax({url:endpoint('qc/task/upload'),type:'post',data:payload,processData:false,contentType:false,dataType:'json',
+                            success:function(result){var id=result&&Number(result.attId);if(!result||result.code!==0||!Number.isSafeInteger(id)||id<=0){$.modal.msgError(result&&result.msg?result.msg:'附件上传失败，请重试');return;}
+                                if(!files.some(function(f){return f.attId===id;}))files.push({attId:id,fileName:result.fileName||file.name});render();},
+                            error:function(){$.modal.msgError('附件上传失败，请确认登录状态后重试');},
+                            complete:function(){pending--;status.textContent=pending?'正在上传，请稍候…':'上传处理完成';}});
+                    });upload.value='';});
+                }
+                wrap.appendChild(list);wrap.appendChild(status);var fileTip=node('p',(field.type==='photo'?'图片支持 JPG、PNG、GIF、BMP。':'支持常用图片、Office文档、PDF、TXT、压缩包及指定视频。')+'单个文件上限：'+(member.uploadMaxSize||'以系统配置为准')+'。');fileTip.className='package-tip';wrap.appendChild(fileTip);render();
+                collect=function(){return files.map(function(file){return file.attId;});};
+            }else throw error(label,'暂不支持该字段类型，请联系管理员');
+            if(field.tip){var tip=node('p',field.tip);tip.className='package-tip';wrap.appendChild(tip);}
+            controls.push({field:field,label:label,collect:collect});
+        });
+        return {
+            taskId:taskId,
+            pending:function(){return pending;},
+            collect:function(){if(readOnly)throw new Error('当前合并材料仅供查看');if(pending)throw new Error('附件仍在上传，请等待全部上传完成');var result=Object.create(null);
+                controls.forEach(function(control){var value=control.collect();var required=control.field.required===true;
+                    if(required&&(value===undefined||Array.isArray(value)&&value.length===0))throw error(control.label,'请完成必填内容');
+                    if(value!==undefined)result[control.field.key]=value;});
+                ['pldc_ledger','dwtg_ledger'].forEach(function(key){if(!keys.has(key))return;var required=key==='pldc_ledger'?Number(result.pldc_cnt)>0:Number(result.dwtg_out)>0||Number(result.dwtg_auth)>0;if(required&&(!Array.isArray(result[key])||!result[key].length))throw new Error('业务数量非0时必须上传对应台账');});
+                return result;
+            }
+        };
+    }
+    window.QcPackageFields={create:create};
+}());

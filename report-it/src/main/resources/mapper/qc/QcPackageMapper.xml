@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcPackageMapper">
+ <sql id="batchColumns">b.batch_id as batchId,b.package_code as packageCode,b.package_name as packageName,
+  b.org_id as orgId,b.assessment_year as assessmentYear,b.period_key as periodKey,
+  b.opening_date as openingDate,b.normal_due_date as normalDueDate,b.final_end_at as finalEndAt,
+  b.config_hash as configHash,b.created_at as createdAt</sql>
+ <select id="selectBatchByTask" resultType="map">
+  select <include refid="batchColumns"/> from qc_it_package_batch b
+  join qc_it_package_member m on m.batch_id=b.batch_id where m.task_id=#{taskId}
+ </select>
+ <select id="selectBatchByKey" resultType="map">
+  select <include refid="batchColumns"/> from qc_it_package_batch b
+  where b.org_id=#{orgId} and b.assessment_year=#{year} and b.package_code=#{code} and b.period_key=#{period}
+ </select>
+ <select id="selectBatchForUpdate" resultType="map">
+  select <include refid="batchColumns"/> from qc_it_package_batch b where b.batch_id=#{batchId} for update
+ </select>
+ <select id="selectMemberTaskIds" resultType="java.lang.Long">
+  select task_id from qc_it_package_member where batch_id=#{batchId} order by task_id
+ </select>
+ <insert id="insertBatch" parameterType="map" useGeneratedKeys="true" keyProperty="batchId">
+  insert into qc_it_package_batch(package_code,package_name,org_id,assessment_year,period_key,opening_date,normal_due_date,final_end_at,config_hash,created_at)
+  values(#{packageCode},#{packageName},#{orgId},#{assessmentYear},#{periodKey},#{openingDate},#{normalDueDate},#{finalEndAt},#{configHash},#{createdAt})
+ </insert>
+ <insert id="insertMember">
+  insert into qc_it_package_member(batch_id,task_id) values(#{batchId},#{taskId})
+ </insert>
+ <sql id="requestColumns">request_id as requestId,batch_id as batchId,actor_id as actorId,request_key as requestKey,
+  action,request_hash as requestHash,group_hash as groupHash,result_json as resultJson,created_at as createdAt</sql>
+ <select id="selectRequest" resultType="map">
+  select <include refid="requestColumns"/> from qc_it_package_request
+  where batch_id=#{batchId} and actor_id=#{actorId} and request_key=#{requestKey}
+ </select>
+ <select id="selectRequestForUpdate" resultType="map">
+  select <include refid="requestColumns"/> from qc_it_package_request
+  where batch_id=#{batchId} and actor_id=#{actorId} and request_key=#{requestKey} for update
+ </select>
+ <insert id="insertRequest" parameterType="map" useGeneratedKeys="true" keyProperty="requestId">
+  insert into qc_it_package_request(batch_id,actor_id,request_key,action,request_hash,group_hash,result_json,created_at)
+  values(#{batchId},#{actorId},#{requestKey},#{action},#{requestHash},#{groupHash},#{resultJson},#{createdAt})
+ </insert>
+ <select id="selectRequests" resultType="map">
+  select <include refid="requestColumns"/> from qc_it_package_request where batch_id=#{batchId} order by request_id desc
+ </select>
+</mapper>

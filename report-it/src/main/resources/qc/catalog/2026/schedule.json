@@ -1,0 +1,2058 @@
+{
+  "schemaVersion": 1,
+  "assessmentYear": 2026,
+  "revision": "2026-12-05.1",
+  "status": "APPROVED_EXPLICIT_SCHEDULE",
+  "sourceWorkbookSha256": "5d86713c10c1202797d0ebbc4624b862ee68c5aec2b1eda6cba319e8cdb0be52",
+  "sourcePriority": [
+    "当前会话2026-12-05已确认排程",
+    "业务规则V2-01至32",
+    "新版源表上报日历及合并打包说明"
+  ],
+  "doesNotMigrateHistoricalTasks": true,
+  "latestMaterialDueInclusive": "2026-11-10",
+  "reviewCompleteBefore": "2026-11-15",
+  "quarterPolicy": "当年Q1至Q4；3/6/9/10月开放；Q4提前汇总；不得套回已撤销的上年Q4方案",
+  "packageDeadlineOverridesIndividual": true,
+  "latePenalty": false,
+  "readyForActivation": true,
+  "ordinaryItemCount": 33,
+  "executableBatchCount": 96,
+  "packages": [
+    {
+      "code": "P1",
+      "name": "季度巡检包",
+      "type": "BATCH",
+      "members": [
+        "RQJS",
+        "TQSC",
+        "BGBD",
+        "BFYX",
+        "ZCMX",
+        "AQSB"
+      ],
+      "linkedCodes": []
+    },
+    {
+      "code": "P2",
+      "name": "年度账号材料组合",
+      "type": "ANNUAL_COLLECTION",
+      "members": [
+        "ZHLC",
+        "LZDG"
+      ],
+      "linkedCodes": []
+    },
+    {
+      "code": "P3",
+      "name": "机房照片包",
+      "type": "BATCH",
+      "members": [
+        "JFHP",
+        "CJXJ",
+        "FWQY"
+      ],
+      "linkedCodes": []
+    },
+    {
+      "code": "P4",
+      "name": "数据保护台账包",
+      "type": "BATCH",
+      "members": [
+        "PLDC",
+        "DWTG",
+        "QXQD"
+      ],
+      "linkedCodes": [
+        "SJXH"
+      ]
+    },
+    {
+      "code": "P5",
+      "name": "年度安全包",
+      "type": "BATCH",
+      "members": [
+        "FLFJ",
+        "FJBS",
+        "NBDB",
+        "YJYA",
+        "LXRQD"
+      ],
+      "linkedCodes": []
+    }
+  ],
+  "blockers": [
+    {
+      "code": "RB",
+      "kind": "RB_PAUSED",
+      "reason": "评分计数与全年口径暂停，不能生成可执行评分批次或宣称100分已全部启用。",
+      "requiredForAnnualSeal": true
+    },
+    {
+      "code": "BF",
+      "kind": "BF_MAIL_ADAPTER",
+      "reason": "必须由真实邮件通道接收并保留原始邮件，普通表单不得替代。",
+      "requiredForAnnualSeal": true
+    },
+    {
+      "code": "SJXH",
+      "kind": "SJXH_EVENT",
+      "reason": "实时销毁登记及季度只读关联，待真实事件接口；不能伪造固定待交批次。",
+      "requiredForAnnualSeal": true
+    },
+    {
+      "code": "ZGZL",
+      "kind": "ZGZL_DYNAMIC",
+      "reason": "仅按真实来源问题生成30自然日无补交的动态整改任务，不生成占位任务。",
+      "requiredForAnnualSeal": true
+    }
+  ],
+  "manualProfiles": {
+    "Q1_OPEN": "2026-03-01",
+    "Q1_GRACE": "2026-03-11",
+    "Q1_FROZEN": "2026-03-26",
+    "ANNUAL_STAGE_OPEN": "2026-05-01",
+    "ACCOUNTS_STAGE_FREEZE": "2026-07-01",
+    "LAST_QUARTER_OPEN": "2026-10-01",
+    "ANNUAL_FINAL_FROZEN": "2026-11-05",
+    "LAST_NORMAL_DUE": "2026-11-10",
+    "ALL_MATERIAL_FROZEN": "2026-11-11"
+  },
+  "batches": [
+    {
+      "key": "2026:LZDG:FINAL:FINAL",
+      "code": "LZDG",
+      "variant": "FINAL",
+      "phase": "FINAL",
+      "collectionKey": "2026:LZDG:COLLECTION",
+      "openDate": "2025-11-05",
+      "normalDue": "2026-10-20",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-02-01",
+        "2026-04-01",
+        "2026-06-01",
+        "2026-08-01",
+        "2026-10-01"
+      ],
+      "packageCode": "P2",
+      "packageKey": "2026-P2-FINAL",
+      "materialPeriodStart": "2025-11-05",
+      "materialPeriodEnd": "2026-11-04",
+      "reportThrough": "2026-11-04",
+      "periodLabel": "2026年度 · 年度收口"
+    },
+    {
+      "key": "2026:LZDG:PHASE:STAGE",
+      "code": "LZDG",
+      "variant": "PHASE",
+      "phase": "STAGE",
+      "collectionKey": "2026:LZDG:COLLECTION",
+      "openDate": "2025-11-05",
+      "normalDue": "2026-06-15",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [],
+      "packageCode": "P2",
+      "packageKey": "2026-P2-STAGE",
+      "materialPeriodStart": "2025-11-05",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-30",
+      "periodLabel": "2026年度 · 阶段检查"
+    },
+    {
+      "key": "2026:PX:FINAL:FINAL",
+      "code": "PX",
+      "variant": "FINAL",
+      "phase": "FINAL",
+      "collectionKey": "2026:PX:COLLECTION",
+      "openDate": "2025-11-05",
+      "normalDue": "2026-10-20",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-05-01",
+        "2026-10-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2025-11-05",
+      "materialPeriodEnd": "2026-11-04",
+      "reportThrough": "2026-11-04",
+      "periodLabel": "2026年度 · 年度收口"
+    },
+    {
+      "key": "2026:PX:PHASE:STAGE",
+      "code": "PX",
+      "variant": "PHASE",
+      "phase": "STAGE",
+      "collectionKey": "2026:PX:COLLECTION",
+      "openDate": "2025-11-05",
+      "normalDue": "2026-05-16",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2025-11-05",
+      "materialPeriodEnd": "2026-05-31",
+      "reportThrough": "2026-05-31",
+      "periodLabel": "2026年度 · 阶段检查"
+    },
+    {
+      "key": "2026:ZHLC:FINAL:FINAL",
+      "code": "ZHLC",
+      "variant": "FINAL",
+      "phase": "FINAL",
+      "collectionKey": "2026:ZHLC:COLLECTION",
+      "openDate": "2025-11-05",
+      "normalDue": "2026-10-20",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-02-01",
+        "2026-04-01",
+        "2026-06-01",
+        "2026-08-01",
+        "2026-10-01"
+      ],
+      "packageCode": "P2",
+      "packageKey": "2026-P2-FINAL",
+      "materialPeriodStart": "2025-11-05",
+      "materialPeriodEnd": "2026-11-04",
+      "reportThrough": "2026-11-04",
+      "periodLabel": "2026年度 · 年度收口"
+    },
+    {
+      "key": "2026:ZHLC:PHASE:STAGE",
+      "code": "ZHLC",
+      "variant": "PHASE",
+      "phase": "STAGE",
+      "collectionKey": "2026:ZHLC:COLLECTION",
+      "openDate": "2025-11-05",
+      "normalDue": "2026-06-15",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [],
+      "packageCode": "P2",
+      "packageKey": "2026-P2-STAGE",
+      "materialPeriodStart": "2025-11-05",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-30",
+      "periodLabel": "2026年度 · 阶段检查"
+    },
+    {
+      "key": "2026:SMCN:DEFAULT:YEAR",
+      "code": "SMCN",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-01-01",
+      "normalDue": "2026-01-31",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-01-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-02-15",
+      "periodLabel": "2026年度"
+    },
+    {
+      "key": "2026:MM:PRIVILEGED:M02",
+      "code": "MM",
+      "variant": "PRIVILEGED",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-02-01",
+      "normalDue": "2026-03-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-02-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-02-28",
+      "reportThrough": "2026-02-28",
+      "periodLabel": "2026年2月 · 特权密码更换"
+    },
+    {
+      "key": "2026:SJXG:MONTHLY:M01",
+      "code": "SJXG",
+      "variant": "MONTHLY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-02-01",
+      "normalDue": "2026-02-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-02-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-01-31",
+      "reportThrough": "2026-01-31",
+      "periodLabel": "2026年1月 · 月度修改记录"
+    },
+    {
+      "key": "2026:YSXM:DEFAULT:ROUND1",
+      "code": "YSXM",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-02-01",
+      "normalDue": "2026-02-20",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-02-01",
+        "2026-02-17"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-03-07",
+      "periodLabel": "2026年度 · 第1批"
+    },
+    {
+      "key": "2026:AQSB:DEFAULT:Q1",
+      "code": "AQSB",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-03-01",
+      "normalDue": "2026-03-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-03-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q1",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-03-31",
+      "reportThrough": "2026-03-25",
+      "periodLabel": "2026年Q1"
+    },
+    {
+      "key": "2026:BFYX:DEFAULT:Q1",
+      "code": "BFYX",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-03-01",
+      "normalDue": "2026-03-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-03-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q1",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-03-31",
+      "reportThrough": "2026-03-25",
+      "periodLabel": "2026年Q1"
+    },
+    {
+      "key": "2026:BGBD:DEFAULT:Q1",
+      "code": "BGBD",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-03-01",
+      "normalDue": "2026-03-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-03-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q1",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-03-31",
+      "reportThrough": "2026-03-25",
+      "periodLabel": "2026年Q1"
+    },
+    {
+      "key": "2026:CJXJ:DEFAULT:Q1",
+      "code": "CJXJ",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-03-01",
+      "normalDue": "2026-03-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-03-01"
+      ],
+      "packageCode": "P3",
+      "packageKey": "2026-P3-Q1",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-03-31",
+      "reportThrough": "2026-03-25",
+      "periodLabel": "2026年Q1"
+    },
+    {
+      "key": "2026:DWTG:QUARTER:Q1",
+      "code": "DWTG",
+      "variant": "QUARTER",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-03-01",
+      "normalDue": "2026-03-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-03-01"
+      ],
+      "packageCode": "P4",
+      "packageKey": "2026-P4-Q1",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-03-31",
+      "reportThrough": "2026-03-25",
+      "periodLabel": "2026年Q1"
+    },
+    {
+      "key": "2026:FWQY:DEFAULT:Q1",
+      "code": "FWQY",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-03-01",
+      "normalDue": "2026-03-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-03-01"
+      ],
+      "packageCode": "P3",
+      "packageKey": "2026-P3-Q1",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-03-31",
+      "reportThrough": "2026-03-25",
+      "periodLabel": "2026年Q1"
+    },
+    {
+      "key": "2026:JFHP:DEFAULT:Q1",
+      "code": "JFHP",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-03-01",
+      "normalDue": "2026-03-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-03-01"
+      ],
+      "packageCode": "P3",
+      "packageKey": "2026-P3-Q1",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-03-31",
+      "reportThrough": "2026-03-25",
+      "periodLabel": "2026年Q1"
+    },
+    {
+      "key": "2026:MM:ORDINARY:M03",
+      "code": "MM",
+      "variant": "ORDINARY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-03-01",
+      "normalDue": "2026-04-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-03-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-03-31",
+      "reportThrough": "2026-03-31",
+      "periodLabel": "2026年3月 · 普通密码更换"
+    },
+    {
+      "key": "2026:PLDC:DEFAULT:Q1",
+      "code": "PLDC",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-03-01",
+      "normalDue": "2026-03-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-03-01"
+      ],
+      "packageCode": "P4",
+      "packageKey": "2026-P4-Q1",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-03-31",
+      "reportThrough": "2026-03-25",
+      "periodLabel": "2026年Q1"
+    },
+    {
+      "key": "2026:QXQD:QUARTER:Q1",
+      "code": "QXQD",
+      "variant": "QUARTER",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-03-01",
+      "normalDue": "2026-03-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-03-01"
+      ],
+      "packageCode": "P4",
+      "packageKey": "2026-P4-Q1",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-03-31",
+      "reportThrough": "2026-03-25",
+      "periodLabel": "2026年Q1"
+    },
+    {
+      "key": "2026:RQJS:DEFAULT:Q1",
+      "code": "RQJS",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-03-01",
+      "normalDue": "2026-03-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-03-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q1",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-03-31",
+      "reportThrough": "2026-03-25",
+      "periodLabel": "2026年Q1"
+    },
+    {
+      "key": "2026:SJXG:MONTHLY:M02",
+      "code": "SJXG",
+      "variant": "MONTHLY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-03-01",
+      "normalDue": "2026-03-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-03-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-02-01",
+      "materialPeriodEnd": "2026-02-28",
+      "reportThrough": "2026-02-28",
+      "periodLabel": "2026年2月 · 月度修改记录"
+    },
+    {
+      "key": "2026:TQSC:DEFAULT:Q1",
+      "code": "TQSC",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-03-01",
+      "normalDue": "2026-03-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-03-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q1",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-03-31",
+      "reportThrough": "2026-03-25",
+      "periodLabel": "2026年Q1"
+    },
+    {
+      "key": "2026:ZCMX:DEFAULT:Q1",
+      "code": "ZCMX",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-03-01",
+      "normalDue": "2026-03-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-03-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q1",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-03-31",
+      "reportThrough": "2026-03-25",
+      "periodLabel": "2026年Q1"
+    },
+    {
+      "key": "2026:HFTL:DEFAULT:ROUND1",
+      "code": "HFTL",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-04-01",
+      "normalDue": "2026-04-20",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-04-01",
+        "2026-04-17"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-05-05",
+      "periodLabel": "2026年度 · 第1批"
+    },
+    {
+      "key": "2026:MM:PRIVILEGED:M04",
+      "code": "MM",
+      "variant": "PRIVILEGED",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-04-01",
+      "normalDue": "2026-05-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-04-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-03-01",
+      "materialPeriodEnd": "2026-04-30",
+      "reportThrough": "2026-04-30",
+      "periodLabel": "2026年4月 · 特权密码更换"
+    },
+    {
+      "key": "2026:QXSC:DEFAULT:ROUND1",
+      "code": "QXSC",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-04-01",
+      "normalDue": "2026-04-15",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-04-01",
+        "2026-04-12"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-04-30",
+      "periodLabel": "2026年度 · 第1批"
+    },
+    {
+      "key": "2026:SJXG:MONTHLY:M03",
+      "code": "SJXG",
+      "variant": "MONTHLY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-04-01",
+      "normalDue": "2026-04-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-04-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-03-01",
+      "materialPeriodEnd": "2026-03-31",
+      "reportThrough": "2026-03-31",
+      "periodLabel": "2026年3月 · 月度修改记录"
+    },
+    {
+      "key": "2026:QDB:DEFAULT:ROUND1",
+      "code": "QDB",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-05-01",
+      "normalDue": "2026-05-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-05-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-05-25",
+      "periodLabel": "2026年度 · 第1批"
+    },
+    {
+      "key": "2026:SJXG:MONTHLY:M04",
+      "code": "SJXG",
+      "variant": "MONTHLY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-05-01",
+      "normalDue": "2026-05-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-05-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-04-01",
+      "materialPeriodEnd": "2026-04-30",
+      "reportThrough": "2026-04-30",
+      "periodLabel": "2026年4月 · 月度修改记录"
+    },
+    {
+      "key": "2026:AQSB:DEFAULT:Q2",
+      "code": "AQSB",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-06-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q2",
+      "materialPeriodStart": "2026-04-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-25",
+      "periodLabel": "2026年Q2"
+    },
+    {
+      "key": "2026:BFYX:DEFAULT:Q2",
+      "code": "BFYX",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-06-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q2",
+      "materialPeriodStart": "2026-04-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-25",
+      "periodLabel": "2026年Q2"
+    },
+    {
+      "key": "2026:BGBD:DEFAULT:Q2",
+      "code": "BGBD",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-06-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q2",
+      "materialPeriodStart": "2026-04-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-25",
+      "periodLabel": "2026年Q2"
+    },
+    {
+      "key": "2026:CJXJ:DEFAULT:Q2",
+      "code": "CJXJ",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-06-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": "P3",
+      "packageKey": "2026-P3-Q2",
+      "materialPeriodStart": "2026-04-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-25",
+      "periodLabel": "2026年Q2"
+    },
+    {
+      "key": "2026:DWTG:QUARTER:Q2",
+      "code": "DWTG",
+      "variant": "QUARTER",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-06-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": "P4",
+      "packageKey": "2026-P4-Q2",
+      "materialPeriodStart": "2026-04-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-25",
+      "periodLabel": "2026年Q2"
+    },
+    {
+      "key": "2026:FWQY:DEFAULT:Q2",
+      "code": "FWQY",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-06-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": "P3",
+      "packageKey": "2026-P3-Q2",
+      "materialPeriodStart": "2026-04-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-25",
+      "periodLabel": "2026年Q2"
+    },
+    {
+      "key": "2026:JFHP:DEFAULT:Q2",
+      "code": "JFHP",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-06-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": "P3",
+      "packageKey": "2026-P3-Q2",
+      "materialPeriodStart": "2026-04-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-25",
+      "periodLabel": "2026年Q2"
+    },
+    {
+      "key": "2026:MM:ORDINARY:M06",
+      "code": "MM",
+      "variant": "ORDINARY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-07-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-04-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-30",
+      "periodLabel": "2026年6月 · 普通密码更换"
+    },
+    {
+      "key": "2026:MM:PRIVILEGED:M06",
+      "code": "MM",
+      "variant": "PRIVILEGED",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-07-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-05-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-30",
+      "periodLabel": "2026年6月 · 特权密码更换"
+    },
+    {
+      "key": "2026:PLDC:DEFAULT:Q2",
+      "code": "PLDC",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-06-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": "P4",
+      "packageKey": "2026-P4-Q2",
+      "materialPeriodStart": "2026-04-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-25",
+      "periodLabel": "2026年Q2"
+    },
+    {
+      "key": "2026:QXQD:QUARTER:Q2",
+      "code": "QXQD",
+      "variant": "QUARTER",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-06-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": "P4",
+      "packageKey": "2026-P4-Q2",
+      "materialPeriodStart": "2026-04-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-25",
+      "periodLabel": "2026年Q2"
+    },
+    {
+      "key": "2026:RQJS:DEFAULT:Q2",
+      "code": "RQJS",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-06-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q2",
+      "materialPeriodStart": "2026-04-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-25",
+      "periodLabel": "2026年Q2"
+    },
+    {
+      "key": "2026:SJXG:MONTHLY:M05",
+      "code": "SJXG",
+      "variant": "MONTHLY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-06-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-05-01",
+      "materialPeriodEnd": "2026-05-31",
+      "reportThrough": "2026-05-31",
+      "periodLabel": "2026年5月 · 月度修改记录"
+    },
+    {
+      "key": "2026:TQSC:DEFAULT:Q2",
+      "code": "TQSC",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-06-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q2",
+      "materialPeriodStart": "2026-04-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-25",
+      "periodLabel": "2026年Q2"
+    },
+    {
+      "key": "2026:ZCMX:DEFAULT:Q2",
+      "code": "ZCMX",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-06-01",
+      "normalDue": "2026-06-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-06-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q2",
+      "materialPeriodStart": "2026-04-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-25",
+      "periodLabel": "2026年Q2"
+    },
+    {
+      "key": "2026:SJXG:MONTHLY:M06",
+      "code": "SJXG",
+      "variant": "MONTHLY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-07-01",
+      "normalDue": "2026-07-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-07-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-06-01",
+      "materialPeriodEnd": "2026-06-30",
+      "reportThrough": "2026-06-30",
+      "periodLabel": "2026年6月 · 月度修改记录"
+    },
+    {
+      "key": "2026:MM:PRIVILEGED:M08",
+      "code": "MM",
+      "variant": "PRIVILEGED",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-08-01",
+      "normalDue": "2026-09-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-08-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-08-31",
+      "reportThrough": "2026-08-31",
+      "periodLabel": "2026年8月 · 特权密码更换"
+    },
+    {
+      "key": "2026:SJXG:MONTHLY:M07",
+      "code": "SJXG",
+      "variant": "MONTHLY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-08-01",
+      "normalDue": "2026-08-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-08-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-07-31",
+      "reportThrough": "2026-07-31",
+      "periodLabel": "2026年7月 · 月度修改记录"
+    },
+    {
+      "key": "2026:YL:DEFAULT:YEAR",
+      "code": "YL",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-08-20",
+      "normalDue": "2026-09-20",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-08-20"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-10-05",
+      "periodLabel": "2026年度"
+    },
+    {
+      "key": "2026:AQSB:DEFAULT:Q3",
+      "code": "AQSB",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-09-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q3",
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-09-30",
+      "reportThrough": "2026-09-25",
+      "periodLabel": "2026年Q3"
+    },
+    {
+      "key": "2026:BFYX:DEFAULT:Q3",
+      "code": "BFYX",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-09-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q3",
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-09-30",
+      "reportThrough": "2026-09-25",
+      "periodLabel": "2026年Q3"
+    },
+    {
+      "key": "2026:BGBD:DEFAULT:Q3",
+      "code": "BGBD",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-09-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q3",
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-09-30",
+      "reportThrough": "2026-09-25",
+      "periodLabel": "2026年Q3"
+    },
+    {
+      "key": "2026:CJXJ:DEFAULT:Q3",
+      "code": "CJXJ",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-09-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": "P3",
+      "packageKey": "2026-P3-Q3",
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-09-30",
+      "reportThrough": "2026-09-25",
+      "periodLabel": "2026年Q3"
+    },
+    {
+      "key": "2026:DWTG:QUARTER:Q3",
+      "code": "DWTG",
+      "variant": "QUARTER",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-09-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": "P4",
+      "packageKey": "2026-P4-Q3",
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-09-30",
+      "reportThrough": "2026-09-25",
+      "periodLabel": "2026年Q3"
+    },
+    {
+      "key": "2026:FWQY:DEFAULT:Q3",
+      "code": "FWQY",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-09-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": "P3",
+      "packageKey": "2026-P3-Q3",
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-09-30",
+      "reportThrough": "2026-09-25",
+      "periodLabel": "2026年Q3"
+    },
+    {
+      "key": "2026:JFHP:DEFAULT:Q3",
+      "code": "JFHP",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-09-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": "P3",
+      "packageKey": "2026-P3-Q3",
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-09-30",
+      "reportThrough": "2026-09-25",
+      "periodLabel": "2026年Q3"
+    },
+    {
+      "key": "2026:MM:ORDINARY:M09",
+      "code": "MM",
+      "variant": "ORDINARY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-10-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-09-30",
+      "reportThrough": "2026-09-30",
+      "periodLabel": "2026年9月 · 普通密码更换"
+    },
+    {
+      "key": "2026:PLDC:DEFAULT:Q3",
+      "code": "PLDC",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-09-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": "P4",
+      "packageKey": "2026-P4-Q3",
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-09-30",
+      "reportThrough": "2026-09-25",
+      "periodLabel": "2026年Q3"
+    },
+    {
+      "key": "2026:QXQD:QUARTER:Q3",
+      "code": "QXQD",
+      "variant": "QUARTER",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-09-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": "P4",
+      "packageKey": "2026-P4-Q3",
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-09-30",
+      "reportThrough": "2026-09-25",
+      "periodLabel": "2026年Q3"
+    },
+    {
+      "key": "2026:RQJS:DEFAULT:Q3",
+      "code": "RQJS",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-09-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q3",
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-09-30",
+      "reportThrough": "2026-09-25",
+      "periodLabel": "2026年Q3"
+    },
+    {
+      "key": "2026:SJXG:MONTHLY:M08",
+      "code": "SJXG",
+      "variant": "MONTHLY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-09-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-08-01",
+      "materialPeriodEnd": "2026-08-31",
+      "reportThrough": "2026-08-31",
+      "periodLabel": "2026年8月 · 月度修改记录"
+    },
+    {
+      "key": "2026:SLCS:DEFAULT:YEAR",
+      "code": "SLCS",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-09-30",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-10-15",
+      "periodLabel": "2026年度"
+    },
+    {
+      "key": "2026:TQSC:DEFAULT:Q3",
+      "code": "TQSC",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-09-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q3",
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-09-30",
+      "reportThrough": "2026-09-25",
+      "periodLabel": "2026年Q3"
+    },
+    {
+      "key": "2026:ZCMX:DEFAULT:Q3",
+      "code": "ZCMX",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-09-01",
+      "normalDue": "2026-09-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-09-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q3",
+      "materialPeriodStart": "2026-07-01",
+      "materialPeriodEnd": "2026-09-30",
+      "reportThrough": "2026-09-25",
+      "periodLabel": "2026年Q3"
+    },
+    {
+      "key": "2026:AQSB:DEFAULT:Q4",
+      "code": "AQSB",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q4",
+      "materialPeriodStart": "2026-10-01",
+      "materialPeriodEnd": "2026-12-31",
+      "reportThrough": "2026-10-25",
+      "periodLabel": "2026年Q4"
+    },
+    {
+      "key": "2026:BFYX:DEFAULT:Q4",
+      "code": "BFYX",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q4",
+      "materialPeriodStart": "2026-10-01",
+      "materialPeriodEnd": "2026-12-31",
+      "reportThrough": "2026-10-25",
+      "periodLabel": "2026年Q4"
+    },
+    {
+      "key": "2026:BGBD:DEFAULT:Q4",
+      "code": "BGBD",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q4",
+      "materialPeriodStart": "2026-10-01",
+      "materialPeriodEnd": "2026-12-31",
+      "reportThrough": "2026-10-25",
+      "periodLabel": "2026年Q4"
+    },
+    {
+      "key": "2026:CJXJ:DEFAULT:Q4",
+      "code": "CJXJ",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": "P3",
+      "packageKey": "2026-P3-Q4",
+      "materialPeriodStart": "2026-10-01",
+      "materialPeriodEnd": "2026-12-31",
+      "reportThrough": "2026-10-25",
+      "periodLabel": "2026年Q4"
+    },
+    {
+      "key": "2026:DWTG:ANNUAL_AUDIT:Q4",
+      "code": "DWTG",
+      "variant": "ANNUAL_AUDIT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-20",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": "P4",
+      "packageKey": "2026-P4-Q4",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-11-04",
+      "periodLabel": "2026年Q4 · 年度审计"
+    },
+    {
+      "key": "2026:DWTG:QUARTER:Q4",
+      "code": "DWTG",
+      "variant": "QUARTER",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-20",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": "P4",
+      "packageKey": "2026-P4-Q4",
+      "materialPeriodStart": "2026-10-01",
+      "materialPeriodEnd": "2026-12-31",
+      "reportThrough": "2026-11-04",
+      "periodLabel": "2026年Q4"
+    },
+    {
+      "key": "2026:FJBS:DEFAULT:YEAR",
+      "code": "FJBS",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-31",
+      "lateEnabled": true,
+      "graceDays": 10,
+      "remindDates": [
+        "2026-10-01",
+        "2026-10-28"
+      ],
+      "packageCode": "P5",
+      "packageKey": "2026-P5-YEAR",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-11-10",
+      "periodLabel": "2026年度"
+    },
+    {
+      "key": "2026:FLFJ:DEFAULT:YEAR",
+      "code": "FLFJ",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-31",
+      "lateEnabled": true,
+      "graceDays": 10,
+      "remindDates": [
+        "2026-10-01",
+        "2026-10-28"
+      ],
+      "packageCode": "P5",
+      "packageKey": "2026-P5-YEAR",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-11-10",
+      "periodLabel": "2026年度"
+    },
+    {
+      "key": "2026:FWQY:DEFAULT:Q4",
+      "code": "FWQY",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": "P3",
+      "packageKey": "2026-P3-Q4",
+      "materialPeriodStart": "2026-10-01",
+      "materialPeriodEnd": "2026-12-31",
+      "reportThrough": "2026-10-25",
+      "periodLabel": "2026年Q4"
+    },
+    {
+      "key": "2026:HFTL:DEFAULT:ROUND2",
+      "code": "HFTL",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-20",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01",
+        "2026-10-17"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-11-04",
+      "periodLabel": "2026年度 · 第2批"
+    },
+    {
+      "key": "2026:JFHP:DEFAULT:Q4",
+      "code": "JFHP",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": "P3",
+      "packageKey": "2026-P3-Q4",
+      "materialPeriodStart": "2026-10-01",
+      "materialPeriodEnd": "2026-12-31",
+      "reportThrough": "2026-10-25",
+      "periodLabel": "2026年Q4"
+    },
+    {
+      "key": "2026:LXRQD:DEFAULT:YEAR",
+      "code": "LXRQD",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-31",
+      "lateEnabled": true,
+      "graceDays": 10,
+      "remindDates": [
+        "2026-10-01",
+        "2026-10-28"
+      ],
+      "packageCode": "P5",
+      "packageKey": "2026-P5-YEAR",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-11-10",
+      "periodLabel": "2026年度"
+    },
+    {
+      "key": "2026:MM:ORDINARY:M10",
+      "code": "MM",
+      "variant": "ORDINARY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-11-05",
+      "lateEnabled": true,
+      "graceDays": 5,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-10-01",
+      "materialPeriodEnd": "2026-10-31",
+      "reportThrough": "2026-10-31",
+      "periodLabel": "2026年10月 · 普通密码更换"
+    },
+    {
+      "key": "2026:MM:PRIVILEGED:M10",
+      "code": "MM",
+      "variant": "PRIVILEGED",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-11-05",
+      "lateEnabled": true,
+      "graceDays": 5,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-09-01",
+      "materialPeriodEnd": "2026-10-31",
+      "reportThrough": "2026-10-31",
+      "periodLabel": "2026年10月 · 特权密码更换"
+    },
+    {
+      "key": "2026:MMSQ:DEFAULT:YEAR",
+      "code": "MMSQ",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-15",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01",
+        "2026-10-12"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-10-30",
+      "periodLabel": "2026年度"
+    },
+    {
+      "key": "2026:NBDB:DEFAULT:YEAR",
+      "code": "NBDB",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-31",
+      "lateEnabled": true,
+      "graceDays": 10,
+      "remindDates": [
+        "2026-10-01",
+        "2026-10-28"
+      ],
+      "packageCode": "P5",
+      "packageKey": "2026-P5-YEAR",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-11-10",
+      "periodLabel": "2026年度"
+    },
+    {
+      "key": "2026:PLDC:DEFAULT:Q4",
+      "code": "PLDC",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-20",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": "P4",
+      "packageKey": "2026-P4-Q4",
+      "materialPeriodStart": "2026-10-01",
+      "materialPeriodEnd": "2026-12-31",
+      "reportThrough": "2026-11-04",
+      "periodLabel": "2026年Q4"
+    },
+    {
+      "key": "2026:PPL:DEFAULT:YEAR",
+      "code": "PPL",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-20",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2025-11-05",
+      "materialPeriodEnd": "2026-11-04",
+      "reportThrough": "2026-11-04",
+      "periodLabel": "2026年度"
+    },
+    {
+      "key": "2026:PZBG:DEFAULT:YEAR",
+      "code": "PZBG",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-15",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-10-30",
+      "periodLabel": "2026年度"
+    },
+    {
+      "key": "2026:QDB:DEFAULT:ROUND2",
+      "code": "QDB",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-10-25",
+      "periodLabel": "2026年度 · 第2批"
+    },
+    {
+      "key": "2026:QXQD:ANNUAL_PUBLICITY:Q4",
+      "code": "QXQD",
+      "variant": "ANNUAL_PUBLICITY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-20",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": "P4",
+      "packageKey": "2026-P4-Q4",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-11-04",
+      "periodLabel": "2026年Q4 · 年度公示"
+    },
+    {
+      "key": "2026:QXQD:QUARTER:Q4",
+      "code": "QXQD",
+      "variant": "QUARTER",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-20",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": "P4",
+      "packageKey": "2026-P4-Q4",
+      "materialPeriodStart": "2026-10-01",
+      "materialPeriodEnd": "2026-12-31",
+      "reportThrough": "2026-11-04",
+      "periodLabel": "2026年Q4"
+    },
+    {
+      "key": "2026:QXSC:DEFAULT:ROUND2",
+      "code": "QXSC",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-15",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01",
+        "2026-10-12"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-10-30",
+      "periodLabel": "2026年度 · 第2批"
+    },
+    {
+      "key": "2026:RQJS:DEFAULT:Q4",
+      "code": "RQJS",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q4",
+      "materialPeriodStart": "2026-10-01",
+      "materialPeriodEnd": "2026-12-31",
+      "reportThrough": "2026-10-25",
+      "periodLabel": "2026年Q4"
+    },
+    {
+      "key": "2026:SJXG:MONTHLY:M09",
+      "code": "SJXG",
+      "variant": "MONTHLY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-05",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-09-01",
+      "materialPeriodEnd": "2026-09-30",
+      "reportThrough": "2026-09-30",
+      "periodLabel": "2026年9月 · 月度修改记录"
+    },
+    {
+      "key": "2026:TQSC:DEFAULT:Q4",
+      "code": "TQSC",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q4",
+      "materialPeriodStart": "2026-10-01",
+      "materialPeriodEnd": "2026-12-31",
+      "reportThrough": "2026-10-25",
+      "periodLabel": "2026年Q4"
+    },
+    {
+      "key": "2026:YJYA:DEFAULT:YEAR",
+      "code": "YJYA",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-31",
+      "lateEnabled": true,
+      "graceDays": 10,
+      "remindDates": [
+        "2026-10-01",
+        "2026-10-28"
+      ],
+      "packageCode": "P5",
+      "packageKey": "2026-P5-YEAR",
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-11-10",
+      "periodLabel": "2026年度"
+    },
+    {
+      "key": "2026:ZCMX:DEFAULT:Q4",
+      "code": "ZCMX",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-10-01",
+      "normalDue": "2026-10-10",
+      "lateEnabled": true,
+      "graceDays": 15,
+      "remindDates": [
+        "2026-10-01"
+      ],
+      "packageCode": "P1",
+      "packageKey": "2026-P1-Q4",
+      "materialPeriodStart": "2026-10-01",
+      "materialPeriodEnd": "2026-12-31",
+      "reportThrough": "2026-10-25",
+      "periodLabel": "2026年Q4"
+    },
+    {
+      "key": "2026:CXBG:DEFAULT:YEAR",
+      "code": "CXBG",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-11-01",
+      "normalDue": "2026-11-10",
+      "lateEnabled": false,
+      "graceDays": 0,
+      "remindDates": [
+        "2026-11-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-11-10",
+      "periodLabel": "2026年度"
+    },
+    {
+      "key": "2026:SJXG:ANNUAL_SAMPLES:YEAR",
+      "code": "SJXG",
+      "variant": "ANNUAL_SAMPLES",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-11-01",
+      "normalDue": "2026-11-10",
+      "lateEnabled": false,
+      "graceDays": 0,
+      "remindDates": [
+        "2026-11-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-11-10",
+      "periodLabel": "2026年度 · 年度修改样本"
+    },
+    {
+      "key": "2026:SJXG:MONTHLY:M10",
+      "code": "SJXG",
+      "variant": "MONTHLY",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-11-01",
+      "normalDue": "2026-11-01",
+      "lateEnabled": true,
+      "graceDays": 3,
+      "remindDates": [
+        "2026-11-01"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-10-01",
+      "materialPeriodEnd": "2026-10-31",
+      "reportThrough": "2026-10-31",
+      "periodLabel": "2026年10月 · 月度修改记录"
+    },
+    {
+      "key": "2026:YSXM:DEFAULT:ROUND2",
+      "code": "YSXM",
+      "variant": "DEFAULT",
+      "phase": "BATCH",
+      "collectionKey": null,
+      "openDate": "2026-11-01",
+      "normalDue": "2026-11-10",
+      "lateEnabled": false,
+      "graceDays": 0,
+      "remindDates": [
+        "2026-11-01",
+        "2026-11-07"
+      ],
+      "packageCode": null,
+      "packageKey": null,
+      "materialPeriodStart": "2026-01-01",
+      "materialPeriodEnd": "2026-11-10",
+      "reportThrough": "2026-11-10",
+      "periodLabel": "2026年度 · 第2批"
+    }
+  ]
+}

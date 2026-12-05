@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcScheduleMapper">
+    <sql id="planColumns">assessment_year as assessmentYear,revision,config_hash as configHash,
+        org_scope_hash as orgScopeHash,org_scope_json as orgScopeJson,expected_task_count as expectedTaskCount,
+        blockers_json as blockersJson,status,created_by as createdBy,created_at as createdAt,activated_at as activatedAt</sql>
+    <insert id="ensurePlan">
+        insert into qc_it_schedule_plan(assessment_year,revision,config_hash,org_scope_hash,org_scope_json,
+            expected_task_count,blockers_json,status,created_by,created_at)
+        values(#{assessmentYear},#{revision},#{configHash},#{orgScopeHash},#{orgScopeJson},
+            #{expectedTaskCount},#{blockersJson},'PREPARING',#{createdBy},#{createdAt})
+        on duplicate key update assessment_year=values(assessment_year)
+    </insert>
+    <select id="selectPlan" resultType="map">
+        select <include refid="planColumns"/> from qc_it_schedule_plan where assessment_year=#{year}
+    </select>
+    <select id="lockPlan" resultType="map">
+        select <include refid="planColumns"/> from qc_it_schedule_plan where assessment_year=#{year} for update
+    </select>
+    <update id="activatePlan">
+        update qc_it_schedule_plan set status='ACTIVE',activated_at=#{at}
+        where assessment_year=#{year} and status='PREPARING'
+    </update>
+    <sql id="registrationColumns">r.registration_id as registrationId,r.assessment_year as assessmentYear,
+        r.org_id as orgId,r.batch_key as batchKey,r.task_id as taskId,r.item_code as itemCode,r.variant,
+        r.phase,r.config_hash as configHash,r.snapshot_json as snapshotJson,
+        t.period_key as actualPeriod,t.form_id as actualFormId,t.due_date as actualDueDate,
+        t.org_id as actualOrgId,i.code as actualItemCode,
+        t.assignee_id as assigneeId,t.status as taskStatus,
+        w.opening_date as actualOpeningDate,w.normal_due_date as actualNormalDueDate,w.final_end_at as actualFinalEndAt,
+        w.collection_task_id as actualCollectionTaskId,w.assessment_phase as actualPhase,
+        w.initial_rule_json as actualRuleJson,w.full_score_snapshot as actualFullScore,
+        w.scoring_mode as actualScoringMode,w.assessment_year as actualYear,w.source_kind as actualSourceKind,
+        w.source_id as actualSourceId,w.policy_version as actualPolicyVersion,w.workflow_version as actualWorkflowVersion,
+        w.late_enabled as actualLateEnabled,w.grace_days as actualGraceDays</sql>
+    <select id="selectRegistrations" resultType="map">
+        select <include refid="registrationColumns"/> from qc_it_schedule_registration r
+        left join qc_it_task t on t.task_id=r.task_id
+        left join qc_it_item i on i.item_id=t.item_id
+        left join qc_it_workflow_task w on w.task_id=r.task_id
+        where r.assessment_year=#{year} order by r.org_id,r.batch_key
+    </select>
+    <select id="selectReminderDefinitions" resultType="map">
+        select n.task_id as taskId,n.remind_date as remindDate,n.ready_at as readyAt
+        from qc_it_schedule_reminder n join qc_it_schedule_registration r on r.task_id=n.task_id
+        where r.assessment_year=#{year} order by n.task_id,n.remind_date
+    </select>
+    <insert id="insertRegistration">
+        insert into qc_it_schedule_registration(assessment_year,org_id,batch_key,task_id,item_code,
+            variant,phase,config_hash,snapshot_json,created_at)
+        values(#{assessmentYear},#{orgId},#{batchKey},#{taskId},#{itemCode},#{variant},#{phase},
+            #{configHash},#{snapshotJson},#{createdAt})
+    </insert>
+    <insert id="insertReminder">
+        insert into qc_it_schedule_reminder(task_id,remind_date,ready_at,status,created_at)
+        values(#{taskId},#{remindDate},#{readyAt},'PLANNED',#{createdAt})
+    </insert>
+    <sql id="scope">
+        <if test="managedOrgIds != null">and t.org_id in
+            <foreach collection="managedOrgIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </if>
+        <if test="orgId != null">and t.org_id=#{orgId}</if>
+        <if test="assigneeId != null">and t.assignee_id=#{assigneeId}</if>
+    </sql>
+    <select id="selectTaskMetadata" resultType="map">
+        select r.task_id as taskId,r.snapshot_json as snapshotJson from qc_it_schedule_registration r
+        join qc_it_task t on t.task_id=r.task_id
+        join qc_it_schedule_plan p on p.assessment_year=r.assessment_year and p.status='ACTIVE'
+        where t.task_id in
+        <foreach collection="taskIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        <include refid="scope"/>
+        order by t.task_id
+    </select>
+    <select id="selectReadyReminders" resultType="map">
+        select n.reminder_id as reminderId,n.task_id as taskId
+        from qc_it_schedule_reminder n join qc_it_schedule_registration r on r.task_id=n.task_id
+        join qc_it_schedule_plan p on p.assessment_year=r.assessment_year and p.status='ACTIVE'
+        join qc_it_workflow_task w on w.task_id=n.task_id
+        where n.status='PLANNED' and n.ready_at &lt;=#{now} and w.final_end_at &gt;#{now}
+        order by n.ready_at,n.reminder_id limit #{limit}
+    </select>
+    <update id="markReminderReady">
+        update qc_it_schedule_reminder set status='READY',released_at=#{now}
+        where reminder_id=#{reminderId} and status='PLANNED' and ready_at &lt;=#{now}
+    </update>
+    <select id="selectReminders" resultType="map">
+        select n.reminder_id as reminderId,n.task_id as taskId,n.remind_date as remindDate,
+            n.released_at as releasedAt,n.status,r.snapshot_json as snapshotJson,
+            o.org_id as orgId,o.org_code as orgCode,o.org_name as orgName,t.status as taskStatus,
+            t.assignee_id as assigneeId,u.user_name as assigneeName,i.name as itemName
+        from qc_it_schedule_reminder n join qc_it_schedule_registration r on r.task_id=n.task_id
+        join qc_it_schedule_plan p on p.assessment_year=r.assessment_year and p.status='ACTIVE'
+        join qc_it_task t on t.task_id=n.task_id join qc_it_org o on o.org_id=t.org_id
+        join qc_it_item i on i.item_id=t.item_id left join sys_user u on u.user_id=t.assignee_id
+        left join qc_it_submission s on s.sub_id=(select s2.sub_id from qc_it_submission s2 where s2.task_id=t.task_id order by s2.version_no desc limit 1)
+        where n.status='READY'
+        <include refid="scope"/>
+        order by t.org_id,
+            case t.status when '待填报' then 0 when '待重报' then 1 when '待复核' then 2
+                when '已提交' then 3 when '已计分' then 4 when '已逾期' then 5 else 6 end,
+            t.due_date,s.submitted_time desc,n.remind_date desc,n.reminder_id desc
+        limit 1000
+    </select>
+</mapper>

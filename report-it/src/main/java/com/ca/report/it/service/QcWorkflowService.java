@@ -217,11 +217,28 @@ public class QcWorkflowService
         if (latest == null || !"已提交".equals(latest.getStatus())) { throw new ServiceException("没有可撤回的当前材料"); }
     }
 
+    /** Internal ordinary-material acceptance time. The caller holds the task lock and has checked
+     * its actor/latest-version authority. Persist the same business second checked against the
+     * window, instead of the database machine's clock (which may differ during isolated QA). */
+    public Date acceptedMaterialTime(QcTask task)
+    {
+        if (task == null) { throw new ServiceException("任务不存在"); }
+        QcWorkflowTask workflow = lockedWindow(task.getTaskId());
+        if (workflow == null || "ANNUAL_COUNT".equals(workflow.getScoringMode()))
+        { throw new ServiceException("本受理时间入口仅用于新流程普通材料"); }
+        Instant accepted = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        checkWritable(task, workflow, accepted);
+        return Date.from(accepted);
+    }
+
     private void checkWritable(QcTask task, QcWorkflowTask workflow)
+    { checkWritable(task, workflow, clock.instant()); }
+
+    private void checkWritable(QcTask task, QcWorkflowTask workflow, Instant accepted)
     {
         if (yearService.isDynamicTaskCancelled(task.getTaskId()))
         { throw new ServiceException("来源误判已更正，该整改任务已撤销，历史材料保留"); }
-        QcWorkflowWindow.State state = timeWindow(workflow).stateAt(clock);
+        QcWorkflowWindow.State state = timeWindow(workflow).stateAt(accepted);
         if (state == QcWorkflowWindow.State.NOT_OPEN) { throw new ServiceException("任务尚未开放填报"); }
         if (state == QcWorkflowWindow.State.CLOSED || frozen(task.getTaskId()) != null)
         { throw new ServiceException("已到最终截止，材料已锁定，不能提交或撤回"); }

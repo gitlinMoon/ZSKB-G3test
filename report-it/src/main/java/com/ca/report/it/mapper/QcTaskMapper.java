@@ -19,6 +19,8 @@ public interface QcTaskMapper
     public QcTask selectTaskForUpdate(Long taskId);
 
     public int insertTaskIgnore(QcTask task);
+    /** Approved schedule creation must not swallow duplicate, truncation or other integrity errors. */
+    public int insertScheduledTask(QcTask task);
 
     public List<QcTask> selectOverdueTasks();
 

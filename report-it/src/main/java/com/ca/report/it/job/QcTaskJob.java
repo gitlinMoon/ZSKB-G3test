@@ -45,12 +45,18 @@ public class QcTaskJob
 
     @Autowired
     private IQcScoringService scoringService;
+    @Autowired private com.ca.report.it.service.QcScheduleService schedules;
 
     /** 每日跑：当月命中日历 months 才生成，幂等 */
     public void generateTasks()
     {
         LocalDate today = LocalDate.now();
         int y = today.getYear();
+        if(schedules.isActivatedYear(y))
+        {
+            System.out.println("[qcTaskJob] 当前年度已启用正式排程，旧日历不再生成任务");
+            return;
+        }
         int m = today.getMonthValue();
         List<QcOrg> orgs = orgMapper.selectEnabledOrgs();
         int created = 0;

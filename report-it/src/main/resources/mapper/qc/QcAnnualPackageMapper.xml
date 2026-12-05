@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcAnnualPackageMapper">
+ <sql id="columns">p.package_id as packageId,p.org_id as orgId,p.assessment_year as assessmentYear,p.period_key as periodKey,
+  p.config_hash as configHash,p.created_at as createdAt</sql>
+ <select id="selectByAnchor" resultType="map">select <include refid="columns"/> from qc_it_annual_package p join qc_it_annual_package_member m on m.package_id=p.package_id where m.anchor_id=#{anchorId}</select>
+ <select id="selectByKey" resultType="map">select <include refid="columns"/> from qc_it_annual_package p where p.org_id=#{orgId} and p.assessment_year=#{year} and p.period_key=#{period}</select>
+ <select id="lockCollection" resultType="map">select <include refid="columns"/> from qc_it_annual_package p where p.package_id=#{packageId} for update</select>
+ <select id="selectAnchors" resultType="java.lang.Long">select anchor_id from qc_it_annual_package_member where package_id=#{packageId} order by anchor_id</select>
+ <insert id="insertCollection" parameterType="map" useGeneratedKeys="true" keyProperty="packageId">
+  insert into qc_it_annual_package(org_id,assessment_year,period_key,config_hash,created_at) values(#{orgId},#{assessmentYear},#{periodKey},#{configHash},#{createdAt})
+ </insert>
+ <insert id="insertMember">insert into qc_it_annual_package_member(package_id,anchor_id) values(#{packageId},#{anchorId})</insert>
+ <select id="selectRequest" resultType="map">
+  select request_id as requestId,request_hash as requestHash,group_hash as groupHash,result_json as resultJson
+  from qc_it_annual_package_request where package_id=#{packageId} and actor_id=#{actorId} and request_key=#{requestKey}
+ </select>
+ <select id="selectOperationRequest" resultType="java.lang.Long">
+  select request_id from qc_it_annual_package_request where package_id=#{packageId} and actor_id=#{actorId}
+  and JSON_SEARCH(request_payload_json,'one',#{operationHash},NULL,'$[*].records[*].operationKeyHash') is not null order by request_id limit 1
+ </select>
+ <insert id="insertRequest" parameterType="map" useGeneratedKeys="true" keyProperty="requestId">
+  insert into qc_it_annual_package_request(package_id,actor_id,request_key,request_hash,group_hash,request_payload_json,result_json,created_at)
+  values(#{packageId},#{actorId},#{requestKey},#{requestHash},#{groupHash},#{requestPayloadJson},#{resultJson},#{createdAt})
+ </insert>
+</mapper>

@@ -51,6 +51,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         update qc_it_submission set status='已撤回',withdrawn_by=#{actor},withdrawn_time=now()
         where sub_id=#{subId} and status in ('已提交','待复核')
     </update>
+    <update id="withdrawSubmissionAt">
+        update qc_it_submission set status='已撤回',withdrawn_by=#{actor},withdrawn_time=#{acceptedAt}
+        where sub_id=#{subId} and status='已提交'
+    </update>
 
     <update id="updateSubmissionStatus" parameterType="com.ca.report.it.domain.QcSubmission">
         update qc_it_submission set status = #{status} where sub_id = #{subId}
@@ -78,8 +82,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <insert id="insertSubmission" parameterType="com.ca.report.it.domain.QcSubmission" useGeneratedKeys="true" keyProperty="subId">
-        insert into qc_it_submission (task_id,version_no,request_key,request_hash,form_version,form_snapshot_json,rule_snapshot_json,values_json,status,submit_source,submitted_by)
-        values (#{taskId},#{versionNo},#{requestKey},#{requestHash},#{formVersion},#{formSnapshotJson},#{ruleSnapshotJson},#{valuesJson},#{status},#{submitSource},#{submittedBy})
+        insert into qc_it_submission (task_id,version_no,request_key,request_hash,form_version,form_snapshot_json,rule_snapshot_json,values_json,status,submit_source,submitted_by,submitted_time)
+        values (#{taskId},#{versionNo},#{requestKey},#{requestHash},#{formVersion},#{formSnapshotJson},#{ruleSnapshotJson},#{valuesJson},#{status},#{submitSource},#{submittedBy},
+            <choose><when test="submittedTime != null">#{submittedTime}</when><otherwise>now()</otherwise></choose>)
     </insert>
 
 </mapper>

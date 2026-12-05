@@ -198,6 +198,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         }
         sub.setValuesJson(values.toJSONString());sub.setStatus(newWorkflow ? "已提交" : "待复核");
         sub.setSubmitSource("pc");sub.setSubmittedBy(ShiroUtils.getUserId());
+        if (newWorkflow) { sub.setSubmittedTime(workflowService.acceptedMaterialTime(task)); }
         if(submissionMapper.insertSubmission(sub)!=1) { throw new ServiceException("提交保存失败"); }
         for(var att:attachments.entrySet())
         { attachmentMapper.referenceAttachment(sub.getSubId(),att.getKey(),att.getValue()); }
@@ -220,7 +221,10 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         QcSubmission latest=submissionMapper.selectLatestForUpdate(taskId);
         if(latest==null || !latest.getSubId().equals(subId)) { throw new ServiceException("提交版本已变更，请刷新"); }
         policy.checkWithdraw(task,latest);
-        if(submissionMapper.withdrawSubmission(subId,ShiroUtils.getUserId())!=1)
+        int changed = workflowService.lockedWindow(taskId) == null
+                ? submissionMapper.withdrawSubmission(subId,ShiroUtils.getUserId())
+                : submissionMapper.withdrawSubmissionAt(subId,ShiroUtils.getUserId(),workflowService.acceptedMaterialTime(task));
+        if(changed!=1)
         { throw new ServiceException("材料已被处理，不能撤回"); }
         task.setStatus("待填报");taskMapper.updateTaskStatus(task);
     }

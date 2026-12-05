@@ -20,6 +20,7 @@ public class QcTaskServiceImpl implements IQcTaskService
     @Autowired private QcSubmissionPolicy submissionPolicy;
     @Autowired private QcWorkflowService workflows;
     @Autowired private QcAnnualMaterialService annualMaterials;
+    @Autowired private QcScheduleService schedules;
 
     @Override
     public List<QcTask> selectTaskList(QcTask query)
@@ -39,9 +40,18 @@ public class QcTaskServiceImpl implements IQcTaskService
 
     private List<QcTask> decorate(List<QcTask> tasks)
     {
+        var metadata=schedules.taskMetadata(tasks.stream().map(QcTask::getTaskId).toList());
         for (QcTask task : tasks)
         {
+            if(metadata.containsKey(task.getTaskId()))task.getParams().putAll(metadata.get(task.getTaskId()));
             var workflow=workflows.window(task.getTaskId());
+            if(workflow!=null)
+            {
+                task.getParams().put("workflowVersion",workflow.getWorkflowVersion());
+                task.getParams().put("assessmentPhase",workflow.getAssessmentPhase());
+                task.getParams().put("finalDue",workflows.timeWindow(workflow).getFinalEndExclusive()
+                    .atZone(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE).toLocalDate().minusDays(1).toString());
+            }
             if(workflow!=null && "ANNUAL_COUNT".equals(workflow.getScoringMode()))
             {
                 task.setCanSubmit(false);task.setCanWithdraw(false);
@@ -74,6 +84,9 @@ public class QcTaskServiceImpl implements IQcTaskService
     private void applyScope(QcTask query)
     {
         scopeService.checkNonReviewAccess();
+        Object workflowMode=query.getParams().get("workflowMode");
+        if(workflowMode!=null && !java.util.Set.of("","FORMAL","LEGACY").contains(String.valueOf(workflowMode)))
+            throw new com.ruoyi.common.exception.ServiceException("请选择有效的任务流程");
         query.getParams().remove("managedOrgIds");
         if (!scopeService.isGroupAdmin())
         {

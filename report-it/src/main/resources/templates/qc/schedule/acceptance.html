@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org"><head><th:block th:include="include :: header('本地验收控制')" /></head>
+<body class="gray-bg"><div class="wrapper wrapper-content"><div class="ibox"><div class="ibox-content">
+<h3>本地验收控制</h3><div class="alert alert-warning">此页面只控制隔离测试服务的业务日期。请先测完本阶段，再向前推进。已冻结材料不会因测试服务重启而重新开放。</div>
+<p>当前验收日期：<strong id="today" th:text="${today}"></strong></p>
+<label>下一阶段日期：<input type="date" id="target-date" min="2025-11-05" max="2026-11-15" th:value="${today}"></label>
+<button class="btn btn-warning" id="advance-date">推进验收日期</button>
+<button class="btn btn-primary" id="run-worker">执行到期冻结、抽样与分派</button>
+<a class="btn btn-default" th:href="@{/qc/schedule}">排程</a><a class="btn btn-default" th:href="@{/qc/task}">填报任务</a>
+<ul><li th:each="p:${profiles}" th:text="${p.label + '：' + p.date}"></li></ul>
+<p id="worker-result"></p>
+</div></div></div><th:block th:include="include :: footer" /><script th:src="@{/qc/js/review-feedback.js}"></script><script th:src="@{/qc/js/schedule-view.js}"></script>
+<script th:inline="javascript">
+var today=[[${today}]],processing=false;
+function acceptanceBusy(value){processing=value;['advance-date','run-worker','target-date'].forEach(function(id){document.getElementById(id).disabled=value;});}
+document.getElementById('advance-date').addEventListener('click',function(){if(processing)return;var target=document.getElementById('target-date').value;
+if(!/^\d{4}-\d{2}-\d{2}$/.test(target)||!Number.isFinite(Date.parse(target))||new Date(target+'T00:00:00Z').toISOString().slice(0,10)!==target||target<=today||target<'2025-11-05'||target>'2026-11-15'){$.modal.msgWarning('请选择考核期内晚于当前验收日期的日期');return;}
+$.modal.confirm('推进到 '+target+' 后不能退回，请先完成当前阶段测试。确认推进？',function(){
+if(processing)return;acceptanceBusy(true);
+$.ajax({url:ctx+'qc/acceptance/advance',type:'post',contentType:'application/json',dataType:'json',data:JSON.stringify({expected:today,target:target}),success:function(r){QcReviewFeedback.handle(r,function(){window.location.reload();});},error:QcReviewFeedback.handleError,complete:function(){acceptanceBusy(false);}});});});
+document.getElementById('run-worker').addEventListener('click',function(){if(processing)return;acceptanceBusy(true);
+$.ajax({url:ctx+'qc/acceptance/run',type:'post',dataType:'json',success:function(r){QcReviewFeedback.handle(r,function(){document.getElementById('worker-result').textContent=QcScheduleView.executionResult(r.data);});},error:QcReviewFeedback.handleError,complete:function(){acceptanceBusy(false);}});});
+</script></body></html>

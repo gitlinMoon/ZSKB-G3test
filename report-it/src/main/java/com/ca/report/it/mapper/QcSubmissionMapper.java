@@ -21,6 +21,7 @@ public interface QcSubmissionMapper
     public QcSubmission selectLatestForUpdate(Long taskId);
     public QcSubmission selectByRequest(@Param("taskId") Long taskId, @Param("requestKey") String requestKey);
     public int withdrawSubmission(@Param("subId") Long subId, @Param("actor") Long actor);
+    public int withdrawSubmissionAt(@Param("subId") Long subId, @Param("actor") Long actor, @Param("acceptedAt") java.util.Date acceptedAt);
 
     public int updateSubmissionStatus(QcSubmission submission);
 

@@ -6,6 +6,9 @@
     var schema = JSON.parse(data.formJson || '{}');
     var values = JSON.parse(data.valuesJson || '{}');
     var saving = false;
+    var componentApi = window.QcComponentVerdict;
+    var componentMode = !data.annual && JSON.parse(data.ruleJson || '{}').version === 3;
+    var componentEditor = null, componentError = '';
     function display(value) {
         if (value === true) return '是';
         if (value === false) return '否';
@@ -50,9 +53,20 @@
         $('#sampleMaterial').append(block);
     });
     var details = JSON.parse(data.initialDetailJson || '{}');
-    (details.entries || []).forEach(function (entry) {
+    (!componentMode ? (details.entries || details.facts || []) : []).forEach(function (entry) {
         if (Number(entry.points) > 0) $('<p>').text((entry.reason || '初判规则') + '：扣 ' + entry.points + ' 分').appendTo('#initialFacts');
     });
+    if (componentMode) {
+        if (componentApi) componentApi.renderDetail('#initialFacts', data.initialComponentDetailJson || data.initialDetailJson);
+        if (data.canDecide) {
+            $('#legacyTotalGroup').hide();$('#legacyReasonGroup').hide();$('#legacyDecisionInstructions').hide();
+            $('#totalDeduct').prop('readOnly', true);$('#componentDecisionInstructions').show();
+            try { if (!componentApi) throw new Error('分项裁定组件未加载，请刷新后重试');
+                componentEditor = componentApi.create('#componentDecision', data.ruleJson,
+                data.initialComponentDetailJson || data.initialDetailJson, data.effectiveComponentDetailJson, {editable: true}); }
+            catch (e) { componentError = e.message;$('<p>').addClass('text-warning').text(componentError).appendTo('#componentDecision'); }
+        }
+    }
     var history = data.history || [];
     if (!history.length) $('<p>').addClass('sample-note').text('暂无此前已冻结的同机构同事项材料。').appendTo('#sampleHistory');
     history.forEach(function (item) {
@@ -67,6 +81,7 @@
         if (v.deductReason) $('<p>').text('理由：' + v.deductReason).appendTo(block);
         if (v.correctionReason) $('<p>').text('更正原因：' + v.correctionReason).appendTo(block);
         if (v.comment) $('<p>').text('备注：' + v.comment).appendTo(block);
+        if (componentApi) componentApi.renderDetail(block, v.componentDetailJson);
         block.appendTo('#sampleVerdicts');
     });
     window.sampleDecide = function (conclusion) {
@@ -74,7 +89,16 @@
         var reason = $('#deductReason').val().trim();
         var correction = $('#correctionReason').val().trim();
         var amount = conclusion === '通过' ? null : $('#totalDeduct').val();
-        if (conclusion === '扣分' && (!/^\d+(?:\.\d{1,2})?$/.test(amount) || Number(amount) > Number(data.workflow.fullScoreSnapshot))) {
+        var componentFacts;
+        if (componentMode) {
+            if (componentError || !componentEditor) { $.modal.msgWarning(componentError || '分项规则尚未加载，请刷新后重试'); return; }
+            if (conclusion === '扣分') {
+                try { var finalComponents = componentEditor.collect();amount = finalComponents.totalDeduct;componentFacts = finalComponents.componentFacts; }
+                catch (e) { $.modal.msgWarning(e.message);return; }
+                reason = '按分项本轮最终扣分裁定，具体依据见各分项原因';
+            }
+        }
+        if (!componentMode && conclusion === '扣分' && (!/^\d+(?:\.\d{1,2})?$/.test(amount) || Number(amount) > Number(data.workflow.fullScoreSnapshot))) {
             $.modal.msgWarning('请输入0至事项满分之间的最终总扣分，最多两位小数'); return;
         }
         if (conclusion === '扣分' && !reason) { $.modal.msgWarning('请填写调整理由'); return; }
@@ -85,7 +109,7 @@
         $.ajax({url:ctx+'qc/review/decide',type:'post',contentType:'application/json',dataType:'json',
             data:JSON.stringify({reviewTaskId:data.reviewTask.reviewTaskId,rowRevision:data.reviewTask.rowRevision,
                 requestKey:data.requestKey,conclusion:conclusion,deductAmount:amount,deductReason:reason,
-                correctionReason:correction,comment:$('#reviewComment').val().trim()}),
+                componentFacts:componentFacts,correctionReason:correction,comment:$('#reviewComment').val().trim()}),
             success:function (result) {
                 if (result && result.code === 0) {
                     if (window.parent && window.parent.$ && window.parent.$.table) window.parent.$.table.refresh();

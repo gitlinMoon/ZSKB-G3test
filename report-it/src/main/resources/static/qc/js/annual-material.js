@@ -118,6 +118,42 @@
                 error:function(){$.modal.msgError('撤回失败，请确认网络后重试');},complete:function(){saving=false;}});
         });
     }
+    function renderDeclaration(){
+        if(!data.task||data.task.itemCode!=='ZHLC')return;
+        var target=$('#annualDeclarationBody'),allowed=['新增','变更','禁用'];
+        var declaration=data.declarationSnapshot!=null?data.declarationSnapshot:data.declaration;
+        if(!declaration||!Array.isArray(declaration.types)||typeof declaration.note!=='string'
+                ||!Number.isSafeInteger(declaration.revision)||declaration.revision<0
+                ||declaration.types.some(function(value,index,all){return !allowed.includes(value)||all.indexOf(value)!==index;})){
+            $('<p>').addClass('text-warning').text('声明尚未加载或数据不完整，请刷新后核对；当前未默认选择任何类型。').appendTo(target);return;
+        }
+        var editable=data.canWrite===true&&!data.frozenSnapshot&&data.declarationSnapshot==null;
+        if(!editable){
+            $('<p>').text(declaration.types.length?'声明全年未发生：'+declaration.types.join('、'):'未声明任何类型全年未发生。').appendTo(target);
+            $('<p>').addClass('annual-value').text(declaration.note||'未填写说明。').appendTo(target);
+            $('<p>').text('声明版本 '+declaration.revision+'；仅供查看，不改变已登记案例或材料。').appendTo(target);return;
+        }
+        var entries=[];
+        allowed.forEach(function(type){
+            var label=$('<label>').addClass('checkbox-inline');
+            var input=$('<input>').attr({type:'checkbox',value:type}).prop('checked',declaration.types.includes(type));
+            label.append(input).append($('<span>').text(type));target.append(label);entries.push({type:type,input:input});
+        });
+        var note=$('<textarea>').attr({rows:3,maxlength:1000}).addClass('form-control').val(declaration.note);
+        $('<label>').text('声明说明').appendTo(target);target.append(note);
+        $('<p>').text('未勾选表示未声明该类型全年未发生；保存空选项不会清空或撤回已提交案例。').appendTo(target);
+        var saveButton=$('<button>').attr({type:'button',id:'annualDeclarationSave'}).addClass('btn btn-primary').text('保存年度声明');
+        saveButton.on('click',function(){
+            if(!editable||saving)return;if(pending){$.modal.msgWarning('附件上传中，请稍后保存声明');return;}
+            var types=entries.filter(function(entry){return entry.input.prop('checked')===true;}).map(function(entry){return entry.type;});
+            saving=true;saveButton.prop('disabled',true);
+            $.ajax({url:ctx+'qc/annual/declaration',type:'post',contentType:'application/json',dataType:'json',
+                data:JSON.stringify({collectionTaskId:data.task.taskId,types:types,note:note.val().trim(),rowRevision:data.task.rowRevision}),
+                success:function(result){if(result&&result.code===0)window.location.reload();else $.modal.msgError(result&&result.msg?result.msg:'声明保存失败，请刷新后重试');},
+                error:function(){$.modal.msgError('声明保存失败，已填写内容保留，请确认网络后重试');},
+                complete:function(){saving=false;saveButton.prop('disabled',false);}});
+        });target.append(saveButton);
+    }
     $('#annualAdd').on('click',function(){edit(null);});$('#annualSave').on('click',save);
-    $('#annualCancel').on('click',function(){if(!saving&&!pending)$('#annualEditor').hide();});renderRecords();
+    $('#annualCancel').on('click',function(){if(!saving&&!pending)$('#annualEditor').hide();});renderRecords();renderDeclaration();
 }());

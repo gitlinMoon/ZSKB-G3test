@@ -161,6 +161,8 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         JSONObject fj=JSON.parseObject(schema);
         QcFormValidator.validate(fj,values,task);
         var newConfig = workflowService.lockedWindow(taskId);
+        if("V3".equals(fj.getString("validationProfile")) && newConfig==null)
+        { throw new ServiceException("正式新版表单尚未配置评分窗口，不能按旧流程提交"); }
         if (newConfig != null)
         {
             // Validate the declared-value contract now, but persist no verdict until final freeze.

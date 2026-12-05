@@ -2,6 +2,7 @@
     'use strict';
     var data=window.sampleReviewData;if(!data||!data.annual)return;
     var editing=[],saving=false;
+    var componentApi=window.QcComponentVerdict;
     function display(value){return value===true?'是':value===false?'否':value==null||value===''?'未填写':typeof value==='object'?JSON.stringify(value):String(value);}
     function link(path,label){return $('<a>').attr({href:ctx.replace(/\/$/,'')+path,target:'_blank',rel:'noopener noreferrer'}).text(label);}
     (data.annualRecords||[]).forEach(function(record,index){
@@ -24,11 +25,31 @@
         });
         $('<p>').text('本条初判扣分 '+record.initialDeduct+'；当前有效扣分 '+record.effectiveDeduct).appendTo(card);
         if(record.priorVerdict)$('<p>').text('已有结论：'+(record.priorVerdict.reviewerName||'复核员')+'；'+(record.priorVerdict.reason||'按材料核验')).appendTo(card);
+        var recordRule=record.ruleJson||data.recordRuleJson;
+        var componentMode=JSON.parse(recordRule||'{}').version===3;
         if(record.canReview&&data.canDecide){
-            var amount=$('<input>').attr({type:'number',min:0,max:data.workflow.fullScoreSnapshot,step:'0.01'}).addClass('form-control').val(record.effectiveDeduct);
-            var reason=$('<textarea>').attr({maxlength:1000,rows:2}).addClass('form-control');
-            $('<label>').text('本条最终扣分').appendTo(card);card.append(amount);$('<label>').text('调整理由（扣分与初判相同时可沿用初判）').appendTo(card);card.append(reason);
-            editing.push({record:record,amount:amount,reason:reason});
+            if(componentMode){
+                var conclusion=$('<select>').addClass('form-control').append($('<option>').val('通过').text('通过，保留本条初判')).append($('<option>').val('扣分').text('按分项本轮最终扣分裁定'));
+                conclusion.val(data.reviewTask.status==='COMPLETED'&&record.effectiveComponentDetailJson?'扣分':'通过');card.append(conclusion);
+                var keepInitial=$('<p>').addClass('sample-note').text('通过将保留本条原初判 '+record.initialDeduct+' 分，不能视为清零。').appendTo(card);
+                var componentBox=$('<div>').appendTo(card);
+                try{
+                    if(!componentApi)throw new Error('分项裁定组件未加载，请刷新后重试');
+                    var editor=componentApi.create(componentBox,recordRule,record.initialComponentDetailJson,record.effectiveComponentDetailJson,{editable:true});
+                    var entry={record:record,component:editor,conclusion:conclusion};editing.push(entry);
+                    (function(select,box,notice){
+                        function change(){if(select.val()==='扣分'){box.show();notice.hide();}else{box.hide();notice.show();}}
+                        select.on('change',change);change();
+                    })(conclusion,componentBox,keepInitial);
+                }catch(e){$('<p>').addClass('text-warning').text(e.message).appendTo(componentBox);editing.push({record:record,error:e.message});}
+            }else{
+                var amount=$('<input>').attr({type:'number',min:0,max:data.workflow.fullScoreSnapshot,step:'0.01'}).addClass('form-control').val(record.effectiveDeduct);
+                var reason=$('<textarea>').attr({maxlength:1000,rows:2}).addClass('form-control');
+                $('<label>').text('本条最终扣分').appendTo(card);card.append(amount);$('<label>').text('调整理由（扣分与初判相同时可沿用初判）').appendTo(card);card.append(reason);
+                editing.push({record:record,amount:amount,reason:reason});
+            }
+        }else if(componentMode&&componentApi){
+            componentApi.renderDetail(card,record.effectiveComponentDetailJson||record.initialComponentDetailJson);
         }
         $('#annualRecordReview').append(card);
     });
@@ -36,6 +57,21 @@
         if(saving||!data.canDecide)return;
         var decisions=[],correction=$('#annualCorrectionReason').val().trim(),invalid='';
         editing.forEach(function(entry){
+            if(entry.error){invalid=entry.error;return;}
+            if(entry.component){
+                var conclusion=entry.conclusion.val(),record=entry.record;
+                if(conclusion==='通过'){
+                    decisions.push({recordId:record.recordId,subId:record.subId,conclusion:'通过',totalDeduct:null,deductReason:null});
+                    return;
+                }
+                try{
+                    var finalComponents=entry.component.collect();
+                    if(finalComponents.totalDeduct<Number(record.initialDeduct)&&!correction)invalid='降低记录初判扣分必须填写更正原因';
+                    decisions.push({recordId:record.recordId,subId:record.subId,conclusion:'扣分',totalDeduct:finalComponents.totalDeduct,
+                        deductReason:'按分项本轮最终扣分裁定，具体依据见各分项原因',componentFacts:finalComponents.componentFacts});
+                }catch(e){invalid=e.message;}
+                return;
+            }
             var value=entry.amount.val(),reason=entry.reason.val().trim(),record=entry.record;
             if(!/^\d+(?:\.\d{1,2})?$/.test(value)||Number(value)>Number(data.workflow.fullScoreSnapshot))invalid='记录扣分须在0至事项满分之间，最多两位小数';
             var same=Number(value)===Number(record.initialDeduct);

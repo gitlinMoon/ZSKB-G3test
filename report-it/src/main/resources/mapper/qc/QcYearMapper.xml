@@ -49,11 +49,12 @@
         select e.task_id as taskId,e.org_id as orgId,e.item_id as itemId,e.scoring_mode as scoringMode,
             e.assessment_phase as assessmentPhase,e.final_end_at as finalEndAt,
             f.freeze_id as freezeId,f.frozen_sub_id as frozenSubId,f.initial_deduct as initialDeduct,
+            f.initial_detail_json as initialDetailJson,f.rule_snapshot_json as freezeRuleSnapshotJson,
             m.member_id as memberId,m.selected as selected,m.eligible as eligible,
             b.status as sampleStatus,b.policy_version as samplePolicyVersion,b.final_end_at as sampleFinalEndAt,
-            w.policy_version as policyVersion,r.review_task_id as reviewTaskId,r.status as reviewStatus,
+            w.policy_version as policyVersion,w.initial_rule_json as initialRuleJson,r.review_task_id as reviewTaskId,r.status as reviewStatus,
             r.effective_deduct as effectiveDeduct,r.effective_verdict_id as effectiveVerdictId,
-            v.verdict_id as referencedVerdictId
+            v.verdict_id as referencedVerdictId,v.component_detail_json as componentDetailJson
         from qc_it_year_expected_task e
         left join qc_it_workflow_task w on w.task_id=e.task_id
         left join qc_it_task_freeze f on f.task_id=e.task_id

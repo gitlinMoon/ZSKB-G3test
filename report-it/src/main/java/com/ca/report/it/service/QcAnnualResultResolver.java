@@ -33,6 +33,8 @@ public class QcAnnualResultResolver
                 || policy.getBigDecimal("fullScore")==null || policy.getBigDecimal("fullScore").signum()<0)
         { throw new ServiceException("冻结时的年度计分规则快照不完整"); }
         BigDecimal full=policy.getBigDecimal("fullScore");
+        if(com.ca.report.it.util.QcScoreComponents.isV3(policy.getJSONObject("recordRule").toJSONString()))
+        { return resolveComponents(frozen,policy,full); }
         List<Map<String,Object>> snapshot=materials.selectSnapshotRecords(frozen.getFreezeId());
         BigDecimal missing=BigDecimal.ZERO;
         if("FINAL".equals(policy.getString("phase")))
@@ -69,5 +71,53 @@ public class QcAnnualResultResolver
     {
         if(value==null)throw new ServiceException("年度记录缺少扣分依据");
         return value instanceof BigDecimal decimal?decimal:new BigDecimal(String.valueOf(value));
+    }
+
+    private Map<String,Object> resolveComponents(QcTaskFreeze frozen,com.alibaba.fastjson2.JSONObject policy,BigDecimal full)
+    {
+        String rule=policy.getJSONObject("recordRule").toJSONString();
+        var scorePolicy=com.ca.report.it.util.QcScoreComponents.scorePolicy(rule,full);
+        var snapshot=materials.selectSnapshotRecords(frozen.getFreezeId());
+        int missing="FINAL".equals(policy.getString("phase"))?Math.max(0,policy.getIntValue("requiredCount")-snapshot.size()):0;
+        var initial=new ArrayList<com.ca.report.it.util.QcScoreComponents.Contribution>();
+        var effective=new ArrayList<com.ca.report.it.util.QcScoreComponents.Contribution>();
+        String missingDetail=com.ca.report.it.util.QcComponentFacts.missingRecords(rule,full,missing,policy.getBigDecimal("missingPerRecord"));
+        initial.add(new com.ca.report.it.util.QcScoreComponents.Contribution("ANNUAL_QUANTITY",missingDetail));
+        effective.add(new com.ca.report.it.util.QcScoreComponents.Contribution("ANNUAL_QUANTITY",missingDetail));
+        var rows=new ArrayList<Map<String,Object>>();
+        for(var record:snapshot)
+        {
+            Long id=((Number)record.get("recordId")).longValue(),sub=((Number)record.get("subId")).longValue();
+            var auto=com.ca.report.it.util.QcInitialScoring.evaluate(rule,full,JSON.parseObject(String.valueOf(record.get("valuesJson"))),true);
+            if(auto.deductAmount().compareTo(amount(record.get("initialDeduct")))!=0)throw new ServiceException("年度记录初判快照与分项依据不一致");
+            var reviewed=verdicts.selectEffectiveRecord(id,sub);String detail=auto.detailJson();
+            if(reviewed!=null)
+            {
+                if(reviewed.get("componentDetailJson")==null)throw new ServiceException("分项年度材料缺少有效裁定明细，不能按旧总额猜测");
+                detail=String.valueOf(reviewed.get("componentDetailJson"));
+                var verified=com.ca.report.it.util.QcScoreComponents.aggregate(scorePolicy,List.of(
+                    new com.ca.report.it.util.QcScoreComponents.Contribution("VALIDATE",detail)));
+                if(verified.deductAmount().compareTo(amount(reviewed.get("recordDeduct")))!=0
+                    || JSON.parseObject(detail).getBigDecimal("deductAmount")==null
+                    || verified.deductAmount().compareTo(JSON.parseObject(detail).getBigDecimal("deductAmount"))!=0)
+                    throw new ServiceException("年度有效记录分项事实与已保存扣分不一致");
+            }
+            else if(record.get("lockedReviewTaskId")!=null && record.get("lockedSubId") instanceof Number locked && locked.longValue()==sub)
+            { throw new ServiceException("已定档年度材料缺少对应复核结论"); }
+            String namespace="RECORD:"+id+":"+sub;
+            initial.add(new com.ca.report.it.util.QcScoreComponents.Contribution(namespace,auto.detailJson()));
+            effective.add(new com.ca.report.it.util.QcScoreComponents.Contribution(namespace,detail));
+            var row=new HashMap<String,Object>();row.put("recordId",id);row.put("subId",sub);row.put("initialDeduct",auto.deductAmount());
+            row.put("effectiveDeduct",reviewed==null?auto.deductAmount():amount(reviewed.get("recordDeduct")));
+            row.put("reviewed",reviewed!=null);row.put("effectiveVerdict",reviewed);rows.add(row);
+        }
+        var auto=com.ca.report.it.util.QcScoreComponents.aggregate(scorePolicy,initial);
+        var current=com.ca.report.it.util.QcScoreComponents.aggregate(scorePolicy,effective);
+        var result=new HashMap<String,Object>();result.put("countMissingDeduct",policy.getBigDecimal("missingPerRecord").multiply(BigDecimal.valueOf(missing)));
+        result.put("initialDeduct",auto.deductAmount());result.put("effectiveDeduct",current.deductAmount());
+        result.put("rawInitialDeduct",JSON.parseObject(auto.detailJson()).getBigDecimal("rawDeduct"));
+        result.put("rawEffectiveDeduct",JSON.parseObject(current.detailJson()).getBigDecimal("rawDeduct"));
+        result.put("initialComponentDetailJson",auto.detailJson());result.put("effectiveComponentDetailJson",current.detailJson());
+        result.put("recordCount",snapshot.size());result.put("requiredCount",policy.getIntValue("requiredCount"));result.put("records",rows);return result;
     }
 }

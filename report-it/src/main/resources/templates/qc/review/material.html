@@ -12,6 +12,14 @@
     <div id="initialFacts"></div>
 </div>
 <div class="sample-card"><h4>填报内容</h4><div id="sampleMaterial"></div></div>
+<div class="sample-card" id="annualDeclarationSnapshot" th:if="${data.task.itemCode=='ZHLC' and data['declarationSnapshot']!=null}">
+    <h4>冻结时的年度未发生类型声明</h4>
+    <p>此声明只用于核验类型覆盖，不是案例，不增加全年5例的已交数量。</p>
+    <p th:if="${#lists.isEmpty(data.declarationSnapshot.types)}">未声明任何类型全年未发生。</p>
+    <p th:if="${!#lists.isEmpty(data.declarationSnapshot.types)}">声明全年未发生：<span th:each="type,iter:${data.declarationSnapshot.types}" th:text="${type+(iter.last?'':'、')}"></span></p>
+    <p class="sample-value" th:text="${data.declarationSnapshot.note}"></p>
+    <p th:text="${'声明版本 '+data.declarationSnapshot.revision+'；冻结快照仅供查看。'}"></p>
+</div>
 <div class="sample-card" th:if="${data.annual==true}">
     <h4 th:text="${data.annualPhase=='STAGE'?'本阶段材料暂评':'年度累计材料收口'}"></h4>
     <p th:if="${data.annualPhase=='STAGE'}">本阶段不处罚全年尚未完成的次数。已复核记录材料定档，收口时直接引用结论。</p>
@@ -26,9 +34,11 @@
 <div class="sample-card" th:if="${!data.historical}"><h4>此前同机构、同事项材料</h4><div id="sampleHistory"></div></div>
 <div class="sample-card" th:if="${data.canDecide and data.annual!=true}">
     <h4 th:text="${data.reviewTask.status=='COMPLETED'?'更正本轮裁定':'本轮裁定'}"></h4>
-    <p>通过保留初判扣分。调整时填写<strong>本轮最终总扣分</strong>，不会与初判再次相加；请勿重复扣同一问题。</p>
-    <div class="form-group"><label>最终总扣分</label><input id="totalDeduct" class="form-control" style="max-width:240px" type="number" min="0" step="0.01" th:max="${data.workflow.fullScoreSnapshot}" th:value="${data.reviewTask.effectiveDeduct!=null?data.reviewTask.effectiveDeduct:data.freeze.initialDeduct}"></div>
-    <div class="form-group"><label>调整理由（调整总扣分时必填）</label><textarea id="deductReason" class="form-control" rows="2" maxlength="1000"></textarea></div>
+    <p id="legacyDecisionInstructions">通过保留初判扣分。调整时填写<strong>本轮最终总扣分</strong>，不会与初判再次相加；请勿重复扣同一问题。</p>
+    <p id="componentDecisionInstructions" style="display:none">通过保留原初判。需要调整时逐分项填写本轮最终扣分及原因；系统按分项和事项上限计算总额，不再叠加初判。</p>
+    <div id="componentDecision"></div>
+    <div class="form-group" id="legacyTotalGroup"><label>最终总扣分</label><input id="totalDeduct" class="form-control" style="max-width:240px" type="number" min="0" step="0.01" th:max="${data.workflow.fullScoreSnapshot}" th:value="${data.reviewTask.effectiveDeduct!=null?data.reviewTask.effectiveDeduct:data.freeze.initialDeduct}"></div>
+    <div class="form-group" id="legacyReasonGroup"><label>调整理由（调整总扣分时必填）</label><textarea id="deductReason" class="form-control" rows="2" maxlength="1000"></textarea></div>
     <div class="form-group"><label>更正原因（降低初判扣分，或修改已完成裁定时必填）</label><textarea id="correctionReason" class="form-control" rows="2" maxlength="1000"></textarea></div>
     <div class="form-group"><label>备注</label><textarea id="reviewComment" class="form-control" rows="2" maxlength="1000"></textarea></div>
     <button class="btn btn-success sample-decision" onclick="sampleDecide('通过')">通过，保留初判扣分</button>
@@ -38,6 +48,7 @@
 <div class="sample-card" th:if="${!data.historical}"><h4>裁定历史</h4><div id="sampleVerdicts"></div></div>
 <th:block th:include="include :: footer" />
 <script th:inline="javascript">window.sampleReviewData=[[${data}]];</script>
+<script th:src="@{/qc/js/component-verdict.js}"></script>
 <script th:src="@{/qc/js/sample-review.js}"></script>
 <script th:if="${data.annual==true}" th:src="@{/qc/js/annual-review.js}"></script>
 </body></html>

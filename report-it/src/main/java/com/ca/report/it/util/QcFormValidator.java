@@ -17,7 +17,12 @@ public final class QcFormValidator
 
     public static void validate(JSONObject form, JSONObject values, QcTask task)
     {
+        if (form == null) { throw new ServiceException("表单配置不存在，请联系管理员"); }
         if (values == null) { throw new ServiceException("填报数据必须为对象"); }
+        String profile = form.getString("validationProfile");
+        if (profile != null && !"V3".equals(profile))
+        { throw new ServiceException("表单校验版本无效，请联系管理员"); }
+        boolean v3 = "V3".equals(profile);
         JSONArray fields = form.getJSONArray("fields");
         if (fields == null) { throw new ServiceException("表单字段配置不完整，请联系管理员"); }
         Set<String> keys = new HashSet<>();
@@ -28,7 +33,10 @@ public final class QcFormValidator
             keys.add(key);
             String label = field.getString("label");
             Object value = values.get(key);
-            boolean required = Boolean.TRUE.equals(field.getBoolean("required")) || conditionalRequired(key, values, task);
+            // V3 distinguishes structural answers from missing evidence that is itself scored.
+            // Legacy task snapshots keep their original conditional-required behavior.
+            boolean required = Boolean.TRUE.equals(field.getBoolean("required"))
+                    || (v3 ? conditionalRequiredV3(key, values) : conditionalRequired(key, values, task));
             boolean empty = value == null || value instanceof String && ((String) value).isBlank()
                     || value instanceof JSONArray && ((JSONArray) value).isEmpty();
             if (empty)
@@ -108,6 +116,21 @@ public final class QcFormValidator
         checkCount(values, "closed", "total", "闭环工单数不能大于工单总数");
         checkCount(values, "qxqd_ok", "qxqd_cnt", "按期答复数不能大于权利请求笔数");
         checkCount(values, "bgbd_chk", "bgbd_chg", "抽查数不能大于季度变更数");
+        if (v3)
+        {
+            checkCount(values, "signed", "should", "实签人数不能大于应签人数");
+            checkCount(values, "ontime_reports", "expected_reports", "按期报送数不能大于应报数");
+            checkCount(values, "overdues", "qxqd_cnt", "超期请求数不能大于权利请求笔数");
+            checkCount(values, "unexplained_refusals", "qxqd_cnt", "拒绝未说明理由的请求数不能大于权利请求笔数");
+        }
+    }
+
+    /** Explicit business requirements retained for V3; other evidence may be missing and scored as declared. */
+    private static boolean conditionalRequiredV3(String key, JSONObject values)
+    {
+        return "pldc_ledger".equals(key) && positive(values.get("pldc_cnt"))
+                || "dwtg_ledger".equals(key)
+                        && (positive(values.get("dwtg_out")) || positive(values.get("dwtg_auth")));
     }
 
     /**

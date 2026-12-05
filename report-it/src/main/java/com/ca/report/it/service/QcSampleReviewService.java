@@ -169,6 +169,9 @@ public class QcSampleReviewService
         data.put("formJson",frozen.getFormSnapshotJson());
         data.put("valuesJson",frozen.getValuesSnapshotJson()==null?"{}":frozen.getValuesSnapshotJson());
         data.put("initialDetailJson",frozen.getInitialDetailJson());
+        data.put("ruleJson",frozen.getRuleSnapshotJson());data.put("initialComponentDetailJson",frozen.getInitialDetailJson());
+        var previousVerdicts=verdicts.selectVerdicts(review.getReviewTaskId());
+        data.put("effectiveComponentDetailJson",previousVerdicts.isEmpty()?null:previousVerdicts.get(0).get("componentDetailJson"));
         boolean annual = "ANNUAL_COUNT".equals(workflow.getScoringMode());
         data.put("annual",annual);
         data.put("annualPhase",workflow.getAssessmentPhase());
@@ -188,6 +191,9 @@ public class QcSampleReviewService
         data.put("attachments",files);
         if (annual)
         {
+            String recordRule=JSON.parseObject(frozen.getRuleSnapshotJson()).getJSONObject("recordRule").toJSONString();
+            data.put("recordRuleJson",recordRule);
+            data.put("declarationSnapshot",JSON.parseObject(frozen.getRuleSnapshotJson()).getJSONObject("declarationSnapshot"));
             List<Map<String,Object>> recordViews=new ArrayList<>();
             for (var raw : annualMaterials.selectSnapshotRecords(frozen.getFreezeId()))
             {
@@ -202,6 +208,12 @@ public class QcSampleReviewService
                 record.put("canReview",!historical && !scoreFrozen && (source==null || source.equals(review.getReviewTaskId())));
                 record.put("effectiveDeduct",effective==null?raw.get("initialDeduct"):effective.get("recordDeduct"));
                 record.put("priorVerdict",effective);
+                record.put("ruleJson",recordRule);
+                if(com.ca.report.it.util.QcScoreComponents.isV3(recordRule))
+                {
+                    record.put("initialComponentDetailJson",com.ca.report.it.util.QcInitialScoring.evaluate(recordRule,workflow.getFullScoreSnapshot(),JSON.parseObject(String.valueOf(raw.get("valuesJson"))),true).detailJson());
+                    record.put("effectiveComponentDetailJson",effective==null?null:effective.get("componentDetailJson"));
+                }
                 List<Map<String,Object>> recordFiles=new ArrayList<>();
                 for (var a:attachments.selectAttachmentsByBiz("submission",subId))
                 {
@@ -260,6 +272,11 @@ public class QcSampleReviewService
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void decide(Long reviewTaskId,String conclusion,BigDecimal deductAmount,String deductReason,String comment,
                        String correctionReason,Long rowRevision,String requestKey)
+    { decideComponents(reviewTaskId,conclusion,deductAmount,deductReason,comment,correctionReason,rowRevision,requestKey,null); }
+
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public void decideComponents(Long reviewTaskId,String conclusion,BigDecimal deductAmount,String deductReason,String comment,
+                       String correctionReason,Long rowRevision,String requestKey,JSONArray componentFacts)
     {
         QcSampleReviewTask found=owned(reviewTaskId,false);
         QcTaskFreeze frozen=requiredFreeze(found.getFreezeId());
@@ -278,6 +295,23 @@ public class QcSampleReviewService
         deductReason=text(deductReason,"扣分理由",1000);comment=text(comment,"备注",1000);
         correctionReason=text(correctionReason,"更正原因",1000);
         BigDecimal total="通过".equals(conclusion)?frozen.getInitialDeduct():deductAmount;
+        String componentDetail=null;
+        boolean components=com.ca.report.it.util.QcScoreComponents.isV3(frozen.getRuleSnapshotJson());
+        if(components)
+        {
+            if("通过".equals(conclusion))
+            {
+                if(componentFacts!=null)throw new ServiceException("通过保留初判分项，请勿同时提交替换明细");
+                componentDetail=frozen.getInitialDetailJson();
+            }
+            else
+            {
+                var calculated=com.ca.report.it.util.QcScoreComponents.normalizeDecision(frozen.getRuleSnapshotJson(),config.getFullScoreSnapshot(),componentFacts);
+                if(deductAmount==null || calculated.deductAmount().compareTo(deductAmount)!=0)throw new ServiceException("最终总扣分与完整分项明细不一致");
+                total=calculated.deductAmount();componentDetail=calculated.detailJson();
+            }
+        }
+        else if(componentFacts!=null)throw new ServiceException("旧版材料不能混用新版分项裁定");
         if(total==null || total.signum()<0 || total.stripTrailingZeros().scale()>2
                 || total.compareTo(config.getFullScoreSnapshot())>0)
         { throw new ServiceException("最终总扣分须在0与该事项满分之间，最多两位小数"); }
@@ -287,6 +321,7 @@ public class QcSampleReviewService
         { throw new ServiceException("降低初判扣分必须填写更正原因"); }
         String requestHash=hash(JSONArray.of(reviewTaskId,conclusion,total.stripTrailingZeros().toPlainString(),
                 deductReason,comment,correctionReason).toJSONString());
+        if(components)requestHash=hash(JSONArray.of(requestHash,JSON.parseObject(componentDetail)).toJSONString());
         var replay=verdicts.selectRequest(reviewTaskId,requestKey);
         if(replay!=null)
         {
@@ -304,6 +339,7 @@ public class QcSampleReviewService
         verdict.put("comment",comment);verdict.put("correctionReason",correctionReason);verdict.put("requestKey",requestKey);
         verdict.put("requestHash",requestHash);verdict.put("previousVerdictId",review.getEffectiveVerdictId());
         verdict.put("createdAt",Date.from(clock.instant()));
+        verdict.put("componentDetailJson",componentDetail);
         if(verdicts.insertVerdict(verdict)!=1 || verdicts.applyVerdict(verdict)!=1)
         { throw new ServiceException("裁定保存失败，请刷新后重试"); }
         if (!"ZGZL".equals(config.getSourceKind()))
@@ -351,6 +387,7 @@ public class QcSampleReviewService
             Map<String,Object> normalized=new LinkedHashMap<>();normalized.put("recordId",recordId);normalized.put("subId",subId);
             normalized.put("conclusion",conclusion);normalized.put("totalDeduct",amount==null?null:amount.stripTrailingZeros().toPlainString());
             normalized.put("deductReason",reason);requested.put(recordId,normalized);
+            if(raw.get("componentFacts")!=null)normalized.put("componentFacts",JSON.parseArray(JSON.toJSONString(raw.get("componentFacts"))));
         }
         String requestHash=hash(JSONArray.of(reviewTaskId,new ArrayList<>(requested.values()),comment,correctionReason).toJSONString());
         // Same year fence as batch verdicts, followed by collection before review and record locks.
@@ -370,6 +407,9 @@ public class QcSampleReviewService
         if("COMPLETED".equals(review.getStatus()) && correctionReason==null)throw new ServiceException("修改已完成的裁定须填写更正原因");
         var rows=annualMaterials.selectSnapshotRecords(frozen.getFreezeId());
         Set<Long> expected=new HashSet<>();List<Map<String,Object>> lines=new ArrayList<>();
+        String annualRule=frozenRule.getJSONObject("recordRule").toJSONString();
+        boolean componentAnnual=com.ca.report.it.util.QcScoreComponents.isV3(annualRule);
+        var contributions=new ArrayList<com.ca.report.it.util.QcScoreComponents.Contribution>();
         BigDecimal quality=BigDecimal.ZERO;
         for(var snapshot:rows)
         {
@@ -381,6 +421,11 @@ public class QcSampleReviewService
             if(prior!=null && !reviewTaskId.equals(number(prior.get("reviewTaskId"))))
             {
                 quality=quality.add(new BigDecimal(String.valueOf(prior.get("recordDeduct"))));
+                if(componentAnnual)
+                {
+                    if(prior.get("componentDetailJson")==null)throw new ServiceException("继承记录缺少有效分项裁定");
+                    contributions.add(new com.ca.report.it.util.QcScoreComponents.Contribution("RECORD:"+recordId+":"+subId,String.valueOf(prior.get("componentDetailJson"))));
+                }
                 continue;
             }
             var sourceReview=annualMaterials.selectRecordReviewSourceForUpdate(recordId,subId);
@@ -389,6 +434,8 @@ public class QcSampleReviewService
                 // The earliest selected snapshot owns this exact version even while awaiting assignment/review.
                 // A later task can review its new records without taking over or duplicating the earlier decision.
                 quality=quality.add(new BigDecimal(String.valueOf(snapshot.get("initialDeduct"))));
+                if(componentAnnual)contributions.add(new com.ca.report.it.util.QcScoreComponents.Contribution("RECORD:"+recordId+":"+subId,
+                    com.ca.report.it.util.QcInitialScoring.evaluate(annualRule,frozenFullScore,JSON.parseObject(String.valueOf(snapshot.get("valuesJson"))),true).detailJson()));
                 continue;
             }
             expected.add(recordId);var decision=requested.get(recordId);
@@ -400,20 +447,50 @@ public class QcSampleReviewService
             { throw new ServiceException("该记录已经由其他复核任务定档，不能重复裁定"); }
             BigDecimal initial=new BigDecimal(String.valueOf(snapshot.get("initialDeduct")));
             BigDecimal amount="通过".equals(decision.get("conclusion"))?initial:new BigDecimal(String.valueOf(decision.get("totalDeduct")));
+            String componentDetail=null;
+            String recordRule=frozenRule.getJSONObject("recordRule").toJSONString();
+            if(com.ca.report.it.util.QcScoreComponents.isV3(recordRule))
+            {
+                if("通过".equals(decision.get("conclusion")))
+                {
+                    if(decision.get("componentFacts")!=null)throw new ServiceException("通过记录不能同时替换分项");
+                    componentDetail=com.ca.report.it.util.QcInitialScoring.evaluate(recordRule,frozenFullScore,JSON.parseObject(String.valueOf(snapshot.get("valuesJson"))),true).detailJson();
+                }
+                else
+                {
+                    var facts=(JSONArray)decision.get("componentFacts");
+                    var calculated=com.ca.report.it.util.QcScoreComponents.normalizeDecision(recordRule,frozenFullScore,facts);
+                    if(calculated.deductAmount().compareTo(amount)!=0)throw new ServiceException("记录总扣分与完整分项明细不一致");
+                    componentDetail=calculated.detailJson();
+                }
+            }
+            else if(decision.get("componentFacts")!=null)throw new ServiceException("旧记录不能混用新分项明细");
             if(amount.compareTo(initial)<0 && correctionReason==null)throw new ServiceException("降低记录初判扣分必须说明更正原因");
             Map<String,Object> line=new HashMap<>();line.put("recordId",recordId);line.put("subId",subId);
             line.put("recordDeduct",amount);line.put("reason",decision.get("deductReason"));lines.add(line);quality=quality.add(amount);
+            line.put("componentDetailJson",componentDetail);
+            if(componentAnnual)contributions.add(new com.ca.report.it.util.QcScoreComponents.Contribution("RECORD:"+recordId+":"+subId,componentDetail));
         }
         if(!expected.equals(requested.keySet()))throw new ServiceException("不能重复裁定继承的已审记录或传入其他记录");
         BigDecimal missing="FINAL".equals(frozenRule.getString("phase"))
                 ?frozenRule.getBigDecimal("missingPerRecord").multiply(BigDecimal.valueOf(Math.max(0,frozenRule.getIntValue("requiredCount")-rows.size()))):BigDecimal.ZERO;
         BigDecimal total=quality.add(missing).min(frozenFullScore);
+        String annualComponentDetail=null;
+        if(componentAnnual)
+        {
+            int count="FINAL".equals(frozenRule.getString("phase"))?Math.max(0,frozenRule.getIntValue("requiredCount")-rows.size()):0;
+            contributions.add(new com.ca.report.it.util.QcScoreComponents.Contribution("ANNUAL_QUANTITY",
+                com.ca.report.it.util.QcComponentFacts.missingRecords(annualRule,frozenFullScore,count,frozenRule.getBigDecimal("missingPerRecord"))));
+            var calculated=com.ca.report.it.util.QcScoreComponents.aggregate(com.ca.report.it.util.QcScoreComponents.scorePolicy(annualRule,frozenFullScore),contributions);
+            total=calculated.deductAmount();annualComponentDetail=calculated.detailJson();
+        }
         Map<String,Object> verdict=new HashMap<>();verdict.put("reviewTaskId",reviewTaskId);verdict.put("reviewerId",ShiroUtils.getUserId());
         verdict.put("rowRevision",rowRevision);verdict.put("nextRevision",Math.addExact(rowRevision,1L));
         verdict.put("conclusion","逐条复核");verdict.put("totalDeduct",total);verdict.put("deductReason","逐条材料裁定；已审结论继承，缺量按收口计算");
         verdict.put("comment",comment);verdict.put("correctionReason",correctionReason);verdict.put("requestKey",requestKey);
         verdict.put("requestHash",requestHash);verdict.put("previousVerdictId",review.getEffectiveVerdictId());
         Date now=Date.from(clock.instant());verdict.put("createdAt",now);
+        verdict.put("componentDetailJson",annualComponentDetail);
         if(verdicts.insertVerdict(verdict)!=1)throw new ServiceException("年度裁定保存失败");
         for(var line:lines)
         {

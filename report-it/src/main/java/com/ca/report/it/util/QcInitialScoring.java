@@ -39,6 +39,10 @@ public final class QcInitialScoring
      */
     public static Result evaluate(String ruleJson, BigDecimal fullScore, JSONObject values, boolean hasSubmission)
     {
+        // Rule version is independent of workflow version. Preserve the strict V2 path
+        // for existing tasks; component rules opt into their explicit V3 contract.
+        if (QcScoreComponents.isV3(ruleJson))
+        { return QcScoreComponents.evaluate(ruleJson, fullScore, values, hasSubmission); }
         BigDecimal full = points(fullScore, "事项分值");
         Rule rule = parseRule(ruleJson);
         JSONArray entries = new JSONArray();

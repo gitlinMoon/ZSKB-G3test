@@ -8,4 +8,5 @@ import com.ca.report.it.domain.QcFormDef;
 public interface QcFormDefMapper
 {
     public QcFormDef selectFormById(String formId);
+    public int insertVersionedForm(QcFormDef form);
 }

@@ -10,6 +10,11 @@
     <p th:if="${data.canWrite!=true}" th:text="${data.writeUnavailableReason}"></p>
     <button th:if="${data.canWrite}" type="button" class="btn btn-primary" id="annualAdd">新增一条记录</button>
 </div>
+<div class="annual-card" id="annualDeclaration" th:if="${data.task.itemCode=='ZHLC'}">
+    <h4>全年未发生的操作类型</h4>
+    <p>仅勾选本考核期全年确实未发生的类型，并如实说明；系统会抽验。此声明不作为案例，不增加全年5例的已交数量。</p>
+    <div id="annualDeclarationBody"></div>
+</div>
 <div class="annual-card"><h4>已登记记录</h4><div id="annualRecords"></div></div>
 <div class="annual-card" id="annualEditor" style="display:none">
     <h4 id="annualEditorTitle">新增记录</h4><div id="annualFields"></div>

@@ -569,6 +569,25 @@ public class QcYearService
     private Map<String,Object> itemResult(Map<String,Object> expected,List<Map<String,Object>> states)
     {
         var result=new HashMap<>(expected);BigDecimal initial=ZERO,effective=ZERO,full=amount(expected.get("fullScore"));
+        boolean annual="ANNUAL_COUNT".equals(expected.get("scoringMode"));
+        Boolean componentMode=null;JSONObject scorePolicy=null;
+        var initialFacts=new ArrayList<com.ca.report.it.util.QcScoreComponents.Contribution>();
+        var effectiveFacts=new ArrayList<com.ca.report.it.util.QcScoreComponents.Contribution>();
+        // Check all registered active tasks, including future work: a mixed annual budget cannot be inferred.
+        for(var state:states)
+        {
+            if(Boolean.TRUE.equals(state.get("cancelled")))continue;
+            String rule=Objects.toString(state.get("initialRuleJson"),null);
+            boolean v3=com.ca.report.it.util.QcScoreComponents.isV3(rule);
+            if(componentMode!=null && componentMode!=v3)throw new ServiceException("同机构同事项年度不能混合旧总额与新分项评分");
+            componentMode=v3;
+            if(v3)
+            {
+                var policy=com.ca.report.it.util.QcScoreComponents.scorePolicy(rule,full);
+                if(scorePolicy!=null && !scorePolicy.equals(policy))throw new ServiceException("同机构同事项年度分项政策不一致");
+                scorePolicy=policy;
+            }
+        }
         int frozen=0,pending=0;boolean complete=true;var taskResults=new ArrayList<Map<String,Object>>();
         for(var state:states)
         {
@@ -580,21 +599,75 @@ public class QcYearService
             var row=new HashMap<>(state);row.put("scored",!stage);taskResults.add(row);
             if(stage || state.get("freezeId")==null)continue;
             frozen++;BigDecimal auto=amount(state.get("initialDeduct")),current=auto;
-            if("ANNUAL_COUNT".equals(expected.get("scoringMode")))
+            if(annual)
             {
                 Long task=number(state,"taskId");var resolved=annualResults.resolve(workflows.selectFreeze(task),workflows.selectWorkflow(task));
                 auto=amount(resolved.get("initialDeduct"));current=amount(resolved.get("effectiveDeduct"));row.put("annualDetails",resolved);
+                if(Boolean.TRUE.equals(componentMode))
+                {
+                    // The resolver already aggregated exact RECORD namespaces and annual quantity once.
+                    // Feeding that result back through Contribution would double-namespace the source facts.
+                    var autoDetail=componentDetail(resolved.get("initialComponentDetailJson"),auto,scorePolicy,true);
+                    var currentDetail=componentDetail(resolved.get("effectiveComponentDetailJson"),current,scorePolicy,true);
+                    result.put("initialComponentDetailJson",autoDetail.toJSONString());
+                    result.put("effectiveComponentDetailJson",currentDetail.toJSONString());
+                }
             }
-            else if("COMPLETED".equals(state.get("reviewStatus")))current=amount(state.get("effectiveDeduct"));
+            else
+            {
+                if("COMPLETED".equals(state.get("reviewStatus")))current=amount(state.get("effectiveDeduct"));
+                if(Boolean.TRUE.equals(componentMode))
+                {
+                    String namespace="TASK:"+number(state,"taskId");
+                    var autoDetail=componentDetail(state.get("initialDetailJson"),auto,scorePolicy,false);
+                    Object effectiveDetail="COMPLETED".equals(state.get("reviewStatus"))?state.get("componentDetailJson"):state.get("initialDetailJson");
+                    var currentDetail=componentDetail(effectiveDetail,current,scorePolicy,false);
+                    initialFacts.add(new com.ca.report.it.util.QcScoreComponents.Contribution(namespace,autoDetail.toJSONString()));
+                    effectiveFacts.add(new com.ca.report.it.util.QcScoreComponents.Contribution(namespace,currentDetail.toJSONString()));
+                    row.put("initialComponentDetailJson",autoDetail.toJSONString());row.put("effectiveComponentDetailJson",currentDetail.toJSONString());
+                }
+            }
             if(auto.signum()<0 || current.signum()<0)throw new ServiceException("年度任务扣分异常");
             row.put("effectiveTaskDeduct",current);initial=initial.add(auto);effective=effective.add(current);
         }
         boolean dynamic="DYNAMIC".equals(expected.get("scoringMode"));
+        if(Boolean.TRUE.equals(componentMode) && !annual)
+        {
+            var auto=com.ca.report.it.util.QcScoreComponents.aggregate(scorePolicy,initialFacts);
+            var current=com.ca.report.it.util.QcScoreComponents.aggregate(scorePolicy,effectiveFacts);
+            initial=auto.deductAmount();effective=current.deductAmount();
+            result.put("initialComponentDetailJson",auto.detailJson());result.put("effectiveComponentDetailJson",current.detailJson());
+        }
         if(!dynamic && states.size()!=((Number)expected.get("requiredScoredTasks")).intValue()+((Number)expected.get("requiredStageTasks")).intValue())complete=false;
         result.put("initialDeduct",initial.min(full));result.put("effectiveDeduct",effective.min(full));result.put("currentScore",full.subtract(effective.min(full)));
         result.put("confirmed",complete);result.put("status",complete?"已确认":"待完成");
         result.put("expectedScoredTasks",dynamic?states.stream().filter(r->!Boolean.TRUE.equals(r.get("cancelled"))).count():expected.get("requiredScoredTasks"));
         result.put("frozenScoredTasks",frozen);result.put("expectedStageTasks",expected.get("requiredStageTasks"));result.put("pendingReviews",pending);result.put("taskResults",taskResults);return result;
+    }
+
+    private static JSONObject componentDetail(Object raw,BigDecimal stored,JSONObject policy,boolean alreadyAggregated)
+    {
+        JSONObject detail;
+        try{detail=raw==null?null:JSON.parseObject(String.valueOf(raw));}
+        catch(RuntimeException e){throw new ServiceException("新分项计分缺少有效的裁定明细");}
+        if(detail==null || detail.getIntValue("version")!=3 || detail.getJSONObject("scorePolicy")==null
+                || detail.getBigDecimal("deductAmount")==null
+                || detail.getBigDecimal("deductAmount").compareTo(stored)!=0)
+        {throw new ServiceException("分项明细、政策或已保存总扣分不一致，暂停年度汇总");}
+        // MySQL JSON normalizes numeric representations (3.00 -> 3.0 and 1L -> 1).
+        // Re-parse through the policy contract so only representation changes disappear;
+        // real changes to IDs/revisions/components/caps/aggregation remain mismatches.
+        var storedPolicy=com.ca.report.it.util.QcScoreComponents.scorePolicy(JSONObject.of(
+            "version",3,"scorePolicy",detail.getJSONObject("scorePolicy"),
+            "missing_submission",JSONObject.of("facts",new JSONArray()),"checks",new JSONArray()).toJSONString(),policy.getBigDecimal("itemCap"));
+        if(!policy.equals(storedPolicy))throw new ServiceException("分项明细政策与年度任务政策不一致，暂停年度汇总");
+        if(!alreadyAggregated)
+        {
+            var calculated=com.ca.report.it.util.QcScoreComponents.aggregate(policy,List.of(
+                new com.ca.report.it.util.QcScoreComponents.Contribution("VALIDATE",detail.toJSONString())));
+            if(calculated.deductAmount().compareTo(stored)!=0)throw new ServiceException("分项事实与总扣分不一致，不能采用旧总额猜测");
+        }
+        return detail;
     }
 
     private Set<Long> dynamicBlockers(int year,List<Map<String,Object>> expectedItems,List<Map<String,Object>> registered,List<String> blockers)

@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import com.alibaba.fastjson2.*;
 import com.ca.report.it.domain.*;
 import com.ca.report.it.mapper.*;
@@ -238,6 +239,34 @@ public class QcAnnualMaterialService {
         event.put("subId",record.getLatestSubId());event.put("action",action);event.put("effectiveAt",Date.from(acceptedAt));event.put("actorId",ShiroUtils.getUserId());
         if(annual.insertEvent(event)!=1)throw new ServiceException("业务记录版本留痕失败");
     }
+
+    /** Non-counting yearly type declaration. It never creates or qualifies a case record. */
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public Map<String,Object> saveDeclaration(Long collectionTaskId,List<String> types,String note,Long rowRevision)
+    {
+        QcTask task=lockAnchor(collectionTaskId);var config=workflows.selectWorkflowForUpdate(collectionTaskId);
+        var collection=annual.selectCollectionForUpdate(collectionTaskId);
+        if(collection==null || !"ZHLC".equals(task.getItemCode()) || !com.ca.report.it.util.QcScoreComponents.isV3(collection.getRecordRuleJson()))
+            throw new ServiceException("仅新版账号生命周期年度事项支持此声明");
+        revision(rowRevision,task.getRowRevision(),"年度材料");
+        if(types==null || types.size()>3 || new HashSet<>(types).size()!=types.size() || !Set.of("新增","变更","禁用").containsAll(types))throw new ServiceException("请选择有效且不重复的账号操作类型");
+        if(note==null)note="";if(note.length()>1000)throw new ServiceException("声明说明不能超过1000字");
+        Instant accepted=clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);writable(task,config,accepted);
+        var history=collection.getDeclarationJson()==null?new JSONArray():JSON.parseArray(collection.getDeclarationJson());
+        var declaration=JSONObject.of("types",new ArrayList<>(types),"note",note.trim(),"revision",history.size()+1,
+            "actorId",ShiroUtils.getUserId(),"acceptedAt",accepted.toEpochMilli());
+        history.add(declaration);collection.setDeclarationJson(history.toJSONString());
+        if(annual.updateDeclaration(collection)!=1)throw new ServiceException("年度声明保存失败");
+        tasks.updateTaskStatus(task);task.setRowRevision(task.getRowRevision()+1);
+        return Map.of("declaration",declaration,"rowRevision",task.getRowRevision());
+    }
+    private static JSONObject declarationAt(QcAnnualCollection collection,long before)
+    {
+        JSONObject result=JSONObject.of("types",new JSONArray(),"note","","revision",0);
+        if(collection.getDeclarationJson()!=null)for(Object raw:JSON.parseArray(collection.getDeclarationJson()))
+        {var row=(JSONObject)raw;if(row.getLongValue("acceptedAt")<before)result=row;}
+        return result;
+    }
     private Map<String,Object> saved(QcAnnualRecord record,Long subId,QcTask task,boolean replay) {
         return Map.of("recordId",record.getRecordId(),"subId",subId,"recordRevision",record.getRecordRevision(),"collectionRevision",task.getRowRevision(),"replayed",replay);
     }
@@ -252,6 +281,7 @@ public class QcAnnualMaterialService {
 
     public Map<String,Object> data(Long collectionTaskId) {
         var workflow=configured(collectionTaskId);QcTask task=tasks.selectTaskById(collectionTaskId);scope.checkTaskAccess(task);
+        identity(task);
         var collection=annual.selectCollection(collectionTaskId);if(collection==null)throw new ServiceException("年度材料规则尚未配置");
         boolean open=Set.of(QcWorkflowWindow.State.OPEN,QcWorkflowWindow.State.GRACE).contains(window(workflow).stateAt(clock));
         boolean canWrite=open && workflows.selectFreeze(collectionTaskId)==null && !scope.isSystemAdmin();
@@ -274,6 +304,7 @@ public class QcAnnualMaterialService {
         data.put("canWrite",canWrite);data.put("writeUnavailableReason",reason);data.put("requestKey",UUID.randomUUID().toString());
         data.put("assessmentCoverageStart",coverageStart(collection.getAssessmentYear()).toString());
         data.put("assessmentCoverageEnd",coverageEnd(collection.getAssessmentYear()).toString());
+        if("ZHLC".equals(task.getItemCode()))data.put("declaration",declarationAt(collection,Long.MAX_VALUE));
         QcFormDef form=forms.selectFormById(task.getFormId());
         if(form==null)throw new ServiceException("年度记录表单不存在");
         data.put("formJson",QcFormUtils.filterForItem(form.getFormJson(),task.getItemNo()));
@@ -283,6 +314,7 @@ public class QcAnnualMaterialService {
     /** Root owns year -> anchor -> stage task -> workflow locks and calls this in that transaction. */
     @Transactional(propagation=Propagation.MANDATORY)
     public QcTaskFreeze freezeAnnual(QcTask task,QcWorkflowTask workflow) {
+        identity(task);
         QcTaskFreeze prior=workflows.selectFreezeForUpdate(task.getTaskId());if(prior!=null)return prior;
         if(window(workflow).stateAt(clock)!=QcWorkflowWindow.State.CLOSED)throw new ServiceException("阶段或年度窗口尚未结束");
         Long anchor="FINAL".equals(workflow.getAssessmentPhase())?task.getTaskId():workflow.getCollectionTaskId();
@@ -306,6 +338,18 @@ public class QcAnnualMaterialService {
             entries.add(JSONObject.of("op","annual_record","recordId",recordId,"subId",subId,"points",recordInitial.deductAmount(),"details",JSON.parseObject(recordInitial.detailJson())));
         }
         BigDecimal deduction=raw.min(workflow.getFullScoreSnapshot()).setScale(2);
+        String componentDetail=null;
+        if(com.ca.report.it.util.QcScoreComponents.isV3(collection.getRecordRuleJson())) {
+            var contributions=new ArrayList<com.ca.report.it.util.QcScoreComponents.Contribution>();
+            contributions.add(new com.ca.report.it.util.QcScoreComponents.Contribution("ANNUAL_QUANTITY",
+                com.ca.report.it.util.QcComponentFacts.missingRecords(collection.getRecordRuleJson(),workflow.getFullScoreSnapshot(),missing,collection.getMissingPerRecord())));
+            for(Object value:entries) {
+                var entry=(JSONObject)value;if(!"annual_record".equals(entry.getString("op")))continue;
+                contributions.add(new com.ca.report.it.util.QcScoreComponents.Contribution("RECORD:"+entry.getLong("recordId")+":"+entry.getLong("subId"),entry.getJSONObject("details").toJSONString()));
+            }
+            var calculated=com.ca.report.it.util.QcScoreComponents.aggregate(com.ca.report.it.util.QcScoreComponents.scorePolicy(collection.getRecordRuleJson(),workflow.getFullScoreSnapshot()),contributions);
+            deduction=calculated.deductAmount();componentDetail=calculated.detailJson();
+        }
         String values=JSONObject.of("record_count",records.size(),"records",recordRefs).toJSONString();
         String schema=JSONObject.of("fields",JSONArray.of(
                 JSONObject.of("key","record_count","type","number","label","本阶段有效业务记录数"),
@@ -325,7 +369,11 @@ public class QcAnnualMaterialService {
         freeze.setFrozenAt(Date.from(clock.instant()));freeze.setFreezeReason(summary==null?"MISSING":"SUBMITTED");
         freeze.setFormSnapshotJson(summary==null?null:schema);freeze.setValuesSnapshotJson(summary==null?null:values);
         freeze.setRuleSnapshotJson(JSONObject.of("scoringMode","ANNUAL_COUNT","phase",workflow.getAssessmentPhase(),"fullScore",workflow.getFullScoreSnapshot(),"requiredCount",collection.getRequiredCount(),"missingPerRecord",collection.getMissingPerRecord(),"recordRule",JSON.parseObject(collection.getRecordRuleJson())).toJSONString());
+        if("ZHLC".equals(task.getItemCode())) {
+            var frozenPolicy=JSON.parseObject(freeze.getRuleSnapshotJson());frozenPolicy.put("declarationSnapshot",declarationAt(collection,workflow.getFinalEndAt().getTime()));freeze.setRuleSnapshotJson(frozenPolicy.toJSONString());
+        }
         freeze.setInitialDeduct(deduction);freeze.setInitialDetailJson(JSONObject.of("version",2,"basis","annual_records","phase",workflow.getAssessmentPhase(),"recordCount",records.size(),"requiredCount",collection.getRequiredCount(),"rawDeduct",raw,"deductAmount",deduction,"entries",entries,"materialContentReviewed",false).toJSONString());freeze.setProcessedAt(Date.from(clock.instant()));
+        if(componentDetail!=null)freeze.setInitialDetailJson(componentDetail);
         if(workflows.insertFreeze(freeze)!=1)throw new ServiceException("年度材料快照保存失败");
         for(var row:snapshotRows){row.put("freezeId",freeze.getFreezeId());if(annual.insertSnapshotRecord(row)!=1)throw new ServiceException("年度材料引用保存失败");}
         task.setStatus(summary==null?"已冻结缺报":"已冻结");tasks.updateTaskStatus(task);

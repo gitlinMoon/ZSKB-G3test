@@ -8,6 +8,7 @@ public interface QcAnnualMaterialMapper {
     QcAnnualCollection selectCollection(Long collectionTaskId);
     QcAnnualCollection selectCollectionForUpdate(Long collectionTaskId);
     int insertCollection(QcAnnualCollection collection);
+    int updateDeclaration(QcAnnualCollection collection);
     QcAnnualRecord selectRecord(Long recordId);
     QcAnnualRecord selectRecordForUpdate(Long recordId);
     QcAnnualRecord selectRecordBySubmission(Long subId);

@@ -10,6 +10,7 @@ try {
     $qcSources = @(
         'ruoyi-common/src/main/java/com/ruoyi/common/exception/ServiceException.java',
         'report-it/src/main/java/com/ca/report/it/util/QcInitialScoring.java',
+        'report-it/src/main/java/com/ca/report/it/util/QcScoreComponents.java',
         'tools/verification/InitialScoringProbe.java'
     )
     & "$qcJdk/javac.exe" --release 17 -encoding UTF-8 -cp $qcJson -d $qcClasses @qcSources

@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('SubmissionVersionProbe','ReturnMessageProbe','UsabilityProbe','WorkPriorityProbe','S1AdminProbe','ReviewCorrectionProbe','LeaderReviewFilterProbe','LeaderScopeProbe','GlobalPresentationProbe','AttachmentPreviewProbe','MmsqFeedbackProbe','MmSystemRowsProbe','WorkflowSubmissionProbe','WorkflowFreezeConcurrencyProbe','WorkflowReviewProbe','RoleBoundaryProbe','WorkflowSamplingConcurrencyProbe','WorkflowReviewConcurrencyProbe','AnnualMaterialProbe','AnnualYearControlProbe','AnnualLockOrderProbe','WorkflowJobProbe','AnnualContinuityProbe','DynamicYearObligationProbe','WorkflowRateServiceProbe')][string]$Probe = 'ReturnMessageProbe',
+    [ValidateSet('SubmissionVersionProbe','ReturnMessageProbe','UsabilityProbe','WorkPriorityProbe','S1AdminProbe','ReviewCorrectionProbe','LeaderReviewFilterProbe','LeaderScopeProbe','GlobalPresentationProbe','AttachmentPreviewProbe','MmsqFeedbackProbe','MmSystemRowsProbe','WorkflowSubmissionProbe','WorkflowFreezeConcurrencyProbe','WorkflowReviewProbe','RoleBoundaryProbe','WorkflowSamplingConcurrencyProbe','WorkflowReviewConcurrencyProbe','AnnualMaterialProbe','AnnualYearControlProbe','AnnualLockOrderProbe','WorkflowJobProbe','AnnualContinuityProbe','DynamicYearObligationProbe','WorkflowRateServiceProbe','CatalogDefinitionProbe','ComponentScoringProbe','CatalogServiceProbe','ComponentYearProbe')][string]$Probe = 'ReturnMessageProbe',
     [string[]]$ProbeArguments = @()
 )
 $ErrorActionPreference = 'Stop'
@@ -16,6 +16,8 @@ try {
     if ($Probe -ne 'SubmissionVersionProbe') { $qcSources += "tools/verification/$Probe.java" }
     if ($Probe -eq 'AnnualContinuityProbe') { $qcSources += 'tools/verification/AnnualMaterialProbe.java' }
     if ($Probe -eq 'DynamicYearObligationProbe') { $qcSources += 'tools/verification/AnnualYearControlProbe.java' }
+    if ($Probe -eq 'CatalogServiceProbe') { $qcSources += 'tools/verification/AnnualMaterialProbe.java' }
+    if ($Probe -eq 'ComponentYearProbe') { $qcSources += 'tools/verification/AnnualYearControlProbe.java' }
     & "$qcJdk/javac.exe" -encoding UTF-8 -cp $qcClasspath -d .local @qcSources
     if ($LASTEXITCODE -ne 0) { throw 'Probe compilation failed' }
     $env:QC_LOG_PATH = (Join-Path $qcRoot ".local/$Probe-logs").Replace('\','/')

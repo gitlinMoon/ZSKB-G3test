@@ -65,7 +65,20 @@ public class QcAnnualMaterialController
         }
         data.put("records",rows);data.put("canWrite",false);data.put("frozenSnapshot",true);
         data.put("snapshot",frozen);data.put("writeUnavailableReason","阶段冻结快照仅供查看，请从年度材料入口新增记录");
+        data.put("declarationSnapshot",com.alibaba.fastjson2.JSON.parseObject(frozen.getRuleSnapshotJson()).getJSONObject("declarationSnapshot"));
         model.addAttribute("data",data);return "qc/annual/collection";
+    }
+
+    @PostMapping("/declaration") @ResponseBody
+    @Log(title="年度未发生类型声明",businessType=BusinessType.UPDATE)
+    public AjaxResult declaration(@RequestBody Map<String,Object> body)
+    {
+        if(!(body.get("types") instanceof List<?> raw) || raw.stream().anyMatch(v->!(v instanceof String)))throw new ServiceException("请选择有效操作类型");
+        try {
+            Long id=new BigDecimal(String.valueOf(body.get("collectionTaskId"))).longValueExact();
+            Long revision=new BigDecimal(String.valueOf(body.get("rowRevision"))).longValueExact();
+            return AjaxResult.success(materials.saveDeclaration(id,raw.stream().map(String::valueOf).toList(),body.get("note")==null?"":String.valueOf(body.get("note")),revision));
+        }catch(NumberFormatException|ArithmeticException e){throw new ServiceException("年度任务或版本参数无效");}
     }
 
     @GetMapping("/snapshot/{taskId}/att/{attId}")

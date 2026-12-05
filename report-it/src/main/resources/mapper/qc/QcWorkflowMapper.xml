@@ -89,4 +89,28 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         order by w.final_end_at asc, w.task_id asc
         limit #{limit}
     </select>
+    <select id="selectPriorFrozenForInterval" resultType="map">
+        select w.task_id as taskId,w.final_end_at as finalEndAt,f.values_snapshot_json as valuesJson,
+               f.initial_detail_json as initialDetailJson
+        from qc_it_workflow_task current_w join qc_it_task current_t on current_t.task_id=current_w.task_id
+        join qc_it_task t on t.org_id=current_t.org_id and t.item_id=current_t.item_id
+        join qc_it_workflow_task w on w.task_id=t.task_id and w.assessment_year=current_w.assessment_year
+        join qc_it_task_freeze f on f.task_id=w.task_id and f.frozen_sub_id is not null
+        where current_w.task_id=#{taskId} and w.final_end_at &lt; current_w.final_end_at
+        order by w.final_end_at asc,w.task_id asc
+    </select>
+    <select id="countPriorUnfrozenForInterval" resultType="int">
+        select count(*) from qc_it_workflow_task current_w join qc_it_task current_t on current_t.task_id=current_w.task_id
+        join qc_it_task t on t.org_id=current_t.org_id and t.item_id=current_t.item_id
+        join qc_it_workflow_task w on w.task_id=t.task_id and w.assessment_year=current_w.assessment_year
+        left join qc_it_task_freeze f on f.task_id=w.task_id
+        where current_w.task_id=#{taskId} and w.final_end_at &lt; current_w.final_end_at and f.freeze_id is null
+    </select>
+    <select id="countLaterFrozenForIntervalRegistration" resultType="int">
+        select count(*) from qc_it_task current_t
+        join qc_it_task t on t.org_id=current_t.org_id and t.item_id=current_t.item_id
+        join qc_it_workflow_task w on w.task_id=t.task_id and w.assessment_year=#{year}
+        join qc_it_task_freeze f on f.task_id=w.task_id
+        where current_t.task_id=#{taskId} and w.final_end_at &gt;= #{endAt}
+    </select>
 </mapper>

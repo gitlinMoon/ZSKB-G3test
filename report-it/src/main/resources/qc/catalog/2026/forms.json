@@ -1,0 +1,2068 @@
+{
+  "schemaVersion": 1,
+  "forms": [
+    {
+      "code": "MMSQ",
+      "formId": "F_V3_2026_MMSQ",
+      "name": "密码策略配置核查",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "chk_len",
+            "label": "长度≥8位",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "chk_case",
+            "label": "大小写+数字",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "chk_first",
+            "label": "首登强制改密",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "chk_valid",
+            "label": "有效期90天",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "chk_lock",
+            "label": "3次失败锁定",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "chk_idle",
+            "label": "15分钟空闲登出",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "chk_log",
+            "label": "失败日志",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "chk_p_len",
+            "label": "特权≥12位",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "chk_p_valid",
+            "label": "特权有效期60天",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "chk_p_hist",
+            "label": "特权历史6个",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "shots",
+            "label": "各系统密码策略截图",
+            "type": "photo",
+            "required": false,
+            "tip": "HIS/OA/HRP等核心系统逐个截图，可多张"
+          },
+          {
+            "key": "nsup",
+            "label": "不支持项及立项商议说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明不支持及立项商议情况；说明本身不自动免扣，材料按统一抽样复核。"
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 1,
+            "item_name": "密码策略配置核查",
+            "category": "账号与权限"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "MM",
+      "formId": "F_V3_2026_MM",
+      "name": "密码定期更换执行记录",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "system_changes",
+            "tip": "每行填写一个系统及其密码更换日期，可增加多行；证明材料在下方统一上传。",
+            "type": "table",
+            "label": "密码更换记录",
+            "columns": [
+              "所更换的系统",
+              "密码更换日期"
+            ],
+            "required": true,
+            "column_types": [
+              "text",
+              "date"
+            ]
+          },
+          {
+            "key": "rec",
+            "type": "file",
+            "label": "更换记录附件",
+            "required": true
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 2,
+            "item_name": "密码定期更换执行记录",
+            "category": "账号与权限"
+          }
+        ],
+        "section_fields": null,
+        "contextFields": [
+          {
+            "key": "batch_type",
+            "source": "task.batch",
+            "editable": false,
+            "label": "本次批次类型"
+          }
+        ],
+        "anomaly_rules": []
+      }
+    },
+    {
+      "code": "ZHLC",
+      "formId": "F_V3_2026_ZHLC",
+      "name": "账号全生命周期OA留痕",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "case_type",
+            "label": "账号操作类型",
+            "type": "select",
+            "required": true,
+            "options": [
+              "新增",
+              "变更",
+              "禁用"
+            ]
+          },
+          {
+            "key": "case_date",
+            "label": "实际操作日期",
+            "type": "date",
+            "required": true
+          },
+          {
+            "key": "case_ref",
+            "label": "脱敏账号或案例编号",
+            "type": "text",
+            "required": true
+          },
+          {
+            "key": "zhlc_oa",
+            "label": "本例OA及操作证明",
+            "type": "file",
+            "required": true,
+            "tip": "每条保存一例；可合并上传申请单、双审批和系统操作记录。缺少环节请如实说明，不要求伪造补齐。"
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 3,
+            "item_name": "账号全生命周期OA留痕",
+            "category": "账号与权限"
+          }
+        ],
+        "section_fields": null,
+        "collectionMetadata": {
+          "recordKind": "not-record",
+          "countedAsRecord": false,
+          "fields": [
+            {
+              "key": "no_occurrence_types",
+              "label": "本考核周期全年未发生的账号操作类型",
+              "type": "string-array",
+              "options": [
+                "新增",
+                "变更",
+                "禁用"
+              ]
+            },
+            {
+              "key": "no_occurrence_reason",
+              "label": "未发生情况说明",
+              "type": "text"
+            }
+          ]
+        },
+        "recordKind": "business-record"
+      }
+    },
+    {
+      "code": "LZDG",
+      "formId": "F_V3_2026_LZDG",
+      "name": "离职/转岗账号处理及时性",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "change_type",
+            "label": "业务类型",
+            "type": "select",
+            "required": true,
+            "options": [
+              "离职",
+              "转岗"
+            ]
+          },
+          {
+            "key": "event_date",
+            "label": "实际业务发生日期",
+            "type": "date",
+            "required": true,
+            "tip": "离职填写生效日，转岗填写HR通知日。"
+          },
+          {
+            "key": "case_ref",
+            "label": "脱敏人员或案例编号",
+            "type": "text",
+            "required": true
+          },
+          {
+            "key": "hr_notice_at",
+            "label": "HR通知时间",
+            "type": "text",
+            "required": true,
+            "tip": "请按yyyy-MM-dd HH:mm填写真实时间，供抽验核对。"
+          },
+          {
+            "key": "it_completed_at",
+            "label": "IT实际完成时间",
+            "type": "text",
+            "required": false,
+            "tip": "请按yyyy-MM-dd HH:mm填写；尚未完成可留空并说明。"
+          },
+          {
+            "key": "lzd_hr",
+            "label": "本例HR通知及处理时间证明",
+            "type": "file",
+            "required": true
+          },
+          {
+            "key": "hr_linkage",
+            "label": "是否已建立与HR的联动机制",
+            "type": "boolean",
+            "required": true,
+            "tip": "此项陈述机构事实；不得用缺少附件代替回答。"
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 4,
+            "item_name": "离职/转岗账号处理及时性",
+            "category": "账号与权限"
+          }
+        ],
+        "section_fields": null,
+        "recordKind": "business-record"
+      }
+    },
+    {
+      "code": "RQJS",
+      "formId": "F_V3_2026_RQJS",
+      "name": "角色季度复审与清理",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "rqjs_roles",
+            "label": "复审角色数",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "rqjs_clean",
+            "label": "清理废弃角色数",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "rqjs_list",
+            "label": "角色权限清单",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "rqjs_major",
+            "label": "是否有重大权限变化",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "rqjs_train",
+            "label": "重大变化培训记录",
+            "type": "file",
+            "required": false,
+            "tip": "有重大权限变化应上传；缺少记录仍可如实提交，按原规则计分。"
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 5,
+            "item_name": "角色季度复审与清理",
+            "category": "账号与权限"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "TQSC",
+      "formId": "F_V3_2026_TQSC",
+      "name": "特权账号管控与季度审查",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "tqsc_list",
+            "label": "特权账号季度审查清单（表5）",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "tqsc_abn",
+            "label": "异常行为调查记录",
+            "type": "textarea",
+            "required": false,
+            "tip": "有异常时填写调查与处置情况"
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 6,
+            "item_name": "特权账号管控与季度审查",
+            "category": "账号与权限"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "QXSC",
+      "formId": "F_V3_2026_QXSC",
+      "name": "用户权限全面审查（HR核对）",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "review_date",
+            "label": "实际权限审查日期",
+            "type": "date",
+            "required": true
+          },
+          {
+            "key": "hr_ver",
+            "label": "HR清单版本号",
+            "type": "text",
+            "required": false
+          },
+          {
+            "key": "hr_date",
+            "label": "HR清单日期",
+            "type": "date",
+            "required": false
+          },
+          {
+            "key": "perm_list",
+            "label": "全量权限清单",
+            "type": "file",
+            "required": false,
+            "tip": "每轮缺清单按已确认规则扣0.5分；部门负责人确认记录已取消。"
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 7,
+            "item_name": "用户权限全面审查（HR核对）",
+            "category": "账号与权限"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "QDB",
+      "formId": "F_V3_2026_QDB",
+      "name": "需求/问题工单统一入口与闭环",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "total",
+            "label": "半年工单总数",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "closed",
+            "label": "闭环工单数",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "report",
+            "label": "汇总报告",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 8,
+            "item_name": "需求/问题工单统一入口与闭环",
+            "category": "变更控制"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "CXBG",
+      "formId": "F_V3_2026_CXBG",
+      "name": "程序变更受控",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "list",
+            "label": "年度变更登记清单",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "samples",
+            "label": "3例完整样本",
+            "type": "file",
+            "required": false,
+            "tip": "每例含申请/测试/双签/备份回退/上线记录/验证"
+          },
+          {
+            "key": "direct",
+            "label": "有无未经审批直连生产情况",
+            "type": "textarea",
+            "required": true
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 9,
+            "item_name": "程序变更受控",
+            "category": "变更控制"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "BGBD",
+      "formId": "F_V3_2026_BGBD",
+      "name": "季度变更清单与抽查",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "bgbd_chg",
+            "label": "季度变更数",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "bgbd_chk",
+            "label": "抽查数（≥变更数10%）",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "bgbd_list",
+            "label": "变更清单",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "bgbd_rec",
+            "label": "抽查记录",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 10,
+            "item_name": "季度变更清单与抽查",
+            "category": "变更控制"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "PZBG",
+      "formId": "F_V3_2026_PZBG",
+      "name": "配置变更台账",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "ledger",
+            "label": "配置变更台账（表3）当季版本",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 11,
+            "item_name": "配置变更台账",
+            "category": "变更控制"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "BF",
+      "formId": "F_V3_2026_BF",
+      "name": "HIS核心系统备份",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [],
+        "sections": [
+          {
+            "item_no": 12,
+            "item_name": "HIS核心系统备份",
+            "category": "运维备份"
+          }
+        ],
+        "section_fields": null,
+        "inputChannel": "EMAIL",
+        "notice": "由邮箱通道接收并关联原邮件，无需在此重复上传。"
+      }
+    },
+    {
+      "code": "BFYX",
+      "formId": "F_V3_2026_BFYX",
+      "name": "备份有效性季度检查",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "bfyx_way",
+            "label": "检查方式",
+            "type": "select",
+            "required": true,
+            "options": [
+              "恢复测试",
+              "校验"
+            ]
+          },
+          {
+            "key": "bfyx_con",
+            "label": "检查结论",
+            "type": "textarea",
+            "required": true
+          },
+          {
+            "key": "bfyx_rec",
+            "label": "检查记录",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 13,
+            "item_name": "备份有效性季度检查",
+            "category": "运维备份"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "HFTL",
+      "formId": "F_V3_2026_HFTL",
+      "name": "备份恢复演练",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "drill_date",
+            "label": "实际恢复演练日期",
+            "type": "date",
+            "required": true
+          },
+          {
+            "key": "scope",
+            "label": "恢复范围",
+            "type": "text",
+            "required": true
+          },
+          {
+            "key": "rec",
+            "label": "恢复演练记录",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "confirm",
+            "label": "业务与IT双方验证记录",
+            "type": "file",
+            "required": false,
+            "tip": "缺少验证记录仍可如实提交，由规则处理扣分。"
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 14,
+            "item_name": "备份恢复演练",
+            "category": "运维备份"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "PPL",
+      "formId": "F_V3_2026_PPL",
+      "name": "批处理任务管理",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "register",
+            "label": "批处理任务清单（表7）",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "sheet",
+            "label": "批处理执行报告（表8）",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "rows",
+            "label": "年度考核期执行情况",
+            "type": "table",
+            "required": false,
+            "columns": [
+              "月份",
+              "计划次数",
+              "成功次数",
+              "失败次数",
+              "异常处理"
+            ]
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 15,
+            "item_name": "批处理任务管理",
+            "category": "运维备份"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "SJXG",
+      "formId": "F_V3_2026_SJXG",
+      "name": "数据修改管理",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "review",
+            "label": "月度数据修改日志复核记录",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "samples",
+            "label": "3例完整样本",
+            "type": "file",
+            "required": false,
+            "tip": "年度样本任务提供3例，月度复核任务不要求提前提交年度样本；材料缺漏可如实提交。"
+          },
+          {
+            "key": "screen_days",
+            "label": "录屏留存天数",
+            "type": "number",
+            "required": false,
+            "tip": "应≥180天"
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 16,
+            "item_name": "数据修改管理",
+            "category": "运维备份"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "ZCMX",
+      "formId": "F_V3_2026_ZCMX",
+      "name": "IT资产与配置明细表",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "zcmx_server",
+            "label": "服务器资产明细表",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "zcmx_database",
+            "label": "数据库资产明细表",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "zcmx_network",
+            "label": "网络资产明细表",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "zcmx_application",
+            "label": "应用资产明细表",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "zcmx_rec",
+            "label": "季度账实核对记录",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 17,
+            "item_name": "IT资产与配置明细表",
+            "category": "运维备份"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "FLFJ",
+      "formId": "F_V3_2026_FLFJ",
+      "name": "患者数据分类分级目录复审",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "reviewed",
+            "label": "本考核期是否已开展目录年度复审",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "flfj_rec",
+            "label": "目录年度复审评审记录",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "flfj_ver",
+            "label": "目录更新版本",
+            "type": "text",
+            "required": true
+          },
+          {
+            "key": "updated",
+            "label": "是否按最新制度调整分类分级目录",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 18,
+            "item_name": "患者数据分类分级目录复审",
+            "category": "数据安全隐私"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "FJBS",
+      "formId": "F_V3_2026_FJBS",
+      "name": "L3及以上数据分级标识",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "fjbs_his",
+            "label": "HIS分级标识截图",
+            "type": "photo",
+            "required": false
+          },
+          {
+            "key": "fjbs_emr",
+            "label": "EMR分级标识截图",
+            "type": "photo",
+            "required": false
+          },
+          {
+            "key": "fjbs_lis",
+            "label": "LIS分级标识截图",
+            "type": "photo",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 19,
+            "item_name": "L3及以上数据分级标识",
+            "category": "数据安全隐私"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "PLDC",
+      "formId": "F_V3_2026_PLDC",
+      "name": "敏感信息批量导出管控",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "pldc_cnt",
+            "label": "本季度批量导出笔数",
+            "type": "number",
+            "required": true,
+            "tip": "0=零报备"
+          },
+          {
+            "key": "pldc_ledger",
+            "label": "批量导出台账（表5）",
+            "type": "file",
+            "required": false,
+            "tip": "导出笔数为0可零报备；大于0必须提供台账。"
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 20,
+            "item_name": "敏感信息批量导出管控",
+            "category": "数据安全隐私"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "DWTG",
+      "formId": "F_V3_2026_DWTG",
+      "name": "数据对外提供与委托处理",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "dwtg_out",
+            "label": "对外提供笔数",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "dwtg_auth",
+            "label": "委托处理数",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "dwtg_ledger",
+            "label": "对外提供台账（表2）",
+            "type": "file",
+            "required": false,
+            "tip": "对外提供或委托处理数有任一大于0时必须提供台账。"
+          },
+          {
+            "key": "dwtg_audit",
+            "label": "受托方年度审计记录",
+            "type": "file",
+            "required": false,
+            "tip": "年度审计任务核对本材料；缺少可如实提交，不代填不存在的审计报告。"
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 21,
+            "item_name": "数据对外提供与委托处理",
+            "category": "数据安全隐私"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "QXQD",
+      "formId": "F_V3_2026_QXQD",
+      "name": "患者权利请求响应",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "qxqd_cnt",
+            "label": "权利请求笔数",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "qxqd_ok",
+            "label": "按期答复数",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "qxqd_ledger",
+            "label": "权利请求台账（表1）",
+            "type": "file",
+            "required": false,
+            "tip": "无请求时可零报备；请如实上传本期实际台账。"
+          },
+          {
+            "key": "qxqd_pub",
+            "label": "渠道公示截图",
+            "type": "photo",
+            "required": false,
+            "tip": "年度公示材料缺少可如实提交，按已确认条款处理。"
+          },
+          {
+            "key": "overdues",
+            "label": "已超过规定答复期限的请求数",
+            "type": "number",
+            "required": true,
+            "tip": "仅填写已超期数量，不包含仍在合法处理期限内的请求。"
+          },
+          {
+            "key": "unexplained_refusals",
+            "label": "拒绝请求且未说明理由的次数",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 22,
+            "item_name": "患者权利请求响应",
+            "category": "数据安全隐私"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "SJXH",
+      "formId": "F_V3_2026_SJXH",
+      "name": "数据销毁与介质管理",
+      "type": "standalone",
+      "alwaysOn": "1",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "time",
+            "label": "销毁时间",
+            "type": "date",
+            "required": true
+          },
+          {
+            "key": "way",
+            "label": "销毁方式",
+            "type": "select",
+            "required": true,
+            "options": [
+              "不可恢复擦除",
+              "物理销毁"
+            ]
+          },
+          {
+            "key": "executor",
+            "label": "执行人",
+            "type": "text",
+            "required": true
+          },
+          {
+            "key": "supervisor",
+            "label": "监督人",
+            "type": "text",
+            "required": true
+          },
+          {
+            "key": "rec",
+            "label": "销毁记录（表4）",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 23,
+            "item_name": "数据销毁与介质管理",
+            "category": "数据安全隐私"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "SMCN",
+      "formId": "F_V3_2026_SMCN",
+      "name": "数据安全保密承诺书",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "should",
+            "label": "应签人数",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "signed",
+            "label": "实签人数",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "list",
+            "label": "签署名单（脱敏）",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 24,
+            "item_name": "数据安全保密承诺书",
+            "category": "数据安全隐私"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "PX",
+      "formId": "F_V3_2026_PX",
+      "name": "数据安全培训",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "topic",
+            "label": "培训主题",
+            "type": "text",
+            "required": true
+          },
+          {
+            "key": "date",
+            "label": "培训日期",
+            "type": "date",
+            "required": true
+          },
+          {
+            "key": "attend",
+            "label": "参训人数",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "signin",
+            "label": "本场培训签到或现场证明",
+            "type": "photo",
+            "required": true,
+            "tip": "每条保存一场真实培训；主证明必传，不能用空声明累计次数。"
+          },
+          {
+            "key": "exam",
+            "label": "考核结果",
+            "type": "file",
+            "required": false,
+            "tip": "缺少考核结果可如实提交，按本场扣0.5分处理。"
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 25,
+            "item_name": "数据安全培训",
+            "category": "数据安全隐私"
+          }
+        ],
+        "section_fields": null,
+        "recordKind": "business-record"
+      }
+    },
+    {
+      "code": "NBDB",
+      "formId": "F_V3_2026_NBDB",
+      "name": "数据安全内部审计",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "conducted",
+            "label": "本考核期是否已开展内部审计",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "nbdb_report",
+            "label": "内部审计报告（覆盖5.10.1九项）",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "covered_1",
+            "label": "是否覆盖制度5.10.1第1项内容",
+            "type": "boolean",
+            "required": true,
+            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
+          },
+          {
+            "key": "covered_2",
+            "label": "是否覆盖制度5.10.1第2项内容",
+            "type": "boolean",
+            "required": true,
+            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
+          },
+          {
+            "key": "covered_3",
+            "label": "是否覆盖制度5.10.1第3项内容",
+            "type": "boolean",
+            "required": true,
+            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
+          },
+          {
+            "key": "covered_4",
+            "label": "是否覆盖制度5.10.1第4项内容",
+            "type": "boolean",
+            "required": true,
+            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
+          },
+          {
+            "key": "covered_5",
+            "label": "是否覆盖制度5.10.1第5项内容",
+            "type": "boolean",
+            "required": true,
+            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
+          },
+          {
+            "key": "covered_6",
+            "label": "是否覆盖制度5.10.1第6项内容",
+            "type": "boolean",
+            "required": true,
+            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
+          },
+          {
+            "key": "covered_7",
+            "label": "是否覆盖制度5.10.1第7项内容",
+            "type": "boolean",
+            "required": true,
+            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
+          },
+          {
+            "key": "covered_8",
+            "label": "是否覆盖制度5.10.1第8项内容",
+            "type": "boolean",
+            "required": true,
+            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
+          },
+          {
+            "key": "covered_9",
+            "label": "是否覆盖制度5.10.1第9项内容",
+            "type": "boolean",
+            "required": true,
+            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 26,
+            "item_name": "数据安全内部审计",
+            "category": "数据安全隐私"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "YJYA",
+      "formId": "F_V3_2026_YJYA",
+      "name": "机构应急预案",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "has_plan",
+            "label": "是否具备机构应急预案",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "evaluated",
+            "label": "本考核期是否已完成预案年度评估修订",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "yjya_plan",
+            "label": "机构应急预案",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "yjya_eval",
+            "label": "年度评估修订记录",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 27,
+            "item_name": "机构应急预案",
+            "category": "应急灾备"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "LXRQD",
+      "formId": "F_V3_2026_LXRQD",
+      "name": "应急联系人清单",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "lxr_list",
+            "label": "应急联系人清单（表1）",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "lxr_shot",
+            "label": "全员公示截图（不含家庭住址）",
+            "type": "photo",
+            "required": false
+          },
+          {
+            "key": "updated",
+            "label": "应急联系人清单是否及时更新",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 28,
+            "item_name": "应急联系人清单",
+            "category": "应急灾备"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "YL",
+      "formId": "F_V3_2026_YL",
+      "name": "应急/容灾演练",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "performed",
+            "label": "本考核期是否已实际开展演练",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "scene",
+            "label": "演练场景",
+            "type": "text",
+            "required": false
+          },
+          {
+            "key": "date",
+            "label": "演练日期",
+            "type": "date",
+            "required": false
+          },
+          {
+            "key": "attend",
+            "label": "参与人数",
+            "type": "number",
+            "required": false
+          },
+          {
+            "key": "plan",
+            "label": "演练方案",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "report",
+            "label": "演练报告（场景/人员/问题/改进）",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "photos",
+            "label": "现场照片",
+            "type": "photo",
+            "required": false
+          },
+          {
+            "key": "signin",
+            "label": "签到",
+            "type": "photo",
+            "required": false
+          },
+          {
+            "key": "has_scene",
+            "label": "演练报告是否包含场景",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "has_people",
+            "label": "演练报告是否包含参与人员",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "has_problems",
+            "label": "演练报告是否包含问题",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "has_improvements",
+            "label": "演练报告是否包含改进措施",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "plan_revised",
+            "label": "是否按演练结果修订预案",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "signin_notice_complete",
+            "label": "签到与通知是否完整",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "notice",
+            "label": "演练通知",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "plan_revision",
+            "label": "演练后预案修订证明",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 29,
+            "item_name": "应急/容灾演练",
+            "category": "应急灾备"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "SLCS",
+      "formId": "F_V3_2026_SLCS",
+      "name": "漏洞扫描与渗透测试",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "report",
+            "label": "漏洞扫描与渗透测试正式报告",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "closed",
+            "label": "整改闭环记录",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "open_vulnerabilities",
+            "label": "已发现且未闭环的高中危漏洞数",
+            "type": "number",
+            "required": true,
+            "tip": "填写真实已知数量；0表示无未闭环，不以缺少闭环附件直接推断有漏洞。"
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 30,
+            "item_name": "漏洞扫描与渗透测试",
+            "category": "应急灾备"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "AQSB",
+      "formId": "F_V3_2026_AQSB",
+      "name": "安全设备运维",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "aqsb_shot",
+            "label": "病毒库更新截图",
+            "type": "photo",
+            "required": false
+          },
+          {
+            "key": "aqsb_rec",
+            "label": "告警处置记录",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 31,
+            "item_name": "安全设备运维",
+            "category": "机房物理"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "JFHP",
+      "formId": "F_V3_2026_JFHP",
+      "name": "机房环境",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "jf_temp",
+            "label": "温湿度记录表照片",
+            "type": "photo",
+            "required": false
+          },
+          {
+            "key": "jf_full",
+            "label": "机房全景照片（含消防区域）",
+            "type": "photo",
+            "required": false
+          },
+          {
+            "key": "fire_valid",
+            "label": "消防设施是否有效",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "tidy",
+            "label": "机房环境是否整洁",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 32,
+            "item_name": "机房环境",
+            "category": "机房物理"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "CJXJ",
+      "formId": "F_V3_2026_CJXJ",
+      "name": "机房出入与巡检",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "cj_register",
+            "label": "出入登记册照片（近3个月）",
+            "type": "photo",
+            "required": false
+          },
+          {
+            "key": "cj_patrol",
+            "label": "巡检记录表照片（近3个月）",
+            "type": "photo",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 33,
+            "item_name": "机房出入与巡检",
+            "category": "机房物理"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "FWQY",
+      "formId": "F_V3_2026_FWQY",
+      "name": "服务器运维记录",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "fw_records",
+            "label": "服务器运维记录照片（近3个月）",
+            "type": "photo",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 34,
+            "item_name": "服务器运维记录",
+            "category": "机房物理"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "RB",
+      "formId": "F_V3_2026_RB",
+      "name": "问题响应与例行报告",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "expected_reports",
+            "label": "本批应报报告数",
+            "type": "number",
+            "required": true,
+            "tip": "报送率统计口径待确认，本项暂不判分；请填写真实数量。"
+          },
+          {
+            "key": "ontime_reports",
+            "label": "本批按期报送报告数",
+            "type": "number",
+            "required": true,
+            "tip": "不得大于应报数；统计口径待确认，本项暂不判分。"
+          },
+          {
+            "key": "archive",
+            "label": "本批周报或月报归档",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "major",
+            "label": "重大问题响应闭环记录",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 35,
+            "item_name": "问题响应与例行报告",
+            "category": "日常专项"
+          }
+        ],
+        "section_fields": null,
+        "scoringStatus": "PENDING_RB_POLICY",
+        "notice": "报送率口径待确认，本事项暂不判分。"
+      }
+    },
+    {
+      "code": "YSXM",
+      "formId": "F_V3_2026_YSXM",
+      "name": "预算与项目进展",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "rows",
+            "label": "项目明细",
+            "type": "table",
+            "required": true,
+            "columns": [
+              "项目名称",
+              "内容",
+              "进展"
+            ]
+          },
+          {
+            "key": "sheet",
+            "label": "预算执行表",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "has_progress",
+            "label": "是否包含项目进展情况",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "has_budget_execution",
+            "label": "是否包含预算执行情况",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 36,
+            "item_name": "预算与项目进展",
+            "category": "日常专项"
+          }
+        ],
+        "section_fields": null
+      }
+    },
+    {
+      "code": "ZGZL",
+      "formId": "F_V3_2026_ZGZL",
+      "name": "检查与审计整改闭环",
+      "type": "standalone",
+      "alwaysOn": "0",
+      "formJson": {
+        "validationProfile": "V3",
+        "fields": [
+          {
+            "key": "measure",
+            "label": "已采取或计划采取的整改措施",
+            "type": "text",
+            "required": true
+          },
+          {
+            "key": "completed",
+            "label": "本问题是否已完成整改",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "verify",
+            "label": "验证情况",
+            "type": "text",
+            "required": false
+          },
+          {
+            "key": "closed_at",
+            "label": "实际完成日期",
+            "type": "date",
+            "required": false
+          },
+          {
+            "key": "rec",
+            "label": "整改证据",
+            "type": "file",
+            "required": false
+          },
+          {
+            "key": "material_note",
+            "label": "缺少材料或其他情况说明",
+            "type": "textarea",
+            "required": false,
+            "tip": "如实说明缺漏，不因此自动免扣。"
+          }
+        ],
+        "sections": [
+          {
+            "item_no": 37,
+            "item_name": "检查与审计整改闭环",
+            "category": "日常专项"
+          }
+        ],
+        "section_fields": null,
+        "contextFields": [
+          {
+            "key": "source",
+            "source": "obligation.source",
+            "editable": false,
+            "label": "问题来源"
+          },
+          {
+            "key": "problem",
+            "source": "obligation.problem",
+            "editable": false,
+            "label": "问题描述"
+          },
+          {
+            "key": "owner",
+            "source": "obligation.owner",
+            "editable": false,
+            "label": "责任人"
+          },
+          {
+            "key": "due",
+            "source": "obligation.due",
+            "editable": false,
+            "label": "整改截止"
+          }
+        ]
+      }
+    }
+  ]
+}

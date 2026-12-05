@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+	<th:block th:include="include :: header('质控填报')" />
+	<style>
+		body {
+			background: #EFF4F9;
+		}
+
+		.qc-wrap {
+			max-width: 960px;
+			margin: 18px auto 40px;
+		}
+
+		.qc-card {
+			background: #fff;
+			border-radius: 18px;
+			box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 1px 2px rgba(16, 42, 67, .04), 0 14px 34px -14px rgba(16, 42, 67, .22);
+			padding: 22px 26px;
+			margin-bottom: 16px;
+		}
+
+		.qc-head h3 {
+			margin: 0 0 4px;
+			font-size: 18px;
+			color: #0B1B2B;
+			font-weight: 600;
+		}
+
+		.qc-meta {
+			color: #46586B;
+			font-size: 18px;
+		}
+
+		.qc-meta b {
+			color: #0B6F80;
+		}
+
+		.qc-sec-title {
+			color: #0A7C93;
+			font-weight: 600;
+			font-size: 15px;
+			border-left: 4px solid #12A9C6;
+			padding-left: 10px;
+			margin: 6px 0 14px;
+		}
+
+		.qc-sec-title small {
+			color: #8496A8;
+			font-weight: 400;
+			margin-left: 8px;
+		}
+
+		.qc-field {
+			margin-bottom: 14px;
+		}
+
+		.qc-field>label {
+			display: block;
+			font-size: 13px;
+			color: #46586B;
+			margin-bottom: 5px;
+		}
+
+		.qc-field>label .req {
+			color: #E5484D;
+			margin-left: 2px;
+		}
+
+		.qc-field .form-control {
+			border-radius: 10px;
+			border: 1px solid rgba(16, 42, 67, .15);
+		}
+
+		.qc-field .form-control:focus {
+			border-color: #12A9C6;
+			box-shadow: 0 0 0 3px rgba(18, 169, 198, .15);
+		}
+
+		.qc-tip {
+			color: #8496A8;
+			font-size: 12px;
+			margin-top: 4px;
+		}
+
+		.qc-check {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			padding: 8px 14px;
+			background: #F4F8FB;
+			border-radius: 10px;
+			margin-right: 10px;
+			cursor: pointer;
+			font-size: 13px;
+			color: #0B1B2B;
+		}
+
+		.qc-check input {
+			accent-color: #12A9C6;
+		}
+
+		.qc-err {
+			border-color: #E5484D !important;
+		}
+
+		.qc-filelist {
+			margin-top: 6px;
+			font-size: 13px;
+		}
+
+		.qc-filelist .qf-item {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			background: #F4F8FB;
+			border-radius: 8px;
+			padding: 4px 10px;
+			margin: 0 8px 6px 0;
+		}
+
+		.qc-filelist a {
+			color: #0B6F80;
+		}
+
+		.qc-filelist img {
+			max-height: 52px;
+			max-width: 84px;
+			border-radius: 6px;
+			vertical-align: middle;
+		}
+
+		.qc-table-rows table {
+			width: 100%;
+			border-collapse: collapse;
+			font-size: 13px;
+		}
+
+		.qc-table-rows th {
+			background: #F4F8FB;
+			color: #46586B;
+			padding: 6px 8px;
+			border: 1px solid rgba(16, 42, 67, .09);
+		}
+
+		.qc-table-rows td {
+			padding: 4px;
+			border: 1px solid rgba(16, 42, 67, .09);
+		}
+
+		.qc-table-rows td input {
+			width: 100%;
+			border: none;
+			border-radius: 6px;
+			padding: 5px 8px;
+		}
+
+		.qc-toolbar {
+			position: fixed;
+			right: 40px;
+			bottom: 28px;
+		}
+
+		.qc-toolbar .btn {
+			border-radius: 12px;
+			padding: 9px 26px;
+			box-shadow: 0 10px 24px -8px rgba(16, 42, 67, .3);
+		}
+
+		.btn-qc {
+			background: linear-gradient(180deg, #12A9C6, #0A7C93);
+			color: #fff;
+			border: none;
+		}
+
+		.readonly-lock {
+			position: absolute;
+			right: 26px;
+			top: 22px;
+			color: #8496A8;
+			font-size: 12px;
+		}
+	</style>
+</head>
+
+<body>
+	<div class="qc-wrap">
+		<div class="qc-card qc-head" style="position:relative">
+			<h3 id="taskTitle"></h3>
+			<p class="qc-meta" id="taskSubtitle"></p>
+			<div class="qc-meta" id="taskMeta"></div>
+			<p class="qc-meta" th:if="${data.submission != null}">
+				当前查看第 <span th:text="${data.submission.versionNo}"></span> 轮，
+				本轮状态：<span th:text="${data.submission.status}"></span>；
+				最早留存提交时间：<span th:text="${#dates.format(data.earliestSubmissionTime,'yyyy-MM-dd HH:mm:ss')}"></span>
+			</p>
+			<div class="readonly-lock" id="lockTag" style="display:none">只读回显</div>
+			<p class="text-warning" th:if="${data['mmLegacyRows'] == true}">旧材料的系统描述已作为一行回填；如包含多个系统，请拆为多行并核对各自的密码更换日期。</p>
+			<p class="text-warning" th:if="${data['legacySnapshot'] == true}">此历史记录未保存表单快照，当前按现有字段展示，原始填报值保留在提交历史中。</p>
+			<p class="text-muted" th:if="${data['canSubmit'] != true and data['forceReadOnly'] != true}"
+				th:text="${data['submitUnavailableReason']}"></p>
+		</div>
+		<div class="alert alert-warning" role="note"><strong>请如实提报，会抽查证明材料。</strong></div>
+		<div class="alert alert-warning" th:if="${data.taskInfo['itemCode'] == 'ZHLC'}" role="note"><strong>全年累计提交5例真实案例；每例独立留存，已复核定档的案例不可撤回或替换。</strong></div>
+		<div class="alert alert-info">提交窗口内可以撤回、重新提交；最终截止后冻结材料并初判，系统按批次抽样复核。选“否”、数量为0或材料缺漏均按已确认规则处理。</div>
+		<div class="qc-card" th:if="${data['freeze'] != null}">
+			<strong>本任务冻结初判扣分：<span th:text="${data['freeze'].initialDeduct}"></span> 分</strong>
+			<p class="text-muted">此处为本任务的初判扣分，尚不表示证明材料内容已通过人工复核。</p>
+		</div>
+		<div id="qcForm"></div>
+		<div class="qc-toolbar">
+			<button class="btn btn-default" onclick="backToList()">返 回</button>
+			<button class="btn btn-qc" id="btnSubmit" onclick="submitForm()">提 交</button>
+		</div>
+	</div>
+	<th:block th:include="include :: footer" />
+	<script th:src="@{/qc/js/review-feedback.js}"></script>
+
+	<script th:inline="javascript">
+		window._taskId = [[${ data.task.taskId }]];
+		window._rowRevision = [[${ data.task.rowRevision }]];
+		window._requestKey = [[${ data.requestKey }]];
+		window._formJson = JSON.parse([[${ data.formJson }]]);
+		window._values = JSON.parse([[${ data.valuesJson != null ? data.valuesJson : '{}' }]]);
+		window._taskStatus = [[${ data.task.status }]];
+		window._atts = [[${ data['attachments'] != null ? data['attachments'] : null }]] || [];
+		window._uploadMaxSize = [[${ data.uploadMaxSize }]];
+		window._itemCode = [[${ data.taskInfo['itemCode'] }]];
+		window._taskBatch = [[${ data.task.batch }]];
+		window._formContext = [[${ data['formContext'] }]] || {};
+	</script>
+	<script th:inline="javascript">
+		(function () {
+			var fields = _formJson.fields || [];
+			var sections = _formJson.sections || [];
+			var sectionFields = _formJson.section_fields;
+			var atts = window._atts || [];
+			var attIdsByField = {};
+			var pendingUploads = 0;
+			var submitting = false;
+
+			// 已有提交回显
+			atts.forEach(function (a) {
+				if (!attIdsByField[a.fieldKey]) attIdsByField[a.fieldKey] = [];
+				attIdsByField[a.fieldKey].push({ attId: a.attId, link: a.url, name: a.fileName });
+			});
+
+			var forceReadOnly = [[${ data['forceReadOnly'] != null ? data['forceReadOnly'] : false }]];
+			var overdueAllow = [[${ overdueAllow != null ? overdueAllow : false}]];
+		var canSubmit = [[${ data['canSubmit'] == true }]];
+		var readOnly = forceReadOnly || !canSubmit || _formJson.inputChannel === 'EMAIL';
+
+		function fieldByKey(key) {
+			for (var i = 0; i < fields.length; i++) if (fields[i].key === key) return fields[i];
+			return null;
+		}
+
+		function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+		function fieldLabel(f) {
+			if (window._itemCode === 'MM') {
+				if (f.key === 'systems') return '所更换的系统';
+				if (f.key === 'done_date') return '密码更换日期';
+				if (f.key === 'rec') return '更换记录附件（证明材料）';
+			}
+			if (window._itemCode === 'MMSQ' && f.key === 'shots') return '各系统密码策略截图（证明材料）';
+			return f.label;
+		}
+
+		function control(f) {
+			var v = window._values[f.key];
+			var req = f.required ? '<span class="req">*</span>' : '';
+			var tipText = f.key === 'rqjs_train' && !f.required
+				? '有重大权限变化时应上传；缺少记录将按评分规则扣分。' : f.tip;
+			if (window._itemCode === 'ZHLC' && f.key === 'zhlc_oa') {
+				tipText = (tipText ? tipText + ' ' : '') + '无单据的口头变更会按规则扣分。';
+			}
+			var tip = tipText ? '<div class="qc-tip">' + esc(tipText) + '</div>' : '';
+			var html = '<div class="qc-field" data-key="' + f.key + '" data-type="' + f.type + '"><label>' + esc(fieldLabel(f)) + req + '</label>';
+			switch (f.type) {
+				case 'text': case 'number': case 'date':
+					html += '<input type="' + (f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text')
+						+ '" class="form-control" style="max-width:420px" data-role="v"' + (f.type === 'number' ? ' min="0" step="1"' : '') + ' value="' + esc(v) + '">';
+					break;
+				case 'textarea':
+					html += '<textarea class="form-control" rows="3" data-role="v">' + esc(v) + '</textarea>';
+					break;
+				case 'select':
+					html += '<select class="form-control" style="max-width:300px" data-role="v"><option value="">请选择</option>';
+					(f.options || []).forEach(function (o) { html += '<option ' + (v === o ? 'selected' : '') + '>' + esc(o) + '</option>'; });
+					html += '</select>';
+					break;
+				case 'boolean':
+					html += '<label class="qc-check"><input type="radio" name="qc-bool-' + esc(f.key) + '" data-role="v" value="true" ' + (v === true ? 'checked' : '') + '> 是</label>';
+					html += '<label class="qc-check"><input type="radio" name="qc-bool-' + esc(f.key) + '" data-role="v" value="false" ' + (v === false ? 'checked' : '') + '> 否</label>';
+					break;
+				case 'photo':
+					html += '<input type="file" accept=".bmp,.gif,.jpg,.jpeg,.png" multiple data-role="file" ' + (readOnly ? 'disabled' : '') + '>';
+					html += '<div class="qc-tip">图片支持 JPG、PNG、GIF、BMP；单个文件不超过 ' + esc(window._uploadMaxSize || '10MB') + '。</div>';
+					html += '<div class="qc-filelist" data-role="list"></div>' + tip;
+					return html + '</div>';
+				case 'file':
+					html += '<input type="file" multiple data-role="file" ' + (readOnly ? 'disabled' : '') + '>';
+					html += '<div class="qc-tip">支持常用图片、Word、Excel、PPT、PDF、TXT、压缩包及 MP4/AVI/RMVB；单个文件不超过 ' + esc(window._uploadMaxSize || '10MB') + '。</div>';
+					html += '<div class="qc-filelist" data-role="list"></div>' + tip;
+					return html + '</div>';
+				case 'table':
+					var cols = f.columns || [];
+					html += '<div class="qc-table-rows"><table><thead><tr>';
+					cols.forEach(function (c) { html += '<th>' + esc(c) + '</th>'; });
+					html += '<th style="width:44px"></th></tr></thead><tbody data-role="tbody"></tbody></table>';
+					var addLabel = window._itemCode === 'MM' && f.key === 'system_changes' ? '增加系统' : '加一行';
+					html += '<div style="margin-top:6px"><a href="javascript:void(0)" onclick="qcTableAddRow(this)"><i class="fa fa-plus"></i> ' + addLabel + '</a></div></div>' + tip;
+					return html + '</div>';
+			}
+			html += tip + '</div>';
+			return html;
+		}
+
+		function appendTableRow(tbody, f, cells) {
+			var tr = document.createElement('tr');
+			(f.columns || []).forEach(function (column, index) {
+				var type = f.column_types && f.column_types[index] === 'date' ? 'date' : 'text';
+				tr.insertCell(-1).innerHTML = '<input type="' + type + '" value="' + esc(cells[index]) + '">';
+			});
+			tr.insertCell(-1).innerHTML = readOnly ? '' : '<a href="javascript:void(0)" style="color:#E5484D" onclick="this.closest(\'tr\').remove()">删</a>';
+			tbody.appendChild(tr);
+		}
+
+		window.qcTableAddRow = function (a) {
+			if (readOnly) return;
+			var field = a.closest('.qc-field');
+			var f = fieldByKey(field.getAttribute('data-key'));
+			if (f) appendTableRow(field.querySelector('tbody'), f, []);
+		};
+
+		function tableToRows(el) {
+			var rows = [];
+			el.querySelectorAll('tr').forEach(function (tr) {
+				var cells = [];
+				tr.querySelectorAll('input').forEach(function (inp) { cells.push(inp.value.trim()); });
+				var allEmpty = cells.every(function (c) { return !c; });
+				if (!allEmpty) rows.push(cells);
+			});
+			return rows;
+		}
+
+		function renderFiles(el, f) {
+			var list = el.querySelector('[data-role=list]');
+			list.innerHTML = '';
+			(attIdsByField[f.key] || []).forEach(function (it, idx) {
+				var isImg = /\.(png|jpg|jpeg|gif|bmp)$/i.test(it.name || '');
+				var canPreview = isImg || /\.pdf$/i.test(it.name || '');
+				var downloadUrl = ctx + 'qc/task/att/' + Number(it.attId);
+				var previewUrl = downloadUrl + '/preview';
+				var inner = isImg ? '<a href="' + previewUrl + '" target="_blank" rel="noopener noreferrer" title="预览图片"><img src="' + previewUrl + '" alt="' + esc(it.name) + '"></a> ' : '<i class="fa fa-paperclip"></i> ';
+				inner += '<a href="' + downloadUrl + '" target="_blank" rel="noopener noreferrer">' + esc(it.name) + '</a>';
+				if (canPreview) { inner += ' <a href="' + previewUrl + '" target="_blank" rel="noopener noreferrer">预览</a>'; }
+				list.innerHTML += '<span class="qf-item" data-att="' + it.attId + '">' + inner
+					+ (readOnly ? '' : ' <a href="javascript:void(0)" style="color:#E5484D" onclick="qcDelAtt(this)">×</a>') + '</span>';
+			});
+		}
+
+		window.qcDelAtt = function (a) {
+			var item = a.closest('.qf-item');
+			var key = item.closest('.qc-field').getAttribute('data-key');
+			var id = Number(item.getAttribute('data-att'));
+			attIdsByField[key] = (attIdsByField[key] || []).filter(function (it) { return Number(it.attId) !== id; });
+			item.remove();
+		};
+
+		function bindUpload(el, f) {
+			var input = el.querySelector('[data-role=file]');
+			if (!input) return;
+			input.addEventListener('change', function () {
+				var files = input.files;
+				for (var i = 0; i < files.length; i++) {
+					uploadOne(files[i], f, el);
+				}
+				input.value = '';
+			});
+		}
+
+		function uploadOne(file, f, el) {
+			pendingUploads++;
+			var fd = new FormData();
+			fd.append('file', file);
+			fd.append('fieldKey', f.key);
+			fd.append('taskId', window._taskId);
+			$.ajax({
+				url: ctx + 'qc/task/upload', type: 'post', dataType: 'json', data: fd, processData: false, contentType: false,
+				success: function (r) {
+					QcReviewFeedback.handle(r, function () {
+						if (!r.attId || !r.url) { QcReviewFeedback.handleError(null); return; }
+						if (!attIdsByField[f.key]) attIdsByField[f.key] = [];
+						attIdsByField[f.key].push({ attId: r.attId, url: r.url, link: ctx.replace(/\/$/, '') + r.url, name: r.fileName });
+						renderFiles(el, f);
+					});
+				},
+				error: QcReviewFeedback.handleError,
+				complete: function () { pendingUploads--; }
+			});
+		}
+
+		function build() {
+			var root = document.getElementById('qcForm');
+            if (_formJson.notice) {
+                var notice = document.createElement('p');notice.className = 'alert alert-warning';notice.textContent = _formJson.notice;root.appendChild(notice);
+            }
+            if ((_formJson.contextFields || []).length) {
+                var contextCard = document.createElement('div');contextCard.className = 'qc-card';
+                (_formJson.contextFields || []).forEach(function (field) {
+                    var value = window._formContext[field.key];
+                    if (field.key === 'batch_type' && value == null) value = window._taskBatch;
+                    var row = document.createElement('p');row.textContent = field.label + '：' + (value == null ? '未提供' : String(value));contextCard.appendChild(row);
+                });root.appendChild(contextCard);
+            }
+			var groups;
+			if (sectionFields && sections.length === sectionFields.length) {
+				groups = sectionFields.map(function (keys, i) { return { sec: sections[i], fields: keys.map(fieldByKey).filter(Boolean) }; });
+			} else {
+				groups = [{ sec: null, fields: fields }];
+			}
+			groups.forEach(function (g) {
+				var card = document.createElement('div');
+				card.className = 'qc-card';
+				card.innerHTML = '<div class="qc-sec-title">填报内容</div>';
+				g.fields.forEach(function (f) {
+					card.insertAdjacentHTML('beforeend', control(f));
+					var el = card.querySelector('[data-key="' + f.key + '"]');
+					if (f.type === 'table') {
+						var rows = (window._values[f.key] || []);
+						var tbody = el.querySelector('[data-role=tbody]');
+						if (!rows.length) rows.push((f.columns || []).map(function () { return ''; }));
+						rows.forEach(function (cells) { appendTableRow(tbody, f, cells); });
+					}
+					if (f.type === 'photo' || f.type === 'file') renderFiles(el, f);
+					bindUpload(el, f);
+				});
+				root.appendChild(card);
+			});
+			document.getElementById('lockTag').style.display = readOnly ? '' : 'none';
+			document.getElementById('btnSubmit').style.display = readOnly ? 'none' : '';
+			if (readOnly) {
+				root.querySelectorAll('input, select, textarea').forEach(function (el) { el.disabled = true; });
+				root.querySelectorAll('.qc-table-rows > div').forEach(function (el) { el.style.display = 'none'; });
+			}
+		}
+
+		function booleanValue(el) {
+			var answer = el.querySelector('[data-role=v]:checked');
+			return answer ? answer.value === 'true' : null;
+		}
+
+		function collect() {
+			var values = {};
+			var missing = [];
+			fields.forEach(function (f) {
+				var el = document.querySelector('[data-key="' + f.key + '"]');
+				if (!el) return;
+				switch (f.type) {
+					case 'text': case 'number': case 'date': case 'select':
+						var inp = el.querySelector('[data-role=v]');
+						var val = inp.value.trim();
+						if (val !== '') values[f.key] = val;
+						if (f.required && val === '') { inp.classList.add('qc-err'); missing.push(fieldLabel(f)); }
+						break;
+					case 'textarea':
+						var ta = el.querySelector('[data-role=v]');
+						var tv = ta.value.trim();
+						if (tv !== '') values[f.key] = tv;
+						if (f.required && tv === '') { ta.classList.add('qc-err'); missing.push(fieldLabel(f)); }
+						break;
+					case 'boolean':
+						var answer = booleanValue(el);
+						if (answer !== null) values[f.key] = answer;
+						if (f.required && answer === null) missing.push(fieldLabel(f));
+						break;
+					case 'photo': case 'file':
+						var ids = [];
+						el.querySelectorAll('.qf-item').forEach(function (it) { ids.push(parseInt(it.getAttribute('data-att'))); });
+						values[f.key] = ids;
+						if (f.required && !ids.length) { missing.push(fieldLabel(f)); }
+						break;
+					case 'table':
+						var rows = tableToRows(el.querySelector('[data-role=tbody]'));
+						values[f.key] = rows;
+						if (f.required && !rows.length) { missing.push(fieldLabel(f)); }
+						if (window._itemCode === 'MM' && f.key === 'system_changes' && rows.some(function (row) { return row.length !== 2 || !row[0] || !row[1]; })) {
+							missing.push('系统更换记录：请补全每行的系统名称和密码更换日期');
+						}
+						break;
+				}
+			});
+            if (Number(values.pldc_cnt) > 0 && !(values.pldc_ledger || []).length) missing.push('有导出业务时必须上传批量导出台账');
+            if ((Number(values.dwtg_out) > 0 || Number(values.dwtg_auth) > 0) && !(values.dwtg_ledger || []).length) missing.push('有对外提供或委托业务时必须上传台账');
+			return { values: values, missing: missing };
+		}
+
+		window.submitForm = function () {
+			if (readOnly || submitting) return;
+			if (pendingUploads) { $.modal.msgWarning('附件正在上传，请等待完成后提交'); return; }
+			var r = collect();
+			if (r.missing.length) { $.modal.msgWarning('必填项未填：' + r.missing.join('、')); return; }
+			submitting = true;
+			document.getElementById('btnSubmit').disabled = true;
+			$.ajax({
+				url: ctx + 'qc/task/submit', type: 'post', dataType: 'json', contentType: 'application/json',
+				data: JSON.stringify({ taskId: _taskId, rowRevision: _rowRevision, requestKey: _requestKey, valuesJson: JSON.stringify(r.values) }),
+				success: function (res) {
+					QcReviewFeedback.handle(res, function () {
+						$.operate.successTabCallback({ code: 0, msg: '提交成功，材料已保存；最终截止后按规则初判和抽样复核。' });
+					});
+				},
+				error: QcReviewFeedback.handleError,
+				complete: function () {
+					submitting = false;
+					document.getElementById('btnSubmit').disabled = false;
+				}
+			});
+		};
+
+		window.backToList = function () {
+			$.modal.closeTab();
+		};
+
+		function initHead() {
+			// 顶部信息由服务端渲染字段补齐
+		}
+
+		build();
+}) ();
+	</script>
+	<script th:inline="javascript">
+		function fillHeading(t) {
+			return {
+				title: (t.orgName || '机构名称未设置') + ' · ' + (t.itemName || '填报事项') + (t.packageName ? ' · ' + t.packageName : ''),
+				subtitle: ''
+			};
+		}
+		$(function () {
+			var t = [[${ data.taskInfo }]];
+			var heading = fillHeading(t);
+			document.getElementById('taskTitle').textContent = heading.title;
+			document.getElementById('taskSubtitle').textContent = heading.subtitle;
+			document.getElementById('taskSubtitle').style.display = 'none';
+			document.getElementById('taskMeta').textContent = '材料所属期 ' + (t.periodKey || '') + (t.workflowVersion === 2 ? '｜正常截止 ' + (t.dueDate || '') + '｜最终截止 ' + (t.finalDeadline || '') : '｜截止 ' + (t.dueDate || ''))
+				+ '｜状态 ' + (t.status || '');
+		});
+	</script>
+</body>
+
+</html>

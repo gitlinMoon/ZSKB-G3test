@@ -161,6 +161,14 @@ public class QcWorkflowService
         for (Object raw : JSON.parseObject(workflow.getInitialRuleJson()).getJSONArray("checks"))
         {
             var check = (com.alibaba.fastjson2.JSONObject) raw;
+            if("natural_months_lt".equals(check.getString("op")) && workflowMapper.countLaterFrozenForIntervalRegistration(task.getTaskId(),workflow.getAssessmentYear(),Date.from(dates.getFinalEndExclusive()))>0)
+            { throw new ServiceException("已有本批或后续间隔任务冻结，不能事后补登记更早批次"); }
+            if(java.util.Set.of("all_attachments_missing","any_attachments_missing").contains(check.getString("op")))
+            {
+                for(Object key:check.getJSONArray("fields"))if(!java.util.Set.of("file","photo").contains(fields.get(String.valueOf(key))))
+                    throw new ServiceException("附件缺漏规则必须关联有效附件字段");
+                continue;
+            }
             if ("rate".equals(check.getString("op")))
             {
                 if (!"number".equals(fields.get(check.getString("num")))
@@ -172,9 +180,10 @@ public class QcWorkflowService
             boolean matches = switch (check.getString("op"))
             {
                 case "bool_false" -> "boolean".equals(type);
-                case "count_lt" -> "number".equals(type);
+                case "count_lt", "count_gt" -> "number".equals(type);
                 case "row_count_lt" -> "table".equals(type);
                 case "attachment_count_lt" -> "file".equals(type) || "photo".equals(type);
+                case "natural_months_lt" -> "date".equals(type) && "_qc_previous_date".equals(check.getString("previousField"));
                 default -> false;
             };
             if (!matches) { throw new ServiceException("初判规则字段不存在或与表单类型不一致"); }
@@ -254,7 +263,9 @@ public class QcWorkflowService
         if (latest != null && !present && !"已撤回".equals(latest.getStatus()))
         { throw new ServiceException("材料状态异常，暂停冻结以免误计分"); }
         var values = present ? JSON.parseObject(latest.getValuesJson()) : null;
-        var initial = QcInitialScoring.evaluate(workflow.getInitialRuleJson(), workflow.getFullScoreSnapshot(), values, present);
+        var evaluationValues=values==null?null:JSON.parseObject(values.toJSONString());
+        if(evaluationValues!=null)applyIntervalContext(taskId,workflow,evaluationValues);
+        var initial = QcInitialScoring.evaluate(workflow.getInitialRuleJson(), workflow.getFullScoreSnapshot(), evaluationValues, present);
         QcTaskFreeze result = new QcTaskFreeze();
         result.setTaskId(taskId);
         result.setFrozenSubId(present ? latest.getSubId() : null);
@@ -277,6 +288,24 @@ public class QcWorkflowService
         if (!"ZGZL".equals(workflow.getSourceKind()))
         { yearService.beginSource(workflow.getAssessmentYear(), taskId, "FREEZE", result.getFreezeId()); }
         return result;
+    }
+
+    /** Frozen trusted history is the only source of interval context; unqualified short intervals do not reset it. */
+    private void applyIntervalContext(Long taskId,QcWorkflowTask config,com.alibaba.fastjson2.JSONObject values)
+    {
+        for(Object raw:JSON.parseObject(config.getInitialRuleJson()).getJSONArray("checks"))
+        {
+            var check=(com.alibaba.fastjson2.JSONObject)raw;if(!"natural_months_lt".equals(check.getString("op")))continue;
+            if(workflowMapper.countPriorUnfrozenForInterval(taskId)>0)throw new ServiceException("此前间隔批次尚未冻结，不能遗漏前次实际执行日期，请先完成前批冻结");
+            String field=check.getString("field");java.time.LocalDate previous=null;
+            for(var prior:workflowMapper.selectPriorFrozenForInterval(taskId))
+            {
+                var data=JSON.parseObject(String.valueOf(prior.get("valuesJson")));if(data==null || data.getString(field)==null)continue;
+                var date=java.time.LocalDate.parse(data.getString(field));
+                if(previous==null || !date.isBefore(previous.plusMonths(check.getIntValue("months"))))previous=date;
+            }
+            if(previous!=null)values.put(check.getString("previousField"),previous.toString());
+        }
     }
 
     /** Per-task transactions allow a failed batch to retry without duplicating prior freezes. */

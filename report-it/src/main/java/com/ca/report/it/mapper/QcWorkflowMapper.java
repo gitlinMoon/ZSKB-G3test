@@ -22,6 +22,9 @@ public interface QcWorkflowMapper
                                                          @Param("endAt") Date endAt);
 
     int insertFreeze(QcTaskFreeze freeze);
+    List<java.util.Map<String,Object>> selectPriorFrozenForInterval(@Param("taskId") Long taskId);
+    int countPriorUnfrozenForInterval(@Param("taskId") Long taskId);
+    int countLaterFrozenForIntervalRegistration(@Param("taskId") Long taskId,@Param("year") Integer year,@Param("endAt") Date endAt);
 
     /** 只返回已到最终截止且尚未冻结的V2任务；now由统一业务时钟给出。 */
     List<Long> selectReadyTaskIds(@Param("now") Date now, @Param("limit") int limit);

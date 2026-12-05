@@ -25,7 +25,7 @@
         select v.verdict_id as verdictId,v.revision_no as revisionNo,v.conclusion,
                v.total_deduct as totalDeduct,v.deduct_reason as deductReason,v.comment,
                v.correction_reason as correctionReason,v.previous_verdict_id as previousVerdictId,
-               v.created_at as createdAt,u.user_name as reviewerName
+               v.created_at as createdAt,u.user_name as reviewerName,v.component_detail_json as componentDetailJson
         from qc_it_sample_verdict v left join sys_user u on u.user_id=v.reviewer_id
         where v.review_task_id=#{reviewTaskId} order by v.revision_no desc
     </select>
@@ -36,9 +36,9 @@
     </select>
     <insert id="insertVerdict" parameterType="map" useGeneratedKeys="true" keyProperty="verdictId">
         insert into qc_it_sample_verdict(review_task_id,reviewer_id,revision_no,conclusion,total_deduct,
-            deduct_reason,comment,correction_reason,request_key,request_hash,previous_verdict_id,created_at)
+            deduct_reason,comment,correction_reason,request_key,request_hash,previous_verdict_id,created_at,component_detail_json)
         values(#{reviewTaskId},#{reviewerId},#{nextRevision},#{conclusion},#{totalDeduct},
-            #{deductReason},#{comment},#{correctionReason},#{requestKey},#{requestHash},#{previousVerdictId},#{createdAt})
+            #{deductReason},#{comment},#{correctionReason},#{requestKey},#{requestHash},#{previousVerdictId},#{createdAt},#{componentDetailJson})
     </insert>
     <update id="applyVerdict" parameterType="map">
         update qc_it_sample_review_task set status='COMPLETED',row_revision=row_revision+1,

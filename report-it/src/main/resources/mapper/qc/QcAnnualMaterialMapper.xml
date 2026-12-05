@@ -5,6 +5,7 @@
   <id property="collectionTaskId" column="collection_task_id"/><result property="orgId" column="org_id"/><result property="itemId" column="item_id"/>
   <result property="assessmentYear" column="assessment_year"/><result property="requiredCount" column="required_count"/>
   <result property="missingPerRecord" column="missing_per_record"/><result property="recordRuleJson" column="record_rule_json"/><result property="eventDateField" column="event_date_field"/>
+  <result property="declarationJson" column="declaration_json"/>
  </resultMap>
  <resultMap id="Record" type="com.ca.report.it.domain.QcAnnualRecord">
   <id property="recordId" column="record_id"/><result property="collectionTaskId" column="collection_task_id"/>
@@ -12,6 +13,9 @@
   <result property="lockedSubId" column="locked_sub_id"/><result property="lockedReviewTaskId" column="locked_review_task_id"/><result property="lockedAt" column="locked_at"/>
  </resultMap>
  <select id="selectCollection" resultMap="Collection">select * from qc_it_annual_collection where collection_task_id=#{collectionTaskId}</select>
+ <update id="updateDeclaration">
+  update qc_it_annual_collection set declaration_json=#{declarationJson} where collection_task_id=#{collectionTaskId}
+ </update>
  <select id="selectCollectionForUpdate" resultMap="Collection">select * from qc_it_annual_collection where collection_task_id=#{collectionTaskId} for update</select>
  <insert id="insertCollection" parameterType="com.ca.report.it.domain.QcAnnualCollection">
   insert into qc_it_annual_collection(collection_task_id,org_id,item_id,assessment_year,required_count,missing_per_record,record_rule_json,event_date_field)

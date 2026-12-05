@@ -51,8 +51,11 @@ public class QcReviewController extends BaseController
             try{amount=new BigDecimal(String.valueOf(body.get("deductAmount")));}
             catch(NumberFormatException e){throw new ServiceException("最终总扣分格式无效");}
         }
-        reviews.decide(number(body,"reviewTaskId",false),text(body,"conclusion"),amount,text(body,"deductReason"),
-                text(body,"comment"),text(body,"correctionReason"),number(body,"rowRevision",true),text(body,"requestKey"));
+        Object facts=body.get("componentFacts");
+        if(facts!=null && !(facts instanceof java.util.List<?>))throw new ServiceException("分项裁定须为完整列表");
+        reviews.decideComponents(number(body,"reviewTaskId",false),text(body,"conclusion"),amount,text(body,"deductReason"),
+                text(body,"comment"),text(body,"correctionReason"),number(body,"rowRevision",true),text(body,"requestKey"),
+                facts==null?null:com.alibaba.fastjson2.JSON.parseArray(com.alibaba.fastjson2.JSON.toJSONString(facts)));
         return AjaxResult.success("裁定已保存，历史结果保留");
     }
 

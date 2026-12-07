@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "assessmentYear": 2026,
-  "revision": "2026-12-05.1",
+  "revision": "2026-12-07.1",
   "status": "APPROVED_EXPLICIT_SCHEDULE",
   "sourceWorkbookSha256": "5d86713c10c1202797d0ebbc4624b862ee68c5aec2b1eda6cba319e8cdb0be52",
   "sourcePriority": [
@@ -84,26 +84,26 @@
   "blockers": [
     {
       "code": "RB",
-      "kind": "RB_PAUSED",
-      "reason": "评分计数与全年口径暂停，不能生成可执行评分批次或宣称100分已全部启用。",
+      "kind": "RB_CALENDAR_REPORTS",
+      "reason": "季度周报/月报在完整年度通道中登记，分母由日历生成，不纳入这33个普通事项。",
       "requiredForAnnualSeal": true
     },
     {
       "code": "BF",
       "kind": "BF_MAIL_ADAPTER",
-      "reason": "必须由真实邮件通道接收并保留原始邮件，普通表单不得替代。",
+      "reason": "由完整年度邮件通道接收并保留原件，普通表单不能替代。",
       "requiredForAnnualSeal": true
     },
     {
       "code": "SJXH",
-      "kind": "SJXH_EVENT",
-      "reason": "实时销毁登记及季度只读关联，待真实事件接口；不能伪造固定待交批次。",
+      "kind": "SJXH_ACTIVE_MONTH",
+      "reason": "常驻主动上报后生成当月检查，无上报不预造缺报任务；P4仅只读关联。",
       "requiredForAnnualSeal": true
     },
     {
       "code": "ZGZL",
-      "kind": "ZGZL_DYNAMIC",
-      "reason": "仅按真实来源问题生成30自然日无补交的动态整改任务，不生成占位任务。",
+      "kind": "ZGZL_SOURCE_DYNAMIC",
+      "reason": "按真实扣分问题动态下发30天任务，在完整年度清单中单独登记。",
       "requiredForAnnualSeal": true
     }
   ],

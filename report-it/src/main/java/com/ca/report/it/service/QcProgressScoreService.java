@@ -47,14 +47,15 @@ public class QcProgressScoreService {
             for(var definition:catalog.items()) {
                 var item=byCode.get(definition.getString("code"));if(item==null)throw new ServiceException("正式事项未启用，不能生成完整得分明细");
                 String code=item.getCode();var states=grouped.getOrDefault(org.getOrgId()+":"+item.getItemId(),List.of());
-                int required=required(code,year,false),stage=required(code,year,true);boolean dynamic="ZGZL".equals(code);
-                var expectation=new HashMap<String,Object>();expectation.put("itemId",item.getItemId());expectation.put("itemCode",code);expectation.put("itemName",item.getName());
-                expectation.put("fullScore",definition.getBigDecimal("fullScore"));expectation.put("scoringMode",dynamic?"DYNAMIC":definition.getString("mode").equals("ANNUAL_COUNT")?"ANNUAL_COUNT":"BATCH");
+                int required=required(code,year,false),stage=required(code,year,true);boolean dynamic="ZGZL".equals(code),event="SJXH".equals(code);
+                var expectation=new HashMap<String,Object>();expectation.put("year",year);expectation.put("itemId",item.getItemId());expectation.put("itemCode",code);expectation.put("itemName",item.getName());
+                expectation.put("fullScore",definition.getBigDecimal("fullScore"));expectation.put("scoringMode",dynamic?"DYNAMIC":event?"EVENT_DYNAMIC":definition.getString("mode").equals("ANNUAL_COUNT")?"ANNUAL_COUNT":"BATCH");
                 expectation.put("requiredScoredTasks",required);expectation.put("requiredStageTasks",stage);
-                boolean configured=!"PAUSED".equals(definition.getString("scoringStatus")) && (dynamic?years.hasDynamicPlan(year):states.size()==required+stage && required>0);
+                boolean eventConfigured=event && yearMapper.selectExpectedItems(year).stream().anyMatch(p->Objects.equals(number(p.get("orgId")),org.getOrgId()) && Objects.equals(number(p.get("itemId")),item.getItemId()) && "EVENT_DYNAMIC".equals(p.get("scoringMode")));
+                boolean configured=!"PAUSED".equals(definition.getString("scoringStatus")) && (dynamic?years.hasDynamicPlan(year):event?eventConfigured:states.size()==required+stage && required>0);
                 Map<String,Object> calculated=years.projectItem(expectation,states);
                 if(!configured){calculated.put("confirmed",false);unconfigured++;}
-                if(dynamic && (!manifest || LocalDate.now(clock.withZone(QcWorkflowWindow.BUSINESS_ZONE)).isBefore(LocalDate.of(year,11,11))
+                if((dynamic || event) && (!manifest || LocalDate.now(clock.withZone(QcWorkflowWindow.BUSINESS_ZONE)).isBefore(LocalDate.of(year,11,11))
                     || !years.pendingDynamicSources(year).isEmpty()))calculated.put("confirmed",false);
                 var view=itemView(year,definition,calculated,states,configured);resultItems.add(view);
                 full=full.add(amount(view.get("fullScore")));total=total.add(amount(view.get("effectiveDeduct")));
@@ -91,9 +92,10 @@ public class QcProgressScoreService {
             if(!cancelled&&selected&&!reviewDone)pending++;
             if(!cancelled&&!stage){if(frozen&&sampled&&(!selected||reviewDone))completed++;
                 if(!frozen){if(state.get("openingDate")!=null&&instant(state.get("openingDate")).isAfter(clock.instant()))unopened++;else if("已提交".equals(state.get("latestSubStatus")))awaitingFreeze++;}
-                if(frozen&&state.get("frozenSubId")==null)missing++;}
+                if(frozen&&state.get("frozenSubId")==null&&!"EVENT".equals(state.get("sourceKind")))missing++;}
             String status=cancelled?"义务已撤销":stage?frozen?!sampled?"阶段待抽样":selected&&!reviewDone?"阶段待复核":"阶段已归档":"阶段待归档":!frozen?
                 state.get("openingDate")!=null&&instant(state.get("openingDate")).isAfter(clock.instant())?"未开放":"已提交".equals(state.get("latestSubStatus"))?"已提交待冻结":"待填报":!sampled?"已初判待抽样":selected&&!reviewDone?"待复核":reviewDone?"复核完成":state.get("frozenSubId")==null?"已冻结缺报":"初判完成（未抽中）";
+            if(frozen && state.get("frozenSubId")==null && "EVENT".equals(state.get("sourceKind")))status="已归档（无有效事件）";
             var batch=new LinkedHashMap<String,Object>();Long taskId=number(state.get("taskId"));
             batch.put("taskId",taskId);batch.put("periodLabel",QcPeriodLabels.label(String.valueOf(state.get("periodKey"))));batch.put("batch",state.get("batch"));batch.put("status",status);
             batch.put("phase",stage?"阶段检查":"年度计分批次");batch.put("normalDue",day(state.get("normalDueDate")));batch.put("finalDue",instant(state.get("finalEndAt")).atZone(QcWorkflowWindow.BUSINESS_ZONE).toLocalDate().minusDays(1).toString());
@@ -112,7 +114,7 @@ public class QcProgressScoreService {
         if(year==2026) {
             var plan=new QcSchedulePlan();int count=(int)plan.batches(code).stream().filter(b->stages=="STAGE".equals(b.phase())).count();
             if(count>0||stages)return count;
-            if(code.equals("BF"))return 10;if(code.equals("SJXH")||code.equals("RB"))return 4;if(code.equals("ZGZL"))return 0;
+            if(code.equals("BF"))return 10;if(code.equals("RB"))return 4;if(code.equals("ZGZL")||code.equals("SJXH"))return 0;
         }return 0;
     }
     private static List<Map<String,Object>> facts(Object raw) {

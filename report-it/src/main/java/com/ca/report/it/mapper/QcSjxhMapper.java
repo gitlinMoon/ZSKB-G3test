@@ -17,4 +17,9 @@ public interface QcSjxhMapper {
  int reviewerCanRead(@Param("taskId") Long taskId,@Param("reviewerId") Long reviewerId);
  int versionBelongsToCheck(@Param("taskId") Long taskId,@Param("versionId") Long versionId);
  int insertSystemSubmission(QcSubmission submission);
+ Map<String,Object> month(@Param("year") int year,@Param("orgId") Long orgId,@Param("month") String month);
+ Map<String,Object> monthForTask(Long taskId); Map<String,Object> monthForEvent(Long eventId);
+ int insertMonth(Map<String,Object> row); int insertMonthEvent(Map<String,Object> row);
+ List<Map<String,Object>> monthVersionsAt(@Param("taskId") Long taskId,@Param("end") Date end);
+ List<Map<String,Object>> monthlyTasks(Long orgId);
 }

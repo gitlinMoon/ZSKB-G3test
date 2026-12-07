@@ -13,6 +13,7 @@ import com.alibaba.fastjson2.JSONObject;
 import com.ca.report.it.service.QcRuleCatalogService;
 import com.ca.report.it.util.QcInitialScoring;
 import com.ca.report.it.util.QcScoreComponents;
+import com.ca.report.it.util.QcRbCalendar;
 import com.ruoyi.common.exception.ServiceException;
 
 /** Resource-catalog and business arithmetic checks only. No database or task activation. */
@@ -57,6 +58,7 @@ public class CatalogDefinitionProbe
         for (Object raw : fields)
         {
             JSONObject field = (JSONObject) raw;
+            if(field.getBooleanValue("serverDerived"))continue;
             String key = field.getString("key"), type = field.getString("type");
             Object value;
             switch (type)
@@ -84,6 +86,17 @@ public class CatalogDefinitionProbe
         for (String key : List.of("overdues", "unexplained_refusals", "open_vulnerabilities"))
         { if (values.containsKey(key)) { values.put(key, 0); } }
         return values;
+    }
+
+    /** Calculator inputs below model values derived by the server, not fields entered by a filler. */
+    private static JSONObject scoringFixture(String code,String variant,boolean no)
+    {
+        JSONObject values=no?declaredNo(code):good(code);
+        if(!"RB".equals(code))return values;
+        var calendar=QcRbCalendar.quarter(2026,Integer.parseInt(variant.substring(1)));var reports=new JSONArray();var files=new JSONArray();long id=501;
+        for(var period:calendar.periods()){reports.add(JSONArray.of(period.type().name(),period.periodEnd().toString(),String.valueOf(id)));files.add(id++);}
+        values.put("reports",reports);values.put("report_files",files);values.put("major_expected",0);values.put("major_closed",0);
+        values.put("expected_reports",calendar.expectedReports());values.put("present_reports",calendar.expectedReports());values.put("major_unclosed",0);return values;
     }
 
     private static JSONObject declaredNo(String code)
@@ -191,8 +204,8 @@ public class CatalogDefinitionProbe
                     JSONObject configured = JSON.parseObject(catalog.rule(code, key));
                     fieldReferences(code, configured);
                     var missing = run(code, key, null, false);
-                    var submitted = run(code, key, good(code), true);
-                    var no = run(code, key, declaredNo(code), true);
+                    var submitted = run(code, key, scoringFixture(code,key,false), true);
+                    var no = run(code, key, scoringFixture(code,key,true), true);
                     check("CD variant " + code + "/" + key + " validates absence, valid material and explicit-no facts",
                             configured.getIntValue("version") == 3 && completeComponentFacts(missing)
                             && completeComponentFacts(submitted) && completeComponentFacts(no));
@@ -210,8 +223,11 @@ public class CatalogDefinitionProbe
             }
             check("CD01 exactly 37 unique items and forms, full score 100", items.size() == 37
                     && codes.size() == 37 && formIds.size() == 37 && full.compareTo(bd("100")) == 0);
-            check("CD02 precisely 36 items have executable definitions; adapters are not claimed complete", executable == 36 && variants > 36);
-            rejects("CD03 paused RB cannot return an executable initial rule", () -> catalog.rule("RB", "DEFAULT"));
+            check("CD02 all37 items have executable definitions and all49 variants including read-only quarter compatibility are checked", executable == 37 && variants == 49);
+            check("CD03 approved RB uses immutable new form and four quarterly SUM policies", "F_V3_2026_RB2".equals(catalog.form("RB").getString("formId"))
+                && "CONFIGURED".equals(catalog.item("RB").getString("scoringStatus")) && catalog.item("RB").getJSONArray("variants").size()==4
+                && JSON.parseObject(catalog.rule("RB","Q1")).getJSONObject("scorePolicy").getJSONArray("components").stream().allMatch(c->"SUM".equals(((JSONObject)c).getString("aggregation"))));
+            rejects("CD03X RB abandoned DEFAULT branch cannot silently substitute for an approved quarter", () -> catalog.rule("RB", "DEFAULT"));
 
             JSONObject ppl = good("PPL");
             check("CD04 PPL both forms present and acceptable score three", score("PPL", run("PPL", ppl), "3.00"));
@@ -289,11 +305,21 @@ public class CatalogDefinitionProbe
                     amount(run("PZBG", variant("PZBG"), null, false), "1.00")
                     && amount(run("SLCS", variant("SLCS"), null, false), "1.50")
                     && amount(run("JFHP", variant("JFHP"), null, false), "0.70"));
+            var derived=new HashSet<String>();for(Object raw:catalog.form("RB").getJSONObject("formJson").getJSONArray("fields")){var field=(JSONObject)raw;if(field.getBooleanValue("serverDerived"))derived.add(field.getString("key"));}
+            check("CD34 RB counts are explicitly server-derived while input fixtures contain only actual report and issue records",
+                derived.equals(Set.of("expected_reports","present_reports","major_unclosed")) && !good("RB").containsKey("expected_reports") && !good("RB").containsKey("present_reports") && !good("RB").containsKey("major_unclosed"));
+            var rbQ4=QcRbCalendar.quarter(2026,4);
+            check("CD35 RB final quarter contains six finished weeks and one complete month before November10", rbQ4.weeklyReports()==6 && rbQ4.monthlyReports()==1 && rbQ4.expectedReports()==7 && rbQ4.periods().stream().noneMatch(p->p.periodEnd().isAfter(java.time.LocalDate.of(2026,11,10))));
+            var rbPartial=scoringFixture("RB","Q1",false);rbPartial.put("present_reports",12);var rbHalf=run("RB","Q1",rbPartial,true);
+            check("CD36 RB quarter25percent shortfall deducts0.50 and annual aggregation preserves that deduction without averaging",
+                amount(rbHalf,"0.50") && amount(aggregate("RB",rbHalf,run("RB","Q2",scoringFixture("RB","Q2",false),true),run("RB","Q3",scoringFixture("RB","Q3",false),true),run("RB","Q4",scoringFixture("RB","Q4",false),true)),"0.50"));
+            check("CD37 RB missing quarter deducts only reporting2 and does not invent a major closure defect", amount(run("RB","Q1",null,false),"2.00") && component(run("RB","Q1",null,false),"major_issue_closure").getBigDecimal("deductAmount").signum()==0);
+            check("CD38 SJXH active monthly event policy replaces fixed quarterly checks without generating absence penalties", "EVENT_DYNAMIC".equals(catalog.item("SJXH").getString("mode")) && "F_V3_2026_SJXH2".equals(catalog.form("SJXH").getString("formId")) && amount(run("SJXH","MONTHLY_LINK",null,false),"0.00"));
             System.out.println("SUMMARY " + results.size() + " catalog definition and business arithmetic checks passed; no database writes");
         }
         finally
         {
-            Path output = Path.of(".local/catalog-definition-results-20261204.json");
+            Path output = Path.of(".local/catalog-definition-results-20261207.json");
             Files.createDirectories(output.getParent());
             Files.writeString(output, JSON.toJSONString(JSONObject.of("checks", results,
                     "passed", results.stream().filter(x -> x.getBooleanValue("passed")).count(),

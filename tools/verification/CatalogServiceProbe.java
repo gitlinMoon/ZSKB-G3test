@@ -50,9 +50,12 @@ public class CatalogServiceProbe extends SubmissionVersionProbe {
     static void clear(){context.getBean(org.mybatis.spring.SqlSessionTemplate.class).clearCache();}
     static java.util.Date date(LocalDate day){return java.util.Date.from(day.atStartOfDay(ZONE).toInstant());}
     static String scores(){return JSON.toJSONString(db.queryForList("select * from qc_it_score_detail order by score_id"));}
-    static String legacyForms(){return JSON.toJSONString(db.queryForList("select * from qc_it_form_def where form_id not like 'F_V3_2026_%' order by form_id"));}
+    static Set<String> currentFormIds(){var ids=new HashSet<String>();for(var definition:catalog.items())ids.add(definition.getString("formId"));return ids;}
+    static Set<String> installedCurrentFormIds(){var current=currentFormIds();var result=new HashSet<String>();for(var row:db.queryForList("select form_id from qc_it_form_def")){String id=String.valueOf(row.get("form_id"));if(current.contains(id))result.add(id);}return result;}
+    /** Preserves original legacy definitions and superseded V3 form IDs alike. */
+    static String legacyForms(){var current=currentFormIds();return JSON.toJSONString(db.queryForList("select * from qc_it_form_def order by form_id").stream().filter(row->!current.contains(String.valueOf(row.get("form_id")))).toList());}
     static long taskFor(String code,String label,LocalDate due,String variant) {
-        user(filler);String period="2026-cat-"+UUID.randomUUID().toString().replace("-","").substring(0,15);
+        user(filler);String period="2026-cat-"+UUID.randomUUID().toString().replace("-","").substring(0,15)+("RB".equals(code)?"-"+variant:"");
         String batch=code.equals("MM")?("PRIVILEGED".equals(variant)?"特权批":"普通批"):label;
         db.update("insert into qc_it_task(org_id,item_id,form_id,period_key,batch,due_date,status,assignee_id) select ?,item_id,?,?,?,?,'待填报',? from qc_it_item where code=?",
                 org,catalog.form(code).getString("formId"),period,batch,java.sql.Date.valueOf(due),filler,code);
@@ -85,6 +88,7 @@ public class CatalogServiceProbe extends SubmissionVersionProbe {
         JSONObject result=new JSONObject();
         for(Object raw:catalog.form(code).getJSONObject("formJson").getJSONArray("fields")) {
             var field=(JSONObject)raw;String key=field.getString("key"),type=field.getString("type");
+            if(field.getBooleanValue("serverDerived"))continue;
             switch(type) {
                 case "boolean":result.put(key,true);break;
                 case "number":result.put(key,0);break;
@@ -201,11 +205,23 @@ public class CatalogServiceProbe extends SubmissionVersionProbe {
         check("CS23 QXQD uncompleted but legally processing requests are not automatically fabricated as overdue",()->deduct(qxqdFreeze,"0"));
 
         intervalChecks();declarationChecks();annualChecks();user(filler);
-        long rb=taskFor("RB","RB评分暂停",LocalDate.of(YEAR,11,3),"DEFAULT");
-        check("CS31 paused RB refuses task configuration and does not create workflow membership",()->
-            denied(()->{catalog.configureTask(rb,"DEFAULT",config(rb,LocalDate.of(YEAR,11,3)));return true;})
-                &&workflow.window(rb)==null&&number("select count(*) from qc_it_sample_member where task_id=?",rb)==0);
+        rbChecks();
         check("CS32 whole service flow preserves all legacy forms and score rows",()->beforeForms.equals(legacyForms())&&beforeScores.equals(scores()));
+    }
+
+    static void rbChecks()throws Exception {
+        at("2026-11-03T04:00:00Z");LocalDate due=LocalDate.of(YEAR,11,10);long rb=taskFor("RB","RB季度逐件",due,"Q4");
+        var config=config(rb,due);config.setOpeningDate(date(LocalDate.of(YEAR,10,1)));catalog.configureTask(rb,"Q4",config);
+        check("CS31 approved RB creates one immutable calendar and one ordinary quarterly membership",()->workflow.window(rb)!=null&&number("select count(*) from qc_it_rb_calendar where task_id=? and assessment_year=2026 and quarter_no=4 and expected_reports=7",rb)==1&&number("select count(*) from qc_it_sample_member where task_id=?",rb)==1);
+        user(filler);var input=values("RB",rb);long report=proof(rb,"report_files");input.put("reports",JSONArray.of(JSONArray.of("MONTHLY","2026-10-31",String.valueOf(report))));input.put("report_files",JSONArray.of(report));
+        check("CS31A filler input fixture does not fabricate server derived numerator denominator or unclosed quantity",()->!input.containsKey("expected_reports")&&!input.containsKey("present_reports")&&!input.containsKey("major_unclosed"));
+        long sub=save(rb,input);var saved=JSON.parseObject(text("select values_json from qc_it_submission where sub_id=?",sub));
+        check("CS31B ordinary submission derives seven expected and one real calendar report before form validation",()->saved.getIntValue("expected_reports")==7&&saved.getIntValue("present_reports")==1&&saved.getIntValue("major_unclosed")==0&&number("select count(*) from qc_it_submission_attachment where sub_id=? and att_id=?",sub,report)==1);
+        var forged=JSON.parseObject(input.toJSONString());forged.put("expected_reports",0);forged.put("present_reports",999);forged.put("major_unclosed",999);
+        long corrected=save(rb,forged);var derived=JSON.parseObject(text("select values_json from qc_it_submission where sub_id=?",corrected));
+        check("CS31C client supplied derived counts cannot change the actual report denominator or closure facts",()->derived.getIntValue("expected_reports")==7&&derived.getIntValue("present_reports")==1&&derived.getIntValue("major_unclosed")==0&&number("select count(*) from qc_it_submission where task_id=?",rb)==2);
+        at("2026-11-11T04:00:00Z");var frozen=workflow.freeze(rb);
+        check("CS31D final quarter freezes exact calendar report evidence and deducts1.71 without an invented closure penalty",()->deduct(frozen,"1.71")&&JSON.parseObject(frozen.getValuesSnapshotJson()).getIntValue("expected_reports")==7&&JSON.parseObject(frozen.getValuesSnapshotJson()).getIntValue("present_reports")==1);
     }
 
     static void intervalChecks()throws Exception {
@@ -338,10 +354,10 @@ public class CatalogServiceProbe extends SubmissionVersionProbe {
             org=number("select org_id from qc_it_org where org_code='CA011'");filler=number("select user_id from sys_user where login_name='verify_a_filler'");
             submissions=context.getBean(IQcSubmissionService.class);catalog=context.getBean(QcRuleCatalogService.class);workflow=context.getBean(QcWorkflowService.class);
             sampling=context.getBean(QcSamplingService.class);sampleReviews=context.getBean(QcSampleReviewService.class);annual=context.getBean(QcAnnualMaterialService.class);
-            clock(workflow);clock(sampling);clock(sampleReviews);clock(annual);clock(context.getBean(QcYearService.class));
-            String oldForms=legacyForms();int before=(int)number("select count(*) from qc_it_form_def where form_id like 'F_V3_2026_%'");
+            clock(workflow);clock(sampling);clock(sampleReviews);clock(annual);clock(context.getBean(QcYearService.class));clock(context.getBean(QcRbService.class));
+            String oldForms=legacyForms();int before=installedCurrentFormIds().size();long formTotalBefore=number("select count(*) from qc_it_form_def");
             int installed=catalog.installForms();
-            check("CS01 installing formal definitions adds only the missing immutable versioned forms",()->installed==37-before&&number("select count(*) from qc_it_form_def where form_id like 'F_V3_2026_%'")==37&&oldForms.equals(legacyForms()));
+            check("CS01 installing current37 definitions adds only missing immutable IDs and preserves superseded V3 forms",()->installed==37-before&&installedCurrentFormIds().size()==37&&number("select count(*) from qc_it_form_def")==formTotalBefore+installed&&oldForms.equals(legacyForms()));
             check("CS02 identical formal form installation is idempotent and leaves legacy definitions intact",()->catalog.installForms()==0&&oldForms.equals(legacyForms()));
             long tasksBefore=number("select count(*) from qc_it_task"),subsBefore=number("select count(*) from qc_it_submission"),attsBefore=number("select count(*) from qc_it_attachment");String scoresBefore=scores();
             var tx=new TransactionTemplate(context.getBean(PlatformTransactionManager.class));tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -349,11 +365,11 @@ public class CatalogServiceProbe extends SubmissionVersionProbe {
             check("CS33 complete fixture rollback preserves old tasks materials scores and the explicitly installed forms",()->
                 number("select count(*) from qc_it_task")==tasksBefore&&number("select count(*) from qc_it_submission")==subsBefore&&number("select count(*) from qc_it_attachment")==attsBefore
                     &&number("select count(*) from qc_it_workflow_task")==0&&number("select count(*) from qc_it_workflow_year where assessment_year=?",YEAR)==0
-                    &&scoresBefore.equals(scores())&&oldForms.equals(legacyForms())&&number("select count(*) from qc_it_form_def where form_id like 'F_V3_2026_%'")==37);
+                    &&scoresBefore.equals(scores())&&oldForms.equals(legacyForms())&&installedCurrentFormIds().size()==37&&number("select count(*) from qc_it_form_def")==formTotalBefore+installed);
         } finally {
             for(var binding:clocks)binding.field().set(binding.target(),binding.original());for(Path file:ownFiles)Files.deleteIfExists(file);
             if(rolledBack)check("CS34 own physical proof files are removed after SQL rollback",()->ownFiles.stream().noneMatch(Files::exists));
-            Files.writeString(root.resolve(".local/catalog-service-results-20261205.json"),JSONObject.of("checks",results,"rolledBack",rolledBack,"ownTaskIds",ownTasks,
+            Files.writeString(root.resolve(".local/catalog-service-results-20261207.json"),JSONObject.of("checks",results,"rolledBack",rolledBack,"ownTaskIds",ownTasks,
                 "physicalFilesRemoved",ownFiles.stream().noneMatch(Files::exists),"formalFormsPersisted",true,"browserAcceptance",false,
                 "scope","real catalog form submission freeze sampling component review and annual inheritance; no original database or real task conversion").toJSONString(JSONWriter.Feature.PrettyFormat));
             ThreadContext.unbindSubject();if(context!=null)context.close();

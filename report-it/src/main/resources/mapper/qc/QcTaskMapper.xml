@@ -84,6 +84,20 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <update id="updateAssignee">
         update qc_it_task set assignee_id = #{assigneeId}, row_revision=row_revision+1
         where org_id = #{orgId} and item_id = #{itemId} and status in ('待填报', '已逾期', '待重报')
+          and not exists (select 1 from qc_it_workflow_task w join qc_it_sjxh_month m on m.task_id=w.task_id
+                          where w.task_id=qc_it_task.task_id and w.source_kind='EVENT')
+    </update>
+
+    <update id="updateOpenEventAssignee">
+        update qc_it_task t join qc_it_workflow_task w on w.task_id=t.task_id
+        join qc_it_sjxh_month m on m.task_id=t.task_id and m.org_id=t.org_id and m.assessment_year=w.assessment_year
+        join qc_it_item i on i.item_id=t.item_id and i.code='SJXH'
+        left join qc_it_task_freeze f on f.task_id=t.task_id
+        set t.assignee_id=#{assigneeId},t.row_revision=t.row_revision+1
+        where t.org_id=#{orgId} and t.item_id=#{itemId} and w.assessment_year=#{year}
+          and w.source_kind='EVENT' and w.source_id=t.task_id and f.freeze_id is null
+          and w.final_end_at &gt; #{now} and m.final_end_at=w.final_end_at
+          and not(t.assignee_id &lt;=&gt; #{assigneeId})
     </update>
 
     <update id="updateTaskStatus" parameterType="com.ca.report.it.domain.QcTask">

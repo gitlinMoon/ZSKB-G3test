@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.Date;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,7 +21,7 @@ import com.ca.report.it.mapper.QcTaskMapper;
 
 /**
  * 事项分配：机构×事项→填写人。机构负责人仅可分配绑定给自己的机构；
- * 保存即同步到该机构对应事项的未结任务（待填报/已逾期）。
+ * 保存同步普通未结任务，并将尚未截止/冻结的真实SJXH月任务移交给新填写人。
  */
 @Service
 public class QcAssignmentService
@@ -41,6 +44,8 @@ public class QcAssignmentService
     private com.ruoyi.system.service.ISysUserService userService;
     @Autowired
     private com.ruoyi.system.service.ISysRoleService roleService;
+    @Autowired private QcYearService years;
+    @Autowired(required=false) private Clock clock=Clock.systemUTC();
 
     /** 登录人可管理的机构列表（负责人→仅本机构） */
     public List<QcOrg> selectableOrgs()
@@ -70,13 +75,18 @@ public class QcAssignmentService
     }
 
     /** 保存分配并同步未结任务 */
-    @Transactional
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public int save(Long orgId, List<Map<String, Object>> rows)
     {
         checkOrgScope(orgId);
+        if (rows == null) { throw new ServiceException("分配数据不能为空"); }
+        int eventYear=QcSjxhService.assessmentYear(LocalDate.now(clock.withZone(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE)));
+        // Entire-institution replacement can clear SJXH even if the caller omits its row.
+        // Use the same first lock and RC contract as month creation/freeze before writing assignments.
+        years.lockForEventRegistration(eventYear);
+        checkOrgScope(orgId);
         QcOrg targetOrg = orgMapper.selectOrgById(orgId);
         if (targetOrg == null || !"0".equals(targetOrg.getStatus())) { throw new ServiceException("机构不存在或已停用"); }
-        if (rows == null) { throw new ServiceException("分配数据不能为空"); }
         java.util.Set<Long> seen = new java.util.HashSet<>();
         for (Map<String, Object> row : rows)
         {
@@ -95,11 +105,14 @@ public class QcAssignmentService
             var person = userService.selectUserById(personId);
             var roles = person == null ? java.util.Set.<String>of() : roleService.selectRoleKeys(personId);
             if (person == null || person.isAdmin() || !"0".equals(person.getStatus()) || !"0".equals(person.getDelFlag())
-                    || !targetOrg.getDeptId().equals(person.getDeptId())
+                    || targetOrg.getDeptId()==null || !targetOrg.getDeptId().equals(person.getDeptId())
                     || roles.contains(QcScopeService.ROLE_REVIEWER) || roles.contains(QcScopeService.ROLE_OPS)
                     || java.util.Collections.disjoint(roles,java.util.Set.of(QcScopeService.ROLE_FILLER,QcScopeService.ROLE_LEADER)))
             { throw new ServiceException("填写人必须为本机构有效负责人或填写人"); }
         }
+        Date accepted=Date.from(clock.instant());
+        if(eventYear!=QcSjxhService.assessmentYear(accepted.toInstant().atZone(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE).toLocalDate()))
+            throw new ServiceException("已跨年度收口，请刷新后重新保存分配");
         Long assignerId = ShiroUtils.getUserId();
         assignmentMapper.deleteByOrg(orgId);
         int saved = 0;
@@ -129,6 +142,7 @@ public class QcAssignmentService
         for (com.ca.report.it.domain.QcItem item : itemMapper.selectEnabledItems())
         {
             taskMapper.updateAssignee(orgId, item.getItemId(), assignMap.get(item.getItemId()));
+            if("SJXH".equals(item.getCode()))taskMapper.updateOpenEventAssignee(orgId,item.getItemId(),assignMap.get(item.getItemId()),eventYear,accepted);
         }
         return saved;
     }

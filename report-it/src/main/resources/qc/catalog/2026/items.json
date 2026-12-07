@@ -2804,9 +2804,9 @@
       "no": 23,
       "name": "数据销毁与介质管理",
       "fullScore": 1.0,
-      "mode": "SPECIAL",
+      "mode": "EVENT_DYNAMIC",
       "channel": "EVENT",
-      "formId": "F_V3_2026_SJXH",
+      "formId": "F_V3_2026_SJXH2",
       "scoringStatus": "CONFIGURED",
       "variants": [
         {
@@ -2884,15 +2884,44 @@
             },
             "checks": []
           }
+        },
+        {
+          "key": "MONTHLY_LINK",
+          "initialRule": {
+            "version": 3,
+            "scorePolicy": {
+              "policyId": "2026.SJXH",
+              "revision": 1,
+              "itemCap": 1.0,
+              "components": [
+                {
+                  "id": "event_records",
+                  "label": "真实销毁记录缺失",
+                  "cap": 1,
+                  "aggregation": "SUM"
+                },
+                {
+                  "id": "event_elements",
+                  "label": "销毁记录要素",
+                  "cap": 1,
+                  "aggregation": "SUM"
+                }
+              ]
+            },
+            "missing_submission": {
+              "facts": []
+            },
+            "checks": []
+          }
         }
       ],
       "manualRules": [
         "时间/方式/执行人/监督人/证明真实性，事件后5工作日提交按原资料核验；无独立已批准迟交罚。"
       ],
       "schedule": {
-        "frequencyText": "事件触发：销毁后5个工作日内上报",
-        "reminderText": "销毁后5个工作日内（系统常驻入口）",
-        "defaultGraceDays": 15,
+        "frequencyText": "常驻主动提交；有上报才生成当月检查；月底冻结、次日60%抽样",
+        "reminderText": "持续开放；当年最后窗口11/10结束",
+        "defaultGraceDays": 0,
         "latePenalty": false,
         "latestMaterialDueInclusive": "2026-11-10",
         "lastSamplingDate": "2026-11-11",
@@ -2901,8 +2930,12 @@
         "alwaysOn": true,
         "eventSubmitTargetWorkingDays": 5,
         "noEventFullScore": true,
-        "quarterCountFromLinkedEvents": true,
-        "reminderMonths": []
+        "quarterCountFromLinkedEvents": false,
+        "reminderMonths": [],
+        "activeMonthlyChecks": true,
+        "activeSubmissionMonth": true,
+        "noSubmissionNoTask": true,
+        "workingDaysManualOnly": true
       },
       "sourceCells": [
         "年终检查总表!J30",
@@ -2911,13 +2944,15 @@
         "上报与判分规则!I26"
       ],
       "ruleNotes": [
-        "当前无资料不能凭空创造应报销毁件数；检查批次冻结不得关闭后续新事件常驻入口。"
+        "系统无上报默认无事件，不生成季度或缺报任务；同月首次提交创建月检查，后续同月事件汇入",
+        "按首次上报月份归检查，真实销毁日及首次受理时间保留；11/10最后窗口结束，11/11后新主动记录归下个考核周期",
+        "系统层面视为及时上报，不自动计算5工作日或标逾期；抽验员按真实日期人工核验并按原条款裁定"
       ],
       "adapterRequired": true,
-      "adapterStatus": "REQUIRED_NOT_CLAIMED_IMPLEMENTED",
+      "adapterStatus": "IMPLEMENTED_MONTHLY_ACTIVE",
       "registrationRequirements": [
-        "真实事件ID及版本须服务端去重关联至P4，不能重复初判、重复扣分或用声明销毁数量虚构事件",
-        "冻结批次只归档关联事件，不关闭后续新事件入口；无事件不造缺报任务"
+        "必须有本机构首次上报事件、唯一月份登记及真实版本，才可追加月工作流及年度应报清单",
+        "月末无补交，11月末批11/10；按既定全集团同截止60%抽样，不对每笔事件新增必审"
       ]
     },
     {
@@ -4257,14 +4292,283 @@
       "fullScore": 4.0,
       "mode": "BATCH",
       "channel": "FORM",
-      "formId": "F_V3_2026_RB",
-      "scoringStatus": "PAUSED",
-      "variants": [],
+      "formId": "F_V3_2026_RB2",
+      "scoringStatus": "CONFIGURED",
+      "variants": [
+        {
+          "key": "Q1",
+          "initialRule": {
+            "version": 3,
+            "scorePolicy": {
+              "policyId": "2026.RB",
+              "revision": 2,
+              "itemCap": 4,
+              "components": [
+                {
+                  "id": "timely_reporting",
+                  "label": "报送完整率",
+                  "cap": 2,
+                  "aggregation": "SUM"
+                },
+                {
+                  "id": "major_issue_closure",
+                  "label": "重大问题响应闭环",
+                  "cap": 2,
+                  "aggregation": "SUM"
+                }
+              ]
+            },
+            "missing_submission": {
+              "facts": [
+                {
+                  "componentId": "timely_reporting",
+                  "ruleId": "missing_reports",
+                  "factCode": "missing_reports",
+                  "points": 2,
+                  "op": "rate",
+                  "numerator": 0,
+                  "denominator": 16,
+                  "fullPoints": 2,
+                  "reason": "整批未提交，报送完整率为0；应报量来自已封存的季度日历"
+                },
+                {
+                  "componentId": "major_issue_closure",
+                  "ruleId": "missing_major",
+                  "factCode": "missing_major",
+                  "points": 0,
+                  "reason": "未提交不据此虚构实际重大问题；闭环缺陷由具体证据裁定"
+                }
+              ]
+            },
+            "checks": [
+              {
+                "id": "reporting_rate",
+                "componentId": "timely_reporting",
+                "op": "rate",
+                "num": "present_reports",
+                "den": "expected_reports",
+                "points": 2,
+                "desc": "按本季唯一报告期的实交件数与系统应报件数计算"
+              },
+              {
+                "id": "major_unclosed",
+                "componentId": "major_issue_closure",
+                "op": "count_gt",
+                "field": "major_unclosed",
+                "threshold": 0,
+                "per": 0.5,
+                "desc": "实际重大问题未闭环，每例扣0.5分；全年闭环分项最多扣2分"
+              }
+            ]
+          }
+        },
+        {
+          "key": "Q2",
+          "initialRule": {
+            "version": 3,
+            "scorePolicy": {
+              "policyId": "2026.RB",
+              "revision": 2,
+              "itemCap": 4,
+              "components": [
+                {
+                  "id": "timely_reporting",
+                  "label": "报送完整率",
+                  "cap": 2,
+                  "aggregation": "SUM"
+                },
+                {
+                  "id": "major_issue_closure",
+                  "label": "重大问题响应闭环",
+                  "cap": 2,
+                  "aggregation": "SUM"
+                }
+              ]
+            },
+            "missing_submission": {
+              "facts": [
+                {
+                  "componentId": "timely_reporting",
+                  "ruleId": "missing_reports",
+                  "factCode": "missing_reports",
+                  "points": 2,
+                  "op": "rate",
+                  "numerator": 0,
+                  "denominator": 16,
+                  "fullPoints": 2,
+                  "reason": "整批未提交，报送完整率为0；应报量来自已封存的季度日历"
+                },
+                {
+                  "componentId": "major_issue_closure",
+                  "ruleId": "missing_major",
+                  "factCode": "missing_major",
+                  "points": 0,
+                  "reason": "未提交不据此虚构实际重大问题；闭环缺陷由具体证据裁定"
+                }
+              ]
+            },
+            "checks": [
+              {
+                "id": "reporting_rate",
+                "componentId": "timely_reporting",
+                "op": "rate",
+                "num": "present_reports",
+                "den": "expected_reports",
+                "points": 2,
+                "desc": "按本季唯一报告期的实交件数与系统应报件数计算"
+              },
+              {
+                "id": "major_unclosed",
+                "componentId": "major_issue_closure",
+                "op": "count_gt",
+                "field": "major_unclosed",
+                "threshold": 0,
+                "per": 0.5,
+                "desc": "实际重大问题未闭环，每例扣0.5分；全年闭环分项最多扣2分"
+              }
+            ]
+          }
+        },
+        {
+          "key": "Q3",
+          "initialRule": {
+            "version": 3,
+            "scorePolicy": {
+              "policyId": "2026.RB",
+              "revision": 2,
+              "itemCap": 4,
+              "components": [
+                {
+                  "id": "timely_reporting",
+                  "label": "报送完整率",
+                  "cap": 2,
+                  "aggregation": "SUM"
+                },
+                {
+                  "id": "major_issue_closure",
+                  "label": "重大问题响应闭环",
+                  "cap": 2,
+                  "aggregation": "SUM"
+                }
+              ]
+            },
+            "missing_submission": {
+              "facts": [
+                {
+                  "componentId": "timely_reporting",
+                  "ruleId": "missing_reports",
+                  "factCode": "missing_reports",
+                  "points": 2,
+                  "op": "rate",
+                  "numerator": 0,
+                  "denominator": 16,
+                  "fullPoints": 2,
+                  "reason": "整批未提交，报送完整率为0；应报量来自已封存的季度日历"
+                },
+                {
+                  "componentId": "major_issue_closure",
+                  "ruleId": "missing_major",
+                  "factCode": "missing_major",
+                  "points": 0,
+                  "reason": "未提交不据此虚构实际重大问题；闭环缺陷由具体证据裁定"
+                }
+              ]
+            },
+            "checks": [
+              {
+                "id": "reporting_rate",
+                "componentId": "timely_reporting",
+                "op": "rate",
+                "num": "present_reports",
+                "den": "expected_reports",
+                "points": 2,
+                "desc": "按本季唯一报告期的实交件数与系统应报件数计算"
+              },
+              {
+                "id": "major_unclosed",
+                "componentId": "major_issue_closure",
+                "op": "count_gt",
+                "field": "major_unclosed",
+                "threshold": 0,
+                "per": 0.5,
+                "desc": "实际重大问题未闭环，每例扣0.5分；全年闭环分项最多扣2分"
+              }
+            ]
+          }
+        },
+        {
+          "key": "Q4",
+          "initialRule": {
+            "version": 3,
+            "scorePolicy": {
+              "policyId": "2026.RB",
+              "revision": 2,
+              "itemCap": 4,
+              "components": [
+                {
+                  "id": "timely_reporting",
+                  "label": "报送完整率",
+                  "cap": 2,
+                  "aggregation": "SUM"
+                },
+                {
+                  "id": "major_issue_closure",
+                  "label": "重大问题响应闭环",
+                  "cap": 2,
+                  "aggregation": "SUM"
+                }
+              ]
+            },
+            "missing_submission": {
+              "facts": [
+                {
+                  "componentId": "timely_reporting",
+                  "ruleId": "missing_reports",
+                  "factCode": "missing_reports",
+                  "points": 2,
+                  "op": "rate",
+                  "numerator": 0,
+                  "denominator": 7,
+                  "fullPoints": 2,
+                  "reason": "整批未提交，报送完整率为0；应报量来自已封存的季度日历"
+                },
+                {
+                  "componentId": "major_issue_closure",
+                  "ruleId": "missing_major",
+                  "factCode": "missing_major",
+                  "points": 0,
+                  "reason": "未提交不据此虚构实际重大问题；闭环缺陷由具体证据裁定"
+                }
+              ]
+            },
+            "checks": [
+              {
+                "id": "reporting_rate",
+                "componentId": "timely_reporting",
+                "op": "rate",
+                "num": "present_reports",
+                "den": "expected_reports",
+                "points": 2,
+                "desc": "按本季唯一报告期的实交件数与系统应报件数计算"
+              },
+              {
+                "id": "major_unclosed",
+                "componentId": "major_issue_closure",
+                "op": "count_gt",
+                "field": "major_unclosed",
+                "threshold": 0,
+                "per": 0.5,
+                "desc": "实际重大问题未闭环，每例扣0.5分；全年闭环分项最多扣2分"
+              }
+            ]
+          }
+        }
+      ],
       "manualRules": [
         "周报/月报按期率及重大问题响应闭环；实际缺1例扣0.5，闭环分项2封顶。"
       ],
       "schedule": {
-        "frequencyText": "每季度：1/4/7/10月10日前（报近3个月归档）",
+        "frequencyText": "每季度逐件上报周报和月报，前三季次月10日截止，末季11/10",
         "reminderText": "1/4/7/10月10日",
         "defaultGraceDays": 15,
         "latePenalty": false,
@@ -4273,11 +4577,14 @@
         "reviewCompleteBefore": "2026-11-15",
         "sourceDatesDoNotOverrideConfirmedWindows": true,
         "reminderMonths": [
-          3,
-          6,
-          9,
+          1,
+          4,
+          7,
           10
-        ]
+        ],
+        "calendarBasedDenominator": true,
+        "quarterlyDeductionSum": true,
+        "finalQuarterThrough": "2026-11-10"
       },
       "sourceCells": [
         "年终检查总表!J45",
@@ -4285,17 +4592,21 @@
         "上报与判分规则!F38",
         "上报与判分规则!I38"
       ],
-      "ruleNotes": [],
+      "ruleNotes": [
+        "有效件数来自已提交且报告期唯一的周报/月报附件；不接受填写人或负责人自定分母",
+        "每周周一至周日，以周日归属季度；月报以完整自然月归属；末季不预扣尚未形成的报告",
+        "年度不再重算总件数加权率，也不对四季得分取平均；真实重大问题未闭环每例0.5，未报不虚构重大问题"
+      ],
       "scorePolicy": {
         "policyId": "2026.RB",
-        "revision": 1,
-        "itemCap": 4.0,
+        "revision": 2,
+        "itemCap": 4,
         "components": [
           {
             "id": "timely_reporting",
-            "label": "按期报送率",
+            "label": "报送完整率",
             "cap": 2,
-            "aggregation": "WEIGHTED_RATE"
+            "aggregation": "SUM"
           },
           {
             "id": "major_issue_closure",
@@ -4305,9 +4616,9 @@
           }
         ]
       },
-      "scoringPauseReason": "用户明确暂停RB评分，报送率和未报分母口径稍后确定；保留计数字段仅作待定输入，不得注册冻结或默认满分",
       "registrationRequirements": [
-        "RB评分暂停，必须拒绝可执行注册/冻结，不能用无checks或0扣分伪装已配置"
+        "以完整自然季度及11/10前已结束报告期生成不可变应报日历；周报月报逐期唯一计件，多附件不增件数",
+        "前三季次月10日截止＋15天；末季11/10无补交；各季扣分累计，年度报送/闭环分项各封顶2分"
       ]
     },
     {

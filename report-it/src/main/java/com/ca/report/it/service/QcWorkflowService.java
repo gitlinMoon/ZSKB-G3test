@@ -35,6 +35,8 @@ public class QcWorkflowService
     @Autowired @org.springframework.context.annotation.Lazy private QcBfService bf;
     @Autowired @org.springframework.context.annotation.Lazy private QcSjxhService sjxh;
     @Autowired @org.springframework.context.annotation.Lazy private QcCorrectiveService corrective;
+    @Autowired @org.springframework.context.annotation.Lazy private QcRbService rb;
+    @Autowired @org.springframework.context.annotation.Lazy private QcRuleCatalogService catalog;
     @Autowired(required = false) private Clock clock = Clock.systemUTC();
 
     public QcWorkflowTask window(Long taskId)
@@ -78,7 +80,8 @@ public class QcWorkflowService
             throw new ServiceException("专用通道类型无效");
         var task=taskMapper.selectTaskById(workflow.getTaskId());var item=task==null?null:itemMapper.selectItemById(task.getItemId());
         String code="MAIL".equals(workflow.getSourceKind())?"BF":"SJXH";
-        if(item==null || !code.equals(item.getCode()) || !Objects.equals(task.getFormId(),"F_V3_2026_"+code))
+        if(item==null || !code.equals(item.getCode()) || !(Objects.equals(task.getFormId(),"F_V3_2026_"+code)
+                || code.equals("SJXH") && Objects.equals(task.getFormId(),"F_V3_2026_SJXH2")))
             throw new ServiceException("专用通道必须绑定对应正式事项和表单");
         registerInternal(workflow,false,false,true);
     }
@@ -87,6 +90,15 @@ public class QcWorkflowService
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void registerDynamic(QcWorkflowTask workflow)
     { registerInternal(workflow, false, true); }
+
+    /** A real first submission may append only its registered monthly EVENT task. */
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public void registerMonthlyEvent(QcWorkflowTask workflow)
+    {
+        if(workflow==null || !JSON.parseObject(catalog.rule("SJXH","MONTHLY_LINK")).equals(JSON.parseObject(workflow.getInitialRuleJson())))
+            throw new ServiceException("主动销毁月任务须使用已确认的正式规则");
+        registerInternal(workflow,false,false,true,true);
+    }
 
     /** Creates the continuous collection and its final check atomically; no implicit annual rules. */
     @Transactional
@@ -108,6 +120,9 @@ public class QcWorkflowService
     { registerInternal(workflow,annualFinal,dynamic,false); }
 
     private void registerInternal(QcWorkflowTask workflow, boolean annualFinal, boolean dynamic, boolean channel)
+    { registerInternal(workflow,annualFinal,dynamic,channel,false); }
+
+    private void registerInternal(QcWorkflowTask workflow, boolean annualFinal, boolean dynamic, boolean channel, boolean eventDynamic)
     {
         if (workflow == null || workflow.getTaskId() == null || workflow.getTaskId() <= 0)
         { throw new ServiceException("请选择有效任务"); }
@@ -115,7 +130,8 @@ public class QcWorkflowService
         if (!"V2".equals(workflow.getPolicyVersion())) { throw new ServiceException("当前初判政策版本无效"); }
         if (workflow.getAssessmentYear() == null || workflow.getAssessmentYear() < 2000 || workflow.getAssessmentYear() > 9999)
         { throw new ServiceException("考核年度无效"); }
-        if (dynamic) { yearService.lockForDynamicRegistration(workflow.getAssessmentYear(), workflow.getSourceId()); }
+        if (eventDynamic) { yearService.lockForEventRegistration(workflow.getAssessmentYear()); }
+        else if (dynamic) { yearService.lockForDynamicRegistration(workflow.getAssessmentYear(), workflow.getSourceId()); }
         else { yearService.lockForRegistration(workflow.getAssessmentYear()); }
         boolean annual = "ANNUAL_COUNT".equals(workflow.getScoringMode());
         if ((!annual && (!"BATCH".equals(workflow.getScoringMode()) || !"BATCH".equals(workflow.getAssessmentPhase())
@@ -139,7 +155,9 @@ public class QcWorkflowService
         if ((!dynamic && !channel && !"FORM".equals(workflow.getSourceKind()))
                 || (dynamic && (!"ZGZL".equals(workflow.getSourceKind()) || annual)) || task.getFormId() == null)
         { throw new ServiceException("本批新流程仅支持普通表单任务"); }
-        if (!dynamic && workflow.getSourceId() != null) { throw new ServiceException("普通表单任务不能指定特殊通道来源"); }
+        if (!dynamic && !eventDynamic && workflow.getSourceId() != null) { throw new ServiceException("普通表单任务不能指定特殊通道来源"); }
+        if(eventDynamic && (!"EVENT".equals(workflow.getSourceKind()) || !Objects.equals(workflow.getTaskId(),workflow.getSourceId())
+                || annual || !"F_V3_2026_SJXH2".equals(task.getFormId())))throw new ServiceException("月度销毁任务须有真实事件登记来源");
         if (!Objects.equals(businessDate(task.getDueDate()), businessDate(workflow.getNormalDueDate())))
         { throw new ServiceException("任务显示截止与窗口正常截止不一致"); }
         int year;
@@ -168,6 +186,7 @@ public class QcWorkflowService
                 || item.getScore().compareTo(workflow.getFullScoreSnapshot()) != 0)
         { throw new ServiceException("初判满分与有效事项定义不一致"); }
         if (dynamic && !"ZGZL".equals(item.getCode())) { throw new ServiceException("动态整改任务须属于ZGZL事项"); }
+        if(eventDynamic && !"SJXH".equals(item.getCode()))throw new ServiceException("月度事件任务仅用于SJXH");
         QcFormDef form = formMapper.selectFormById(task.getFormId());
         if (form == null || !"0".equals(form.getStatus())) { throw new ServiceException("任务表单不存在或已停用"); }
         var schema = JSON.parseObject(com.ca.report.it.util.QcFormUtils.filterForItem(form.getFormJson(), item.getNo()));
@@ -213,6 +232,7 @@ public class QcWorkflowService
         if (workflowMapper.insertWorkflow(workflow) != 1) { throw new ServiceException("新流程配置保存失败"); }
         samplingService.registerMember(task, workflow);
         if (dynamic) { yearService.registerDynamicTask(workflow.getAssessmentYear(), task.getTaskId(), workflow.getSourceId()); }
+        if(eventDynamic){yearService.appendEventTask(workflow.getAssessmentYear(),task.getTaskId());}
     }
 
     public void checkSubmit(QcTask task, QcSubmission latest)
@@ -309,12 +329,14 @@ public class QcWorkflowService
         var evaluationValues=values==null?null:JSON.parseObject(values.toJSONString());
         if(evaluationValues!=null)applyIntervalContext(taskId,workflow,evaluationValues);
         var initial = "EVENT".equals(workflow.getSourceKind()) ? sjxh.initial(taskId)
+            : "F_V3_2026_RB2".equals(task.getFormId()) ? rb.evaluate(taskId,workflow,evaluationValues,present)
             : QcInitialScoring.evaluate(workflow.getInitialRuleJson(), workflow.getFullScoreSnapshot(), evaluationValues, present);
         QcTaskFreeze result = new QcTaskFreeze();
         result.setTaskId(taskId);
         result.setFrozenSubId(present ? latest.getSubId() : null);
         result.setFrozenAt(Date.from(now));
-        result.setFreezeReason(present ? "SUBMITTED" : latest == null ? "MISSING" : "WITHDRAWN");
+        boolean noEvents=!present && "EVENT".equals(workflow.getSourceKind());
+        result.setFreezeReason(noEvents?"NO_EVENTS":present ? "SUBMITTED" : latest == null ? "MISSING" : "WITHDRAWN");
         result.setFormSnapshotJson(present ? latest.getFormSnapshotJson() : null);
         result.setRuleSnapshotJson(workflow.getInitialRuleJson());
         result.setValuesSnapshotJson(present ? latest.getValuesJson() : null);
@@ -327,7 +349,7 @@ public class QcWorkflowService
             latest.setStatus("已冻结");
             submissionMapper.updateSubmissionStatus(latest);
         }
-        task.setStatus(present ? "已冻结" : "已冻结缺报");
+        task.setStatus(noEvents?"已冻结无事件":present ? "已冻结" : "已冻结缺报");
         taskMapper.updateTaskStatus(task);
         if (!"ZGZL".equals(workflow.getSourceKind()))
         {

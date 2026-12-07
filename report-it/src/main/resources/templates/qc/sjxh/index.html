@@ -2,10 +2,11 @@
 <style>.sjxh-body{max-width:1100px;margin:20px auto;padding:20px;background:white}.sjxh-form label{display:block;margin-top:12px}.sjxh-form input,.sjxh-form select,.sjxh-form textarea{max-width:600px}.sjxh-file{display:inline-block;margin:8px;padding:6px;background:#eef4f8}.sjxh-table{width:100%;border-collapse:collapse}.sjxh-table td,.sjxh-table th{padding:8px;border:1px solid #dde4ec}.sjxh-actions .btn{margin:4px}details pre{white-space:pre-wrap}</style></head>
 <body class="gray-bg"><main class="sjxh-body"><h3>数据销毁与介质管理</h3>
 <form method="get" th:action="@{/qc/sjxh}"><label>机构 <select name="orgId" onchange="this.form.submit()"><option th:each="o:${orgs}" th:value="${o.orgId}" th:text="${o.orgCode+' '+o.orgName}" th:selected="${data!=null and data.org.orgId==o.orgId}"></option></select></label></form>
-<p>请如实提报，会抽查证明材料。销毁后5个工作日内提交由复核员人工核验；已归档的具体材料不能替换，仍可登记新的真实事件。</p>
-<div class="alert alert-warning">季度检查自动引用本期间事件和证明，无需重复上传。补录已经归档期间的历史事件会保留实际发生日并单独标记，不会改写原检查分数。</div>
+<p>请如实提报，会抽查证明材料。系统按主动上报处理，不设置逾期；是否在实际销毁后5个工作日内上报，由抽样复核员根据实际日期和首次上报时间核验、按规则扣分。</p>
+<div class="alert alert-info">当月首次提交后生成本机构月检查任务，同月后续事件自动汇入；月底固定材料，随后按60%抽样复核。11月最后一批截至11月10日，11月11日抽样。无上报按未发生处理，不生成缺报任务。已归档的具体材料不能替换，仍可提交新的真实事件；11月10日之后的新上报归下一考核年度。</div>
 <p th:if="${data==null}">暂无可访问的机构，请先由机构负责人分配本事项。</p>
-<section th:if="${data!=null}"><h4 th:text="${data.org.orgName}"></h4><div id="sjxh-records"></div>
+<section th:if="${data!=null}"><h4 th:text="${data.org.orgName}"></h4>
+<section th:if="${data.get('monthlyChecks')!=null and !#lists.isEmpty(data.get('monthlyChecks'))}"><h4>已生成的月检查任务</h4><table class="sjxh-table"><thead><tr><th>考核年度</th><th>首次上报所属月</th><th>当前有效事件数</th><th>材料收口日</th><th>状态</th><th>材料</th></tr></thead><tbody><tr th:each="c:${data.get('monthlyChecks')}"><td th:text="${c.assessmentYear}"></td><td th:text="${c.submissionMonth}"></td><td th:text="${c.eventCount}"></td><td th:text="${c.normalDueDate}"></td><td th:text="${c.status}"></td><td><a th:href="@{/qc/sjxh/check/{id}(id=${c.taskId})}">查看关联事件</a></td></tr></tbody></table></section><div id="sjxh-records"></div>
 <div th:if="${data.canWrite}" class="sjxh-actions"><button class="btn btn-primary" id="sjxh-new" type="button">新增真实销毁事件</button></div>
 <section id="sjxh-editor" class="sjxh-form" th:if="${data.canWrite}" hidden><h4 id="sjxh-editor-title">填报内容</h4>
 <label>销毁日期 <span class="text-danger">*</span><input class="form-control" id="sjxh-time" type="date" required /></label>

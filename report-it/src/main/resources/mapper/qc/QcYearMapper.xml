@@ -170,4 +170,28 @@
             last_end_at=#{lastEndAt},plan_json=#{planJson}
         where assessment_year=#{year} and manifest_sealed_at is not null and score_frozen_at is null
     </update>
+    <sql id="eventMonthColumns">m.task_id as taskId,m.assessment_year as year,m.org_id as orgId,
+        m.submission_month as submissionMonth,m.opening_date as openingDate,
+        m.normal_due_date as normalDueDate,m.final_end_at as finalEndAt,
+        (select t.form_id from qc_it_task t where t.task_id=m.task_id) as taskFormId,
+        (select count(*) from qc_it_sjxh_month_event me join qc_it_sjxh_event e on e.event_id=me.event_id
+          join qc_it_sjxh_version v on v.event_id=e.event_id and v.revision_no=0 and v.action='SUBMIT'
+          and v.accepted_at=me.first_submitted_at
+          where me.task_id=m.task_id and e.org_id=m.org_id and v.accepted_at &gt;=m.opening_date
+          and v.accepted_at &lt;m.final_end_at) as evidenceCount</sql>
+    <select id="selectEventMonthRegistration" resultType="map">
+        select <include refid="eventMonthColumns"/> from qc_it_sjxh_month m where m.task_id=#{taskId}
+    </select>
+    <select id="selectEventMonthRegistrations" resultType="map">
+        select <include refid="eventMonthColumns"/> from qc_it_sjxh_month m
+        where m.assessment_year=#{year} order by m.task_id
+    </select>
+    <select id="selectEventFirstReceipts" resultType="map">
+        select e.event_id as eventId,e.org_id as orgId,v.version_id as versionId,v.accepted_at as acceptedAt,
+          me.task_id as taskId,me.first_submitted_at as firstSubmittedAt
+        from qc_it_sjxh_event e join qc_it_sjxh_version v on v.event_id=e.event_id
+          and v.revision_no=0 and v.action='SUBMIT'
+        left join qc_it_sjxh_month_event me on me.event_id=e.event_id
+        where v.accepted_at &gt;=#{from} and v.accepted_at &lt;#{end} order by e.event_id
+    </select>
 </mapper>

@@ -1,5 +1,13 @@
 # 本地运行说明
 
+## 2026-12-07 当前候选（覆盖下方12/5说明）
+
+使用 http://localhost:8091/login ，新包`.local/ruoyi-admin-rb-event.jar`；复现命令`powershell -NoProfile -ExecutionPolicy Bypass -File tools/start-rb-event-acceptance.ps1`。仅测试库closeout_v2，97表/61表单，原库和用户IDEA均保留；本轮不永久生成用户正式排程或启用自动作业。
+
+RB已接通系统季度日历的周报/月报逐件提交，入口由正式填报任务跳转`/qc/rb/task/{id}`；旧负责人基数入口退役。SJXH由真实首次提交生成当月检查，月末无补交、末批11/10，5工作日及时性由人工核验。完整年度通道页`/qc/channels`登记普通96＋BF10＋RB4＝每机构110固定任务，SJXH/ZGZL另随真实记录/来源动态追加。
+
+规则及验证以outputs的报告V7.3、计划V3.6和手动测试流程当前章节为准；12/5的RB暂停、季度销毁检查及待答不再是当前业务状态。业务时钟仍初始2026-03-05、持久化只前进，多个候选共用测试库日期。新源码不能连接未迁移原库运行。
+
 ## 2026-12-05 当前候选（优先于下方历史记录）
 
 当前测试入口是 http://localhost:8091/login ，使用`.local/ruoyi-admin-channels-score.jar`及`tools/start-channels-acceptance.ps1`。仅连接`ca_report_verify_20261202_closeout_v2`，现94表；普通排程/五包、三个专用通道和得分/导出已候选实现。RB正式评分及SJXH检查覆盖期尚待核对，完整年度计划未启用。当前源代码与下方12/2旧库结构不兼容，不按旧三份迁移说明新建环境。

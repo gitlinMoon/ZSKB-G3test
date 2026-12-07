@@ -1177,7 +1177,7 @@
     },
     {
       "code": "SJXH",
-      "formId": "F_V3_2026_SJXH",
+      "formId": "F_V3_2026_SJXH2",
       "name": "数据销毁与介质管理",
       "type": "standalone",
       "alwaysOn": "1",
@@ -1872,57 +1872,77 @@
     },
     {
       "code": "RB",
-      "formId": "F_V3_2026_RB",
+      "formId": "F_V3_2026_RB2",
       "name": "问题响应与例行报告",
       "type": "standalone",
       "alwaysOn": "0",
       "formJson": {
         "validationProfile": "V3",
+        "adapterProfile": "RB_REPORTS",
         "fields": [
           {
-            "key": "expected_reports",
-            "label": "本批应报报告数",
-            "type": "number",
-            "required": true,
-            "tip": "报送率统计口径待确认，本项暂不判分；请填写真实数量。"
+            "key": "reports",
+            "label": "逐件周报和月报",
+            "type": "table",
+            "columns": [
+              "报告类型",
+              "报告期末",
+              "证明材料"
+            ],
+            "required": false
           },
           {
-            "key": "ontime_reports",
-            "label": "本批按期报送报告数",
-            "type": "number",
-            "required": true,
-            "tip": "不得大于应报数；统计口径待确认，本项暂不判分。"
-          },
-          {
-            "key": "archive",
-            "label": "本批周报或月报归档",
+            "key": "report_files",
+            "label": "报告证明材料",
             "type": "file",
             "required": false
           },
           {
+            "key": "major_expected",
+            "label": "本季实际重大问题应闭环数",
+            "type": "number",
+            "required": true
+          },
+          {
+            "key": "major_closed",
+            "label": "本季实际重大问题已闭环数",
+            "type": "number",
+            "required": true
+          },
+          {
             "key": "major",
-            "label": "重大问题响应闭环记录",
+            "label": "重大问题闭环证明",
             "type": "file",
             "required": false
           },
           {
             "key": "material_note",
-            "label": "缺少材料或其他情况说明",
+            "label": "材料说明",
             "type": "textarea",
-            "required": false,
-            "tip": "如实说明缺漏，不因此自动免扣。"
-          }
-        ],
-        "sections": [
+            "required": false
+          },
           {
-            "item_no": 35,
-            "item_name": "问题响应与例行报告",
-            "category": "日常专项"
+            "key": "expected_reports",
+            "label": "系统应报件数",
+            "type": "number",
+            "serverDerived": true,
+            "required": true
+          },
+          {
+            "key": "present_reports",
+            "label": "有效实交件数",
+            "type": "number",
+            "serverDerived": true,
+            "required": true
+          },
+          {
+            "key": "major_unclosed",
+            "label": "实际未闭环数",
+            "type": "number",
+            "serverDerived": true,
+            "required": true
           }
-        ],
-        "section_fields": null,
-        "scoringStatus": "PENDING_RB_POLICY",
-        "notice": "报送率口径待确认，本事项暂不判分。"
+        ]
       }
     },
     {

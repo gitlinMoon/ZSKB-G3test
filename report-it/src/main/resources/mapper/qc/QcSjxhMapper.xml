@@ -32,4 +32,21 @@
  <select id="reviewerCanRead" resultType="int">select count(*) from qc_it_sample_review_task r join qc_it_task_freeze f on f.freeze_id=r.freeze_id join sys_user u on u.user_id=r.reviewer_id and u.status='0' and u.del_flag='0' where f.task_id=#{taskId} and r.reviewer_id=#{reviewerId} and r.status!='PENDING_ASSIGNMENT' and exists(select 1 from sys_user_role ur join sys_role role on role.role_id=ur.role_id where ur.user_id=u.user_id and role.role_key='qc_admin' and role.status='0' and role.del_flag='0')</select>
  <select id="versionBelongsToCheck" resultType="int">select count(*) from qc_it_sjxh_snapshot where task_id=#{taskId} and version_id=#{versionId}</select>
  <insert id="insertSystemSubmission" useGeneratedKeys="true" keyProperty="subId">insert into qc_it_submission(task_id,version_no,request_key,request_hash,form_version,form_snapshot_json,rule_snapshot_json,values_json,status,submit_source,submitted_by,submitted_time) values(#{taskId},#{versionNo},#{requestKey},#{requestHash},#{formVersion},#{formSnapshotJson},#{ruleSnapshotJson},#{valuesJson},#{status},#{submitSource},#{submittedBy},#{submittedTime})</insert>
+ <sql id="monthCols">m.task_id as taskId,m.assessment_year as assessmentYear,m.org_id as orgId,m.submission_month as submissionMonth,m.opening_date as openingDate,m.normal_due_date as normalDueDate,m.final_end_at as finalEndAt</sql>
+ <select id="month" resultType="map">select <include refid="monthCols"/> from qc_it_sjxh_month m where m.assessment_year=#{year} and m.org_id=#{orgId} and m.submission_month=#{month}</select>
+ <select id="monthForTask" resultType="map">select <include refid="monthCols"/> from qc_it_sjxh_month m where m.task_id=#{taskId}</select>
+ <select id="monthForEvent" resultType="map">select <include refid="monthCols"/>,me.first_submitted_at as firstSubmittedAt from qc_it_sjxh_month m join qc_it_sjxh_month_event me on me.task_id=m.task_id where me.event_id=#{eventId}</select>
+ <insert id="insertMonth">insert into qc_it_sjxh_month(task_id,assessment_year,org_id,submission_month,opening_date,normal_due_date,final_end_at,created_at) values(#{taskId},#{assessmentYear},#{orgId},#{submissionMonth},#{openingDate},#{normalDueDate},#{finalEndAt},#{createdAt})</insert>
+ <insert id="insertMonthEvent">insert into qc_it_sjxh_month_event(event_id,task_id,first_submitted_at) values(#{eventId},#{taskId},#{firstSubmittedAt})</insert>
+ <select id="monthVersionsAt" resultType="map">
+ select <include refid="eventCols"/>,v.version_id as versionId,v.values_json as valuesJson,v.accepted_at as acceptedAt,me.first_submitted_at as firstSubmittedAt
+ from qc_it_sjxh_month_event me join qc_it_sjxh_event e on e.event_id=me.event_id
+ join qc_it_sjxh_version v on v.version_id=(select v2.version_id from qc_it_sjxh_version v2 where v2.event_id=e.event_id and v2.accepted_at &lt;#{end} order by v2.revision_no desc limit 1)
+ where me.task_id=#{taskId} and me.first_submitted_at &lt;#{end} and v.action='SUBMIT' order by e.event_id
+ </select>
+ <select id="monthlyTasks" resultType="map">
+ select <include refid="monthCols"/>,t.status,c.prepared_at as preparedAt,c.summary_sub_id as summarySubId,
+ (select count(*) from qc_it_sjxh_month_event me join qc_it_sjxh_event e on e.event_id=me.event_id where me.task_id=m.task_id and e.withdrawn=0) as eventCount
+ from qc_it_sjxh_month m join qc_it_task t on t.task_id=m.task_id left join qc_it_sjxh_check c on c.task_id=m.task_id where m.org_id=#{orgId} order by m.final_end_at desc,m.task_id desc
+ </select>
 </mapper>

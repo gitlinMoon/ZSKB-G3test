@@ -37,4 +37,7 @@ public interface QcYearMapper
     int updateObligation(Map<String,Object> row);
     int insertObligationEvent(Map<String,Object> row);
     int refreshManifest(Map<String,Object> row);
+    Map<String,Object> selectEventMonthRegistration(Long taskId);
+    List<Map<String,Object>> selectEventMonthRegistrations(Integer year);
+    List<Map<String,Object>> selectEventFirstReceipts(@Param("from") Date from,@Param("end") Date end);
 }

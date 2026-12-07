@@ -21,6 +21,7 @@ public class QcRuleCatalogService {
     @Autowired private QcTaskMapper tasks;
     @Autowired private QcItemMapper itemMapper;
     @Autowired private QcWorkflowService workflows;
+    @Autowired @org.springframework.context.annotation.Lazy private QcRbService rb;
 
     public QcRuleCatalogService() {
         var catalog=read("qc/catalog/2026/items.json");var formCatalog=read("qc/catalog/2026/forms.json");
@@ -100,7 +101,13 @@ public class QcRuleCatalogService {
             if(!"FINAL".equals(variantKey))throw invalid("年度阶段须关联已存在的收口集合，不能另建年度收口");
             var annual=entry.getJSONObject("annual");if(annual==null)throw invalid("年度累计配置缺失");
             workflows.registerAnnual(configuration,annual.getIntValue("requiredCount"),annual.getBigDecimal("missingPerRecord"),annual.getJSONObject("recordRule").toJSONString(),annual.getString("eventDateField"));
-        } else {configuration.setScoringMode("BATCH");configuration.setAssessmentPhase("BATCH");workflows.register(configuration);}
+        } else {
+            configuration.setScoringMode("BATCH");configuration.setAssessmentPhase("BATCH");workflows.register(configuration);
+            if("RB".equals(actualItem.getCode())) {
+                if(!variantKey.matches("Q[1-4]"))throw invalid("RB须选择对应季度");
+                rb.register(taskId,configuration.getAssessmentYear(),Integer.parseInt(variantKey.substring(1)));
+            }
+        }
     }
     @Transactional
     public void configureAnnualStage(Long taskId,Long collectionTaskId,QcWorkflowTask configuration)

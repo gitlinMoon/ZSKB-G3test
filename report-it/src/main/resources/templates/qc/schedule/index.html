@@ -3,7 +3,7 @@
 <body class="gray-bg"><div class="wrapper wrapper-content"><div class="ibox"><div class="ibox-content">
 <h3>2026年度排程</h3>
 <p>普通事项的开放日、截止日、补交和提醒已统一。启用后生成全集团本年度任务；未来任务到开放日才可填报。</p>
-<div class="alert alert-warning"><strong th:text="${'本轮范围：' + preview.ordinaryItemCount + '个普通事项、' + preview.batchCountPerOrg + '批次。'}"></strong><ul><li th:each="b:${blockers}" th:text="${b.code() + '：' + b.reason()}"></li></ul><span>以上事项完成前，年度总分保持未封分。</span></div>
+<div class="alert alert-warning"><strong th:text="${'本页范围：' + preview.ordinaryItemCount + '个普通事项、' + preview.batchCountPerOrg + '批次。'}"></strong><ul><li th:each="b:${blockers}" th:text="${b.code() + '：' + b.reason()}"></li></ul><span>以上四项通过“完整年度通道”接入；年度封分仍须全部窗口、抽样和复核处理完成。</span></div>
 <p>机构数量：<strong th:text="${preview.orgCount}"></strong>；每家<strong th:text="${preview.batchCountPerOrg}"></strong>个批次；预计任务总数：<strong th:text="${preview.expectedTaskCount}"></strong>；已经登记：<strong th:text="${preview.registeredTaskCount}"></strong>；本次将新增：<strong th:text="${preview.tasksToCreate}"></strong>。</p>
 <p th:text="${preview.activated ? '排程已启用；再次执行只核对登记。' : '排程尚未启用。'}"></p>
 <p class="text-warning" th:if="${!preview.matchesInstalledConfiguration}">机构范围或已保存配置发生变化，请先核对变更，当前不能继续启用。</p>

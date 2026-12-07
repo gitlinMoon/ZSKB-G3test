@@ -103,6 +103,8 @@ public class QcTaskController extends BaseController
     @GetMapping("/fill/{taskId}")
     public String fill(@PathVariable Long taskId, ModelMap model)
     {
+        var requested=taskMapper.selectTaskById(taskId);
+        if(requested!=null && "F_V3_2026_RB2".equals(requested.getFormId())){scopeService.checkTaskAccess(requested);return "redirect:/qc/rb/task/"+taskId;}
         var window=workflows.window(taskId);
         if(window!=null && "MAIL".equals(window.getSourceKind())){scopeService.checkTaskAccess(taskMapper.selectTaskById(taskId));return "redirect:/qc/bf/task/"+taskId;}
         if(window!=null && "EVENT".equals(window.getSourceKind())){scopeService.checkTaskAccess(taskMapper.selectTaskById(taskId));return "redirect:/qc/sjxh/check/"+taskId;}
@@ -123,6 +125,8 @@ public class QcTaskController extends BaseController
     @GetMapping("/view/{taskId}")
     public String view(@PathVariable Long taskId, @RequestParam(required = false) Long subId, ModelMap model)
     {
+        var requested=taskMapper.selectTaskById(taskId);
+        if(requested!=null && "F_V3_2026_RB2".equals(requested.getFormId())){scopeService.checkTaskAccess(requested);return "redirect:/qc/rb/task/"+taskId+"?readOnly=true"+(subId==null?"":"&subId="+subId);}
         var window=workflows.window(taskId);
         if(window!=null && "MAIL".equals(window.getSourceKind())){scopeService.checkTaskAccess(taskMapper.selectTaskById(taskId));return "redirect:/qc/bf/task/"+taskId;}
         if(window!=null && "EVENT".equals(window.getSourceKind())){scopeService.checkTaskAccess(taskMapper.selectTaskById(taskId));return "redirect:/qc/sjxh/check/"+taskId;}

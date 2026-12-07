@@ -99,7 +99,7 @@ public class QcPackageService {
         result.put("assigneeName",Objects.toString(group.members().get(0).getAssigneeName(),"暂未指定"));result.put("requestKey",UUID.randomUUID().toString());
         result.put("members",views);result.put("canSubmit",canSubmit);result.put("canWithdraw",canWithdraw);result.put("submitUnavailableReason",reason);
         result.put("history",history(group));
-        if("P4".equals(group.batch().get("packageCode")))result.put("linkedSjxhTaskId",channels.linkedSjxh(number(group.batch().get("orgId"),false),String.valueOf(group.batch().get("periodKey"))));
+        if("P4".equals(group.batch().get("packageCode")))result.put("linkedSjxhUrl",channels.linkedSjxhUrl(number(group.batch().get("orgId"),false),String.valueOf(group.batch().get("periodKey"))));
         return viewDates(result);
     }
 

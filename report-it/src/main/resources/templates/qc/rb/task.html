@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head><th:block th:include="include :: header('例行报告填报')" />
+<style>.rb-report{border:1px solid #dce3ec;padding:16px;margin:12px 0;border-radius:6px}.rb-report-heading{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.rb-report select{max-width:360px}.rb-files{margin:10px 0}.rb-files span{display:block;margin:6px 0}.rb-actions{margin:16px 0}.rb-error{color:#b83232;margin:12px 0}.rb-meta{color:#596779}.rb-counts{display:flex;gap:18px;flex-wrap:wrap}.rb-counts label{display:block}.rb-counts input{max-width:220px}.rb-readonly{white-space:pre-wrap}.rb-footer{margin-top:20px}</style>
+</head>
+<body class="gray-bg"><main class="wrapper wrapper-content"><div class="ibox"><div class="ibox-content">
+<h2 th:text="${data.taskInfo.orgName + ' · ' + data.taskInfo.itemName}"></h2>
+<p class="rb-meta" th:text="${data.rbCalendar.year + '年第' + data.rbCalendar.quarter + '季｜正常截止 ' + data.taskInfo.dueDate + '｜最终截止 ' + data.taskInfo.finalDeadline}"></p>
+<p class="alert alert-warning">请如实提报，证明材料将按规则抽查。周报和月报逐件登记，一期可上传多个附件；多附件不增加报送件数。没有报送的报告期不要添加空白记录。</p>
+<p id="rb-calendar-summary"></p><p id="rb-progress"></p>
+<p th:if="${!data.canSubmit}" th:text="${data.submitUnavailableReason != '' ? data.submitUnavailableReason : '当前材料只读；历史版本、冻结材料和原件保持。'}" class="alert alert-info"></p>
+<h3>填报内容</h3><section id="rb-reports"></section>
+<button th:if="${data.canSubmit}" id="rb-add" type="button" class="btn btn-default">增加一份报告</button>
+<hr/><h4>重大问题响应闭环</h4><p>按实际情况填写；没有重大问题时两项均填0。每个真实未闭环问题扣0.5分，年度闭环分项最多扣2分。</p>
+<div class="rb-counts"><label>实际应闭环数<input id="rb-major-expected" type="number" min="0" step="1" class="form-control" th:disabled="${!data.canSubmit}"/></label><label>已闭环数<input id="rb-major-closed" type="number" min="0" step="1" class="form-control" th:disabled="${!data.canSubmit}"/></label></div>
+<div id="rb-major-files" class="rb-files"></div><input th:if="${data.canSubmit}" id="rb-major-upload" type="file" multiple/>
+<p class="help-block">可上传重大问题处理或闭环证明材料。材料内容是否真实、处理是否达标由抽样复核判断。</p>
+<label for="rb-note">材料说明</label><textarea id="rb-note" class="form-control" rows="3" maxlength="2000" th:disabled="${!data.canSubmit}"></textarea>
+<p id="rb-message" role="alert" class="rb-error"></p><p id="rb-upload-status" aria-live="polite"></p>
+<div class="rb-footer"><button th:if="${data.canSubmit}" id="rb-submit" type="button" class="btn btn-primary">提交本轮材料</button> <a class="btn btn-default" th:href="@{/qc/task}">返回填报任务</a></div>
+<p class="help-block">提交仅保存材料版本，最终截止后按本季完整率初判并参与正常抽样。季度扣分独立计算，全年各分项累计封顶；不按全年件数重新加权。</p>
+</div></div></main><th:block th:include="include :: footer"/><script th:src="@{/qc/js/review-feedback.js}"></script>
+<script th:inline="javascript">window.rbReportData={taskId:[[${data.task.taskId}]],rowRevision:[[${data.task.rowRevision}]],requestKey:[[${data.requestKey}]],editable:[[${data.canSubmit}]],calendar:[[${data.rbCalendar}]],businessDate:[[${data.rbBusinessDate}]],values:JSON.parse([[${data.valuesJson}]]),attachments:[[${data.attachments}]],uploadMaxSize:[[${data.uploadMaxSize}]]};</script>
+<script th:src="@{/qc/js/rb-reports.js}"></script></body></html>

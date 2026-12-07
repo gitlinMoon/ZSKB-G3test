@@ -19,6 +19,7 @@
         return $('<a>').attr({href: ctx.replace(/\/$/, '') + url, target: '_blank', rel: 'noopener noreferrer'}).text(label);
     }
     (schema.fields || []).forEach(function (field) {
+        if (field.serverDerived === true) return;
         var block = $('<div>').addClass('sample-field');
         $('<strong>').text(field.label || field.key).appendTo(block);
         var value = values[field.key];
@@ -42,7 +43,18 @@
             var body = $('<tbody>');
             (Array.isArray(value) ? value : []).forEach(function (row) {
                 var tr = $('<tr>');
-                (field.columns || []).forEach(function (name, index) { $('<td>').text(display(row[index])).appendTo(tr); });
+                (field.columns || []).forEach(function (name, index) {
+                    var td = $('<td>');
+                    if (schema.adapterProfile === 'RB_REPORTS' && field.key === 'reports' && index === 2) {
+                        var ids = String(row[index] || '').split(',');
+                        ids.forEach(function (id) {
+                            var file = (data.attachments || []).find(function (a) {return Number(a.attId) === Number(id) && a.fieldKey === 'report_files';});
+                            if(file) td.append(link(file.url,file.fileName || '报告附件')).append(' ');
+                        });
+                        if(!td.children().length)td.text('未提交证明附件');
+                    } else td.text(schema.adapterProfile === 'RB_REPORTS' && index === 0 ? (row[index] === 'WEEKLY' ? '周报' : row[index] === 'MONTHLY' ? '月报' : display(row[index])) : display(row[index]));
+                    td.appendTo(tr);
+                });
                 tr.appendTo(body);
             });
             table.append(body); $('<div>').addClass('sample-table').append(table).appendTo(block);

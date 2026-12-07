@@ -120,10 +120,10 @@ public class ComponentScoringProbe {
                     check("CAT "+code+"/"+variant.getString("key")+" validates actual formal component rule",detail.getIntValue("version")==3&&detail.getJSONArray("componentTotals").size()==configuredRule.getJSONObject("scorePolicy").getJSONArray("components").size());catalogVariants++;
                 }
             }
-            check("CAT formal inventory has36 configured items and one explicitly paused item",configured==36&&paused==1);
+            check("CAT approved formal inventory has37 configured items and no unresolved paused score",configured==37&&paused==0);
         }
-        Path evidence=Path.of(".local/component-scoring-results-20261204.json");Files.createDirectories(evidence.getParent());
-        Files.writeString(evidence,JSONObject.of("checks",results.size(),"results",results,"catalogVariantsValidated",catalogVariants,"databaseOperations",false,"springStarted",false,"mavenInvoked",false,"RBFormalScoringImplemented",false).toJSONString(JSONWriter.Feature.PrettyFormat));
+        Path evidence=Path.of(".local/component-scoring-results-20261207.json");Files.createDirectories(evidence.getParent());
+        Files.writeString(evidence,JSONObject.of("checks",results.size(),"results",results,"catalogVariantsValidated",catalogVariants,"databaseOperations",false,"springStarted",false,"mavenInvoked",false,"RBFormalScoringImplemented",true).toJSONString(JSONWriter.Feature.PrettyFormat));
         System.out.println("SUMMARY "+results.size()+" component calculation checks passed; no database or application started");
     }
 }

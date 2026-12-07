@@ -19,6 +19,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
 {
     @Autowired private QcTaskMapper taskMapper;
     @Autowired private QcFormDefMapper formMapper;
+    @Autowired @org.springframework.context.annotation.Lazy private QcRbService rb;
     @Autowired private QcItemMapper itemMapper;
     @Autowired private QcReviewMapper reviewMapper;
     @Autowired private QcSubmissionMapper submissionMapper;
@@ -161,6 +162,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         catch(RuntimeException e) { throw new ServiceException("填报数据格式错误"); }
         String schema=QcFormUtils.filterForItem(form.getFormJson(),task.getItemNo());
         JSONObject fj=JSON.parseObject(schema);
+        if("F_V3_2026_RB2".equals(task.getFormId()))values=rb.normalize(taskId,values);
         QcFormValidator.validate(fj,values,task);
         var newConfig = workflowService.lockedWindow(taskId);
         if(newConfig!=null && "ZGZL".equals(newConfig.getSourceKind()))

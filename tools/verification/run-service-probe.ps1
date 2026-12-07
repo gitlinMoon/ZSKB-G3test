@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('SubmissionVersionProbe','ReturnMessageProbe','UsabilityProbe','WorkPriorityProbe','S1AdminProbe','ReviewCorrectionProbe','LeaderReviewFilterProbe','LeaderScopeProbe','GlobalPresentationProbe','AttachmentPreviewProbe','MmsqFeedbackProbe','MmSystemRowsProbe','WorkflowSubmissionProbe','WorkflowFreezeConcurrencyProbe','WorkflowReviewProbe','RoleBoundaryProbe','WorkflowSamplingConcurrencyProbe','WorkflowReviewConcurrencyProbe','AnnualMaterialProbe','AnnualYearControlProbe','AnnualLockOrderProbe','WorkflowJobProbe','AnnualContinuityProbe','DynamicYearObligationProbe','WorkflowRateServiceProbe','CatalogDefinitionProbe','ComponentScoringProbe','CatalogServiceProbe','ComponentYearProbe','PackageServiceProbe','ScheduleServiceProbe','AcceptanceClockProbe','BfServiceProbe','SjxhServiceProbe','ZgzlWorkflowProbe','ProgressScoreProbe','RbServiceProbe','ChannelPlanGuardProbe')][string]$Probe = 'ReturnMessageProbe',
+    [ValidateSet('SubmissionVersionProbe','ReturnMessageProbe','UsabilityProbe','WorkPriorityProbe','S1AdminProbe','ReviewCorrectionProbe','LeaderReviewFilterProbe','LeaderScopeProbe','GlobalPresentationProbe','AttachmentPreviewProbe','MmsqFeedbackProbe','MmSystemRowsProbe','WorkflowSubmissionProbe','WorkflowFreezeConcurrencyProbe','WorkflowReviewProbe','RoleBoundaryProbe','WorkflowSamplingConcurrencyProbe','WorkflowReviewConcurrencyProbe','AnnualMaterialProbe','AnnualYearControlProbe','AnnualLockOrderProbe','WorkflowJobProbe','AnnualContinuityProbe','DynamicYearObligationProbe','WorkflowRateServiceProbe','CatalogDefinitionProbe','ComponentScoringProbe','CatalogServiceProbe','ComponentYearProbe','PackageServiceProbe','ScheduleServiceProbe','AcceptanceClockProbe','BfServiceProbe','SjxhServiceProbe','ZgzlWorkflowProbe','ProgressScoreProbe','RbServiceProbe','ChannelPlanGuardProbe','EventYearControlProbe','ChannelPlanServiceProbe','EventAssignmentProbe')][string]$Probe = 'ReturnMessageProbe',
     [string[]]$ProbeArguments = @()
 )
 $ErrorActionPreference = 'Stop'
@@ -14,6 +14,7 @@ try {
     $qcClasspath = $qcParts -join ';'
     $qcSources = @('tools/verification/SubmissionVersionProbe.java')
     if ($Probe -ne 'SubmissionVersionProbe') { $qcSources += "tools/verification/$Probe.java" }
+    if ($Probe -eq 'ChannelPlanGuardProbe') { $qcSources += 'tools/verification/ChannelPlanServiceProbe.java' }
     if ($Probe -eq 'AnnualContinuityProbe') { $qcSources += 'tools/verification/AnnualMaterialProbe.java' }
     if ($Probe -eq 'DynamicYearObligationProbe') { $qcSources += 'tools/verification/AnnualYearControlProbe.java' }
     if ($Probe -eq 'CatalogServiceProbe') { $qcSources += 'tools/verification/AnnualMaterialProbe.java' }

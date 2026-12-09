@@ -5,6 +5,36 @@
     var componentApi=window.QcComponentVerdict;
     function display(value){return value===true?'是':value===false?'否':value==null||value===''?'未填写':typeof value==='object'?JSON.stringify(value):String(value);}
     function link(path,label){return $('<a>').attr({href:ctx.replace(/\/$/,'')+path,target:'_blank',rel:'noopener noreferrer'}).text(label);}
+    function accountCaseEditor(container, record) {
+        var detail = JSON.parse(record.effectiveComponentDetailJson || record.initialComponentDetailJson);
+        var checks = [
+            {id: 'case_links', label: '本例缺少必需环节（OA申请、双签或操作记录）', points: 80},
+            {id: 'oral_changes', label: '本例存在无OA的口头变更', points: 50}
+        ];
+        checks.forEach(function(check) {
+            check.initial = detail.componentTotals.some(function(total) {
+                return total.componentId === check.id && Number(total.deductAmount) > 0;
+            });
+            check.input = $('<input>').attr('type', 'checkbox').prop('checked', check.initial);
+            $('<label>').addClass('checkbox-inline').append(check.input, document.createTextNode(check.label)).appendTo(container);
+        });
+        return {
+            changed: function() { return checks.some(function(check) { return check.input.prop('checked') !== check.initial; }); },
+            collect: function() {
+                var total = 0;
+                var facts = checks.map(function(check) {
+                    var selected = check.input.prop('checked');
+                    var points = selected ? check.points : 0;
+                    total += points;
+                    return {componentId: check.id, ruleId: 'manual:' + check.id, factCode: 'manual:' + check.id,
+                        points: points / 100, reason: selected ? check.label : '本项无扣分'};
+                });
+                facts.push({componentId: 'missing_cases', ruleId: 'manual:missing_cases', factCode: 'manual:missing_cases',
+                    points: 0, reason: '年度缺例由收口统一计算'});
+                return {totalDeduct: total / 100, componentFacts: facts};
+            }
+        };
+    }
     (data.annualRecords||[]).forEach(function(record,index){
         var card=$('<div>').addClass('sample-field');
         $('<h4>').text('记录 '+(index+1)+(record.awaitingSourceReview?' · 前次任务待复核':record.inherited?' · 沿用已审结论':' · 本轮核验')).appendTo(card);
@@ -29,18 +59,16 @@
         var componentMode=JSON.parse(recordRule||'{}').version===3;
         if(record.canReview&&data.canDecide){
             if(componentMode){
-                var conclusion=$('<select>').addClass('form-control').append($('<option>').val('通过').text('通过，保留本条初判')).append($('<option>').val('扣分').text('按分项本轮最终扣分裁定'));
-                conclusion.val(data.reviewTask.status==='COMPLETED'&&record.effectiveComponentDetailJson?'扣分':'通过');card.append(conclusion);
-                var keepInitial=$('<p>').addClass('sample-note').text('通过将保留本条原初判 '+record.initialDeduct+' 分，不能视为清零。').appendTo(card);
-                var componentBox=$('<div>').appendTo(card);
+                var componentBox=$('<div>').addClass('qc-verdict-panel').appendTo(card);
                 try{
-                    if(!componentApi)throw new Error('分项裁定组件未加载，请刷新后重试');
-                    var editor=componentApi.create(componentBox,recordRule,record.initialComponentDetailJson,record.effectiveComponentDetailJson,{editable:true});
-                    var entry={record:record,component:editor,conclusion:conclusion};editing.push(entry);
-                    (function(select,box,notice){
-                        function change(){if(select.val()==='扣分'){box.show();notice.hide();}else{box.hide();notice.show();}}
-                        select.on('change',change);change();
-                    })(conclusion,componentBox,keepInitial);
+                    var editor;
+                    if(data.fixedAccountCaseReview === true){
+                        editor=accountCaseEditor(componentBox,record);
+                    }else{
+                        if(!componentApi)throw new Error('分项裁定组件未加载，请刷新后重试');
+                        editor=componentApi.create(componentBox,recordRule,record.initialComponentDetailJson,record.effectiveComponentDetailJson,{editable:true});
+                    }
+                    editing.push({record:record,component:editor});
                 }catch(e){$('<p>').addClass('text-warning').text(e.message).appendTo(componentBox);editing.push({record:record,error:e.message});}
             }else{
                 var amount=$('<input>').attr({type:'number',min:0,max:data.workflow.fullScoreSnapshot,step:'0.01'}).addClass('form-control').val(record.effectiveDeduct);
@@ -59,8 +87,8 @@
         editing.forEach(function(entry){
             if(entry.error){invalid=entry.error;return;}
             if(entry.component){
-                var conclusion=entry.conclusion.val(),record=entry.record;
-                if(conclusion==='通过'){
+                var record=entry.record;
+                if(!entry.component.changed() && Number(record.effectiveDeduct) === Number(record.initialDeduct) && !record.priorVerdict){
                     decisions.push({recordId:record.recordId,subId:record.subId,conclusion:'通过',totalDeduct:null,deductReason:null});
                     return;
                 }
@@ -85,8 +113,7 @@
         $.ajax({url:ctx+'qc/review/decideAnnual',type:'post',contentType:'application/json',dataType:'json',
             data:JSON.stringify({reviewTaskId:data.reviewTask.reviewTaskId,rowRevision:data.reviewTask.rowRevision,requestKey:data.requestKey,
                 records:decisions,comment:$('#annualReviewComment').val().trim(),correctionReason:correction}),
-            success:function(result){if(result&&result.code===0){if(window.parent&&window.parent.$&&window.parent.$.table)window.parent.$.table.refresh();window.location.reload();}
-                else $.modal.msgError(result&&result.msg?result.msg:'裁定保存失败，请刷新后重试');},
+            success:function(result){QcReviewFeedback.handle(result,function(){QcReviewFeedback.saved('复核已完成，裁定已保存');});},
             error:function(){$.modal.msgError('请求失败，已填内容保留，请确认登录和网络');},
             complete:function(){saving=false;$('.annual-decision').prop('disabled',false);}});
     };

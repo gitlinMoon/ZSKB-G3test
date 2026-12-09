@@ -1,13 +1,178 @@
 <!DOCTYPE html>
 <html lang="zh" xmlns:th="http://www.thymeleaf.org">
+
 <head>
   <th:block th:include="include :: header('合并填报')" />
   <style>
-    body{background:#eff4f9}.package-wrap{max-width:1040px;margin:20px auto 90px;padding:0 14px}.package-card{background:#fff;border-radius:12px;padding:22px;margin-bottom:16px;box-shadow:0 6px 20px rgba(16,42,67,.07)}
-    .package-head h2{font-size:21px;margin:0 0 10px;color:#17354a}.package-meta{color:#536a7a;line-height:1.8}.package-member h3{font-size:17px;color:#0b6f80;margin:0 0 8px}.package-field{margin-top:16px}.package-field>label{display:block;margin-bottom:6px;font-weight:500}.package-required{color:#c9343f;margin-left:4px}.package-tip{color:#667b8b;font-size:12px;margin-top:5px}.package-answer{display:inline-block;margin-right:20px;font-weight:400!important}.package-answer input{margin-right:5px}.package-attachment{display:inline-block;padding:6px 9px;margin:6px 8px 0 0;background:#f1f6fa;border-radius:7px}.package-attachment button{margin-left:7px;border:0;background:transparent;color:#ae3540}.package-files input{margin:7px 0}.package-upload-status{font-size:12px;color:#536a7a}.package-table{width:100%;border-collapse:collapse;margin:8px 0}.package-table th,.package-table td{border:1px solid #dce5ec;padding:7px}.package-table th{background:#f1f6fa}.package-table input{min-width:110px;width:100%;border:1px solid #d3dfe8;padding:6px;border-radius:4px}.package-table-scroll{overflow:auto}.package-invalid{border-color:#c9343f!important;outline-color:#c9343f}.package-history{font-size:12px;margin-top:7px}.package-actions{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #dae5ed;padding:13px 20px;text-align:center;z-index:20}.package-actions .btn{margin:0 5px}.package-error{color:#a72935}
-    @media(max-width:600px){.package-wrap{padding:0 8px;margin-top:10px}.package-card{padding:16px}.package-head h2{font-size:18px}.package-actions{padding:10px 3px}.package-actions .btn{padding:7px 10px}}
+    body {
+      background: #eff4f9
+    }
+
+    .package-wrap {
+      max-width: 1040px;
+      margin: 20px auto 90px;
+      padding: 0 14px
+    }
+
+    .package-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 22px;
+      margin-bottom: 16px;
+      box-shadow: 0 6px 20px rgba(16, 42, 67, .07)
+    }
+
+    .package-head h2 {
+      font-size: 21px;
+      margin: 0 0 10px;
+      color: #17354a
+    }
+
+    .package-meta {
+      color: #536a7a;
+      line-height: 1.8
+    }
+
+    .package-member h3 {
+      font-size: 17px;
+      color: #0b6f80;
+      margin: 0 0 8px
+    }
+
+    .package-field {
+      margin-top: 16px
+    }
+
+    .package-field>label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 500
+    }
+
+    .package-required {
+      color: #c9343f;
+      margin-left: 4px
+    }
+
+    .package-tip {
+      color: #667b8b;
+      font-size: 12px;
+      margin-top: 5px
+    }
+
+    .package-answer {
+      display: inline-block;
+      margin-right: 20px;
+      font-weight: 400 !important
+    }
+
+    .package-answer input {
+      margin-right: 5px
+    }
+
+    .package-attachment {
+      display: inline-block;
+      padding: 6px 9px;
+      margin: 6px 8px 0 0;
+      background: #f1f6fa;
+      border-radius: 7px
+    }
+
+    .package-attachment button {
+      margin-left: 7px;
+      border: 0;
+      background: transparent;
+      color: #ae3540
+    }
+
+    .package-files input {
+      margin: 7px 0
+    }
+
+    .package-upload-status {
+      font-size: 12px;
+      color: #536a7a
+    }
+
+    .package-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0
+    }
+
+    .package-table th,
+    .package-table td {
+      border: 1px solid #dce5ec;
+      padding: 7px
+    }
+
+    .package-table th {
+      background: #f1f6fa
+    }
+
+    .package-table input {
+      min-width: 110px;
+      width: 100%;
+      border: 1px solid #d3dfe8;
+      padding: 6px;
+      border-radius: 4px
+    }
+
+    .package-table-scroll {
+      overflow: auto
+    }
+
+    .package-invalid {
+      border-color: #c9343f !important;
+      outline-color: #c9343f
+    }
+
+    .package-history {
+      font-size: 12px;
+      margin-top: 7px
+    }
+
+    .package-actions {
+      background: #fff;
+      border-top: 1px solid #dae5ed;
+      padding: 13px 20px;
+      text-align: center;
+      z-index: 20
+    }
+
+    .package-actions .btn {
+      margin: 0 5px
+    }
+
+    .package-error {
+      color: #a72935
+    }
+
+    @media(max-width:600px) {
+      .package-wrap {
+        padding: 0 8px;
+        margin-top: 10px
+      }
+
+      .package-card {
+        padding: 16px
+      }
+
+      .package-head h2 {
+        font-size: 18px
+      }
+
+      .package-actions {
+        padding: 10px 3px
+      }
+
+      .package-actions .btn {
+        padding: 7px 10px
+      }
+    }
   </style>
 </head>
+
 <body>
   <main class="package-wrap">
     <section class="package-card package-head">
@@ -15,21 +180,26 @@
       <div class="package-meta" id="packageMeta"></div>
       <p class="text-warning" id="packageUnavailable" style="display:none"></p>
       <p>本页合并处理当前填写人负责的同包事项。各事项分别留存材料和评分，任一事项提交失败时，本次全部不提交。</p>
-      <p th:if="${data['linkedSjxhUrl'] != null}"><a th:href="@{${data['linkedSjxhUrl']}}">查看本机构实时销毁上报及月检查</a>：销毁证明从常驻入口逐笔登记，本季度包无需重复上传或独立计分。</p>
+      <p th:if="${data['linkedSjxhUrl'] != null}"><a
+          th:href="@{${data['linkedSjxhUrl']}}">查看本机构实时销毁上报及月检查</a>：销毁证明从常驻入口逐笔登记，本季度包无需重复上传或独立计分。</p>
     </section>
-    <div class="alert alert-warning"><strong>请如实提报，会抽查证明材料。</strong> 选“否”、数量为0或材料缺漏，按对应事项规则处理。</div>
+    <div class="alert alert-warning"><strong>请如实提报，会抽查证明材料。</strong> 选“否”、数量为0或材料缺漏，按对应事项规则处理。部分事项允许0报备</div>
     <div class="alert alert-info">提交窗口内可再次提交或撤回，历史版本保留；最终截止后冻结材料并初判，再按批次抽样复核。</div>
     <div id="packageMembers"></div>
     <div id="packageLoadError" class="alert alert-danger" style="display:none"></div>
-  </main>
   <div class="package-actions">
     <button class="btn btn-default" onclick="packageBack()">返 回</button>
-    <button id="packageWithdraw" class="btn btn-warning" th:if="${data['canWithdraw'] == true}" onclick="packageWithdraw()">撤回本包材料</button>
-    <button id="packageSubmit" class="btn btn-primary" th:if="${data['canSubmit'] == true}" onclick="packageSubmit()">一次提交本页全部事项</button>
+    <button id="packageWithdraw" class="btn btn-warning" th:if="${data['canWithdraw'] == true}"
+      onclick="packageWithdraw()">撤回本包材料</button>
+    <button id="packageSubmit" class="btn btn-primary" th:if="${data['canSubmit'] == true}"
+      onclick="packageSubmit()">一次提交本页全部事项</button>
   </div>
+  </main>
   <th:block th:include="include :: footer" />
-  <script th:inline="javascript">window.packageData = [[${data}]];</script>
+  <script th:src="@{/qc/js/review-feedback.js}"></script>
+  <script th:inline="javascript">window.packageData = [[${ data }]];</script>
   <script th:src="@{/qc/js/package-fields.js}"></script>
   <script th:src="@{/qc/js/package-fill.js}"></script>
 </body>
+
 </html>

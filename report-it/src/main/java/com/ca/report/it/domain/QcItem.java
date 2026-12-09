@@ -15,7 +15,7 @@ public class QcItem implements Serializable
     private String code;
     private String name;
     private String category;
-    private String channel;
+    private String channel; // 填报渠道
     /** A全自动判分/B自动记录+抽验/C现场 */
     private String autoLevel;
     private BigDecimal score;

@@ -119,6 +119,8 @@ public final class QcSchedulePlan
     {
         String variant = switch (batch.variant())
         {
+            case "Q4_WITH_AUDIT", "Q4_WITH_PUBLICITY" -> "QUARTER";
+            case "MONTHLY_WITH_SAMPLES" -> "MONTHLY";
             case "ANNUAL_AUDIT" -> "AUDIT";
             case "ANNUAL_PUBLICITY" -> "PUBLICITY";
             case "ANNUAL_SAMPLES" -> "SAMPLES";
@@ -163,8 +165,8 @@ public final class QcSchedulePlan
 
     private void validate(int expectedItems, int expectedBatches)
     {
-        require(expectedItems == 33 && expectedBatches == 96 && batches.size() == expectedBatches,
-            "须完整覆盖已核对的33普通事项、96批次");
+        require(expectedItems == 33 && expectedBatches == 93 && batches.size() == expectedBatches,
+            "须完整覆盖已核对的33普通事项、93批次");
         Set<String> seenKeys = new HashSet<>(), seenCodes = new HashSet<>(), blocked = new HashSet<>();
         Set<String> taskPeriods = new HashSet<>();
         Map<String, PackageDefinition> packageByCode = new HashMap<>();
@@ -211,7 +213,9 @@ public final class QcSchedulePlan
                 require(Set.of("PX", "ZHLC", "LZDG").contains(row.code())
                     && Objects.equals(row.collectionKey(), assessmentYear + ":" + row.code() + ":COLLECTION"), "年度集合身份不一致");
                 require(row.variant().equals("STAGE".equals(row.phase()) ? "PHASE" : "FINAL"), "年度阶段规则不一致");
-                require(row.openDate().equals(LocalDate.of(2025, 11, 5)), "年度连续登记不可等到10月才开放");
+                LocalDate opening = "FINAL".equals(row.phase()) && !"PX".equals(row.code())
+                    ? LocalDate.of(assessmentYear, 10, 1) : LocalDate.of(assessmentYear - 1, 11, 5);
+                require(row.openDate().equals(opening), "年度任务开放日不一致");
                 if ("FINAL".equals(row.phase()))
                 {
                     require(annualCollections.put(row.collectionKey(), row) == null

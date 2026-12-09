@@ -114,7 +114,7 @@ public class QcProgressScoreService {
         if(year==2026) {
             var plan=new QcSchedulePlan();int count=(int)plan.batches(code).stream().filter(b->stages=="STAGE".equals(b.phase())).count();
             if(count>0||stages)return count;
-            if(code.equals("BF"))return 10;if(code.equals("RB"))return 4;if(code.equals("ZGZL")||code.equals("SJXH"))return 0;
+            if(code.equals("BF"))return 12;if(code.equals("RB"))return 4;if(code.equals("ZGZL")||code.equals("SJXH"))return 0;
         }return 0;
     }
     private static List<Map<String,Object>> facts(Object raw) {

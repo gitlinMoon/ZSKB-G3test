@@ -15,7 +15,7 @@ public class QcAssignment
     private Date updateTime;
 
     /** 联查展示字段 */
-    private String itemCode;
+    private String itemCode; // 事项码
     private String itemName;
     private Integer itemNo;
     private String formName;

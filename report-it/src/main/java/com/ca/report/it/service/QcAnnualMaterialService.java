@@ -58,12 +58,24 @@ public class QcAnnualMaterialService {
             var field=(JSONObject)raw;fields.put(field.getString("key"),field.getString("type"));
         }
         for(Object raw:JSON.parseObject(recordRuleJson).getJSONArray("checks")) {
-            var c=(JSONObject)raw;String type=fields.get(c.getString("field"));
-            boolean matches=switch(c.getString("op")) {
+            var c=(JSONObject)raw;String op=c.getString("op");
+            if(Set.of("all_attachments_missing","any_attachments_missing").contains(op)) {
+                for(Object key:c.getJSONArray("fields"))if(!Set.of("file","photo").contains(fields.get(String.valueOf(key))))
+                    throw new ServiceException("逐记录附件缺漏规则必须关联有效附件字段");
+                continue;
+            }
+            if("rate".equals(op)) {
+                if(!"number".equals(fields.get(c.getString("num"))) || !"number".equals(fields.get(c.getString("den"))))
+                    throw new ServiceException("逐记录比例规则须关联两个有效数量字段");
+                continue;
+            }
+            String type=fields.get(c.getString("field"));
+            boolean matches=switch(op) {
                 case "bool_false" -> "boolean".equals(type);
-                case "count_lt" -> "number".equals(type);
+                case "count_lt", "count_gt" -> "number".equals(type);
                 case "row_count_lt" -> "table".equals(type);
                 case "attachment_count_lt" -> "file".equals(type)||"photo".equals(type);
+                case "natural_months_lt" -> "date".equals(type);
                 default -> false;
             };
             if(!matches)throw new ServiceException("逐记录初判字段与表单不匹配");
@@ -89,6 +101,17 @@ public class QcAnnualMaterialService {
         try{return QcWorkflowWindow.of(day(w.getOpeningDate()),day(w.getNormalDueDate()),w.getLateEnabled(),w.getGraceDays());}
         catch(IllegalArgumentException e){throw new ServiceException(e.getMessage());}
     }
+    private QcWorkflowWindow registrationWindow(QcWorkflowTask workflow) {
+        return QcWorkflowWindow.of(LocalDate.of(workflow.getAssessmentYear() - 1, 11, 5),
+                day(workflow.getNormalDueDate()), workflow.getLateEnabled(), workflow.getGraceDays());
+    }
+
+    public void checkFinalOpening(Long taskId) {
+        var workflow = configured(taskId);
+        if (window(workflow).stateAt(clock) == QcWorkflowWindow.State.NOT_OPEN)
+            throw new ServiceException("年度收口尚未开放，请从日常案例登记入口填写");
+    }
+
     private static LocalDate day(Date d){return d==null?null:Instant.ofEpochMilli(d.getTime()).atZone(QcWorkflowWindow.BUSINESS_ZONE).toLocalDate();}
     private QcWorkflowTask configured(Long anchor) {
         var w=anchor==null?null:workflows.selectWorkflow(anchor);
@@ -114,7 +137,7 @@ public class QcAnnualMaterialService {
     private void writable(QcTask task,QcWorkflowTask w,Instant acceptedAt) {
         if(!"ANNUAL_COUNT".equals(w.getScoringMode()) || !"FINAL".equals(w.getAssessmentPhase()))
             throw new ServiceException("阶段任务仅供快照查看，请从年度材料入口填写");
-        var state=window(w).stateAt(acceptedAt);
+        var state=registrationWindow(w).stateAt(acceptedAt);
         if(state==QcWorkflowWindow.State.NOT_OPEN)throw new ServiceException("年度材料填报尚未开放");
         if(state==QcWorkflowWindow.State.CLOSED || workflows.selectFreezeForUpdate(task.getTaskId())!=null)
             throw new ServiceException("年度材料已到收口截止，不能新增、撤回或修改");
@@ -171,7 +194,7 @@ public class QcAnnualMaterialService {
         QcFormDef form=forms.selectFormById(task.getFormId());
         if(form==null || !"0".equals(form.getStatus()))throw new ServiceException("表单不存在或已停用");
         String schema=QcFormUtils.filterForItem(form.getFormJson(),task.getItemNo());
-        JSONObject formJson=JSON.parseObject(schema);QcFormValidator.validate(formJson,values,task);
+        JSONObject formJson=JSON.parseObject(schema);QcFormValidator.validate(formJson,values,task,LocalDate.now(clock.withZone(QcWorkflowWindow.BUSINESS_ZONE)),null,null);
         QcInitialScoring.evaluate(collection.getRecordRuleJson(),workflow.getFullScoreSnapshot(),values,true);
         if(collection.getEventDateField()!=null) {
             LocalDate event;
@@ -248,6 +271,7 @@ public class QcAnnualMaterialService {
         var collection=annual.selectCollectionForUpdate(collectionTaskId);
         if(collection==null || !"ZHLC".equals(task.getItemCode()) || !com.ca.report.it.util.QcScoreComponents.isV3(collection.getRecordRuleJson()))
             throw new ServiceException("仅新版账号生命周期年度事项支持此声明");
+        checkFinalOpening(collectionTaskId);
         revision(rowRevision,task.getRowRevision(),"年度材料");
         if(types==null || types.size()>3 || new HashSet<>(types).size()!=types.size() || !Set.of("新增","变更","禁用").containsAll(types))throw new ServiceException("请选择有效且不重复的账号操作类型");
         if(note==null)note="";if(note.length()>1000)throw new ServiceException("声明说明不能超过1000字");
@@ -283,9 +307,10 @@ public class QcAnnualMaterialService {
         var workflow=configured(collectionTaskId);QcTask task=tasks.selectTaskById(collectionTaskId);scope.checkTaskAccess(task);
         identity(task);
         var collection=annual.selectCollection(collectionTaskId);if(collection==null)throw new ServiceException("年度材料规则尚未配置");
-        boolean open=Set.of(QcWorkflowWindow.State.OPEN,QcWorkflowWindow.State.GRACE).contains(window(workflow).stateAt(clock));
-        boolean canWrite=open && workflows.selectFreeze(collectionTaskId)==null && !scope.isSystemAdmin();
-        String reason=!open?"尚未开放或已到年度最终截止":"";
+        boolean open=Set.of(QcWorkflowWindow.State.OPEN,QcWorkflowWindow.State.GRACE).contains(registrationWindow(workflow).stateAt(clock));
+        boolean frozen=workflows.selectFreeze(collectionTaskId)!=null;
+        boolean canWrite=open && !frozen && !scope.isSystemAdmin();
+        String reason=!open?"尚未开放或已到年度最终截止":frozen?"年度材料已冻结，仅供查看":scope.isSystemAdmin()?"系统管理员不参与材料填报，仅供查看":"";
         List<Map<String,Object>> rows=annual.selectRecords(collectionTaskId);
         for(var row:rows) {
             row.put("formJson",row.get("formSnapshotJson"));
@@ -304,7 +329,9 @@ public class QcAnnualMaterialService {
         data.put("canWrite",canWrite);data.put("writeUnavailableReason",reason);data.put("requestKey",UUID.randomUUID().toString());
         data.put("assessmentCoverageStart",coverageStart(collection.getAssessmentYear()).toString());
         data.put("assessmentCoverageEnd",coverageEnd(collection.getAssessmentYear()).toString());
-        if("ZHLC".equals(task.getItemCode()))data.put("declaration",declarationAt(collection,Long.MAX_VALUE));
+        boolean finalVisible = window(workflow).stateAt(clock) != QcWorkflowWindow.State.NOT_OPEN;
+        data.put("finalVisible",finalVisible);
+        if(finalVisible && "ZHLC".equals(task.getItemCode()))data.put("declaration",declarationAt(collection,Long.MAX_VALUE));
         QcFormDef form=forms.selectFormById(task.getFormId());
         if(form==null)throw new ServiceException("年度记录表单不存在");
         data.put("formJson",QcFormUtils.filterForItem(form.getFormJson(),task.getItemNo()));

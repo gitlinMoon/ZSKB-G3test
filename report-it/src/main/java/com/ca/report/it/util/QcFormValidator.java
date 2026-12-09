@@ -17,6 +17,12 @@ public final class QcFormValidator
 
     public static void validate(JSONObject form, JSONObject values, QcTask task)
     {
+        validate(form, values, task, null, null, null);
+    }
+
+    public static void validate(JSONObject form, JSONObject values, QcTask task,
+            LocalDate businessDate, LocalDate materialStart, LocalDate materialThrough)
+    {
         if (form == null) { throw new ServiceException("表单配置不存在，请联系管理员"); }
         if (values == null) { throw new ServiceException("填报数据必须为对象"); }
         String profile = form.getString("validationProfile");
@@ -68,7 +74,12 @@ public final class QcFormValidator
                     {
                         if (!(value instanceof String) || !value.toString().matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))
                         { throw new DateTimeParseException("date", "", 0); }
-                        LocalDate.parse((String) value);
+                        LocalDate date = LocalDate.parse((String) value);
+                        if (businessDate != null && date.isAfter(businessDate))
+                            throw invalid(label, "不能晚于业务日期 " + businessDate);
+                        if (Set.of("review_date", "drill_date").contains(key) && materialStart != null
+                                && (date.isBefore(materialStart) || date.isAfter(materialThrough)))
+                            throw invalid(label, "须在本批材料覆盖期 " + materialStart + " 至 " + materialThrough + " 内");
                     }
                     catch (DateTimeParseException e) { throw invalid(label, "须为有效日期，格式为yyyy-MM-dd"); }
                     break;
@@ -107,11 +118,13 @@ public final class QcFormValidator
                         if (!any) { throw invalid(label, "请删除空白行或填写内容"); }
                     }
                     if ("MM".equals(task.getItemCode()) && "system_changes".equals(key))
-                    { validateMmSystemChanges(label, (JSONArray) value); }
+                    { validateMmSystemChanges(label, (JSONArray) value, businessDate); }
                     break;
                 default: throw new ServiceException("表单包含暂不支持的字段类型，请联系管理员");
             }
         }
+        if (values.containsKey("coverage_count") && values.getIntValue("coverage_count") > 9)
+            throw invalid("报告覆盖数量", "须为0至9的整数");
         if (!keys.containsAll(values.keySet())) { throw new ServiceException("提交包含当前事项以外的字段，请刷新表单后重试"); }
         checkCount(values, "closed", "total", "闭环工单数不能大于工单总数");
         checkCount(values, "qxqd_ok", "qxqd_cnt", "按期答复数不能大于权利请求笔数");
@@ -128,7 +141,8 @@ public final class QcFormValidator
     /** Explicit business requirements retained for V3; other evidence may be missing and scored as declared. */
     private static boolean conditionalRequiredV3(String key, JSONObject values)
     {
-        return "pldc_ledger".equals(key) && positive(values.get("pldc_cnt"))
+        return "directory_version".equals(key) && Boolean.TRUE.equals(values.getBoolean("updated"))
+                || "pldc_ledger".equals(key) && positive(values.get("pldc_cnt"))
                 || "dwtg_ledger".equals(key)
                         && (positive(values.get("dwtg_out")) || positive(values.get("dwtg_auth")));
     }
@@ -152,7 +166,7 @@ public final class QcFormValidator
     }
 
     /** MM逐系统记录仅验证填写完整、日期有效；不在这里执行间隔或异常判定。 */
-    private static void validateMmSystemChanges(String label, JSONArray rows)
+    private static void validateMmSystemChanges(String label, JSONArray rows, LocalDate businessDate)
     {
         for (int i = 0; i < rows.size(); i++)
         {
@@ -165,7 +179,9 @@ public final class QcFormValidator
             {
                 if (!date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))
                 { throw new DateTimeParseException("date", "", 0); }
-                LocalDate.parse(date);
+                LocalDate changed = LocalDate.parse(date);
+                if (businessDate != null && changed.isAfter(businessDate))
+                    throw invalid(label, prefix + "密码更换日期不能晚于业务日期 " + businessDate);
             }
             catch (DateTimeParseException e)
             { throw invalid(label, prefix + "密码更换日期须为有效日期，格式为yyyy-MM-dd"); }

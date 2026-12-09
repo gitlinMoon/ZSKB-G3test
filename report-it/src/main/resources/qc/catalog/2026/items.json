@@ -316,7 +316,7 @@
       "fullScore": 4.0,
       "mode": "ANNUAL_COUNT",
       "channel": "FORM",
-      "formId": "F_V3_2026_ZHLC",
+      "formId": "F_V3_2026_ZHLC2",
       "scoringStatus": "CONFIGURED",
       "variants": [
         {
@@ -398,7 +398,7 @@
         "每例OA申请/双签/操作记录缺任一环节该例扣0.8；无OA口头变更该例另0.5；超额问题仍保留，合格超额不抹旧扣。"
       ],
       "schedule": {
-        "frequencyText": "季度导出：随②账号管理包（1/4/7/10月，截止15日）",
+        "frequencyText": "全年持续登记（年度账号材料组合 P2；6月阶段快照，11月4日收口）",
         "reminderText": "动态",
         "defaultGraceDays": 15,
         "latePenalty": false,
@@ -419,7 +419,7 @@
         "finalNormalDue": "2026-10-20",
         "finalDueInclusive": "2026-11-04",
         "phaseReviewTargetNaturalDays": 10,
-        "packageCode": null,
+        "packageCode": "P2",
         "nextAssessmentCycleOpens": "2026-11-05"
       },
       "sourceCells": [
@@ -431,7 +431,7 @@
       ],
       "ruleNotes": [
         "V2-18某类全年未发生可免该类型覆盖；不豁免全年5例。",
-        "退出P2季度包，持续登记/6月阶段快照/11月4日收口；旧zhlc_new/chg/dis+总附件不足以永久锁定单例。"
+        "退出旧季度包，改为P2年度账号材料组合持续登记/6月阶段快照/11月4日收口；旧zhlc_new/chg/dis+总附件不足以永久锁定单例。"
       ],
       "annual": {
         "requiredCount": 5,
@@ -495,15 +495,9 @@
             "version": 3,
             "scorePolicy": {
               "policyId": "2026.LZDG",
-              "revision": 1,
+              "revision": 2,
               "itemCap": 3.0,
               "components": [
-                {
-                  "id": "missing_cases",
-                  "label": "年度缺案例",
-                  "cap": 3,
-                  "aggregation": "SUM"
-                },
                 {
                   "id": "case_timeliness",
                   "label": "离转岗处理案例",
@@ -517,7 +511,7 @@
                   "aggregation": "SUM"
                 }
               ],
-              "missingRecordComponentId": "missing_cases"
+              "missingRecordComponentId": "case_timeliness"
             },
             "missing_submission": {
               "facts": []
@@ -532,15 +526,9 @@
             "version": 3,
             "scorePolicy": {
               "policyId": "2026.LZDG",
-              "revision": 1,
+              "revision": 2,
               "itemCap": 3.0,
               "components": [
-                {
-                  "id": "missing_cases",
-                  "label": "年度缺案例",
-                  "cap": 3,
-                  "aggregation": "SUM"
-                },
                 {
                   "id": "case_timeliness",
                   "label": "离转岗处理案例",
@@ -554,7 +542,7 @@
                   "aggregation": "SUM"
                 }
               ],
-              "missingRecordComponentId": "missing_cases"
+              "missingRecordComponentId": "case_timeliness"
             },
             "missing_submission": {
               "facts": []
@@ -567,7 +555,7 @@
         "每不达标案例1；HR联动及IT处理时限比对；无联动机制3。"
       ],
       "schedule": {
-        "frequencyText": "季度：随②账号管理包（HR名单比对表1/4/7/10月上报）",
+        "frequencyText": "全年持续登记（年度账号材料组合 P2；6月阶段快照，11月4日收口）",
         "reminderText": "动态",
         "defaultGraceDays": 15,
         "latePenalty": false,
@@ -588,7 +576,7 @@
         "finalNormalDue": "2026-10-20",
         "finalDueInclusive": "2026-11-04",
         "phaseReviewTargetNaturalDays": 10,
-        "packageCode": null,
+        "packageCode": "P2",
         "nextAssessmentCycleOpens": "2026-11-05"
       },
       "sourceCells": [
@@ -604,21 +592,15 @@
       "annual": {
         "requiredCount": 5,
         "missingPerRecord": 1,
-        "missingComponentId": "missing_cases",
+        "missingComponentId": "case_timeliness",
         "eventDateField": "event_date",
         "recordRule": {
           "version": 3,
           "scorePolicy": {
             "policyId": "2026.LZDG",
-            "revision": 1,
+            "revision": 2,
             "itemCap": 3.0,
             "components": [
-              {
-                "id": "missing_cases",
-                "label": "年度缺案例",
-                "cap": 3,
-                "aggregation": "SUM"
-              },
               {
                 "id": "case_timeliness",
                 "label": "离转岗处理案例",
@@ -632,7 +614,7 @@
                 "aggregation": "SUM"
               }
             ],
-            "missingRecordComponentId": "missing_cases"
+            "missingRecordComponentId": "case_timeliness"
           },
           "missing_submission": {
             "facts": []
@@ -1443,8 +1425,8 @@
         "增量<26天或全量<4次，本月扣0.3；内容解析暂停，以上由抽验材料判断。"
       ],
       "schedule": {
-        "frequencyText": "每月1次：次月5日前报上月备份结果汇总（1-10月，共10次），系统提前3天提醒",
-        "reminderText": "次月1日推送（截止5日，提前3天）",
+        "frequencyText": "1—12月共12期，11月与12月材料在11月提前收报",
+        "reminderText": "1—10月次月1日推送，11月与12月材料11月1日开放、10日截止",
         "defaultGraceDays": 15,
         "latePenalty": false,
         "latestMaterialDueInclusive": "2026-11-10",
@@ -1461,11 +1443,13 @@
           7,
           8,
           9,
-          10
+          10,
+          11,
+          12
         ],
-        "lastNormalDue": "2026-11-01",
-        "lastGraceDays": 3,
-        "lastFinalDueInclusive": "2026-11-04",
+        "lastNormalDue": "2026-11-10",
+        "lastGraceDays": 0,
+        "lastFinalDueInclusive": "2026-11-10",
         "titleTemplate": "【顾连IT合规】-机构编号-BF-YYYYMM-月度",
         "retainRawEmlAndMimeAttachments": true,
         "automaticContentParsing": false,
@@ -1478,7 +1462,7 @@
         "上报与判分规则!I4"
       ],
       "ruleNotes": [
-        "末期正常11/1＋3至11/4；此前各期保留原有效补交；不自动解析正文/附件求天数。"
+        "前10期沿用原窗口。11、12月按各自所属期匹配邮件，统一11月1日开放、11月10日截止，不补交。12月由填报人提前备份。"
       ],
       "adapterRequired": true,
       "adapterStatus": "REQUIRED_NOT_CLAIMED_IMPLEMENTED",
@@ -1825,7 +1809,7 @@
       "fullScore": 3.0,
       "mode": "BATCH",
       "channel": "FORM",
-      "formId": "F_V3_2026_SJXG",
+      "formId": "F_V3_2026_SJXG2",
       "scoringStatus": "CONFIGURED",
       "variants": [
         {
@@ -1921,6 +1905,69 @@
               }
             ]
           }
+        },
+        {
+          "key": "MONTHLY_WITH_SAMPLES",
+          "initialRule": {
+            "version": 3,
+            "scorePolicy": {
+              "policyId": "2026.SJXG",
+              "revision": 1,
+              "itemCap": 3.0,
+              "components": [
+                {
+                  "id": "monthly_reviews",
+                  "label": "月度数据修改日志复核",
+                  "cap": 1,
+                  "aggregation": "SUM"
+                },
+                {
+                  "id": "annual_samples",
+                  "label": "年度数据修改样本",
+                  "cap": 2,
+                  "aggregation": "SUM"
+                }
+              ]
+            },
+            "missing_submission": {
+              "facts": [
+                {
+                  "componentId": "monthly_reviews",
+                  "ruleId": "missing_monthly_reviews",
+                  "factCode": "missing_monthly_reviews",
+                  "points": 0.25,
+                  "reason": "本月日志复核记录缺报"
+                },
+                {
+                  "componentId": "annual_samples",
+                  "ruleId": "missing_annual_samples",
+                  "factCode": "missing_annual_samples",
+                  "points": 2,
+                  "reason": "缺应交年度数据修改样本材料"
+                }
+              ]
+            },
+            "checks": [
+              {
+                "id": "missing_review",
+                "componentId": "monthly_reviews",
+                "op": "attachment_count_lt",
+                "desc": "缺本月数据修改日志复核记录",
+                "field": "review",
+                "per": 0.25,
+                "expected": 1
+              },
+              {
+                "id": "missing_samples",
+                "componentId": "annual_samples",
+                "op": "attachment_count_lt",
+                "desc": "完全缺年度数据修改样本材料",
+                "field": "samples",
+                "per": 2,
+                "expected": 1
+              }
+            ]
+          }
         }
       ],
       "manualRules": [
@@ -1948,9 +1995,9 @@
           10
         ],
         "requiredAnnualSamples": 3,
-        "lastNormalDue": "2026-11-01",
-        "lastGraceDays": 3,
-        "lastFinalDueInclusive": "2026-11-04",
+        "lastNormalDue": "2026-11-10",
+        "lastGraceDays": 0,
+        "lastFinalDueInclusive": "2026-11-10",
         "reminderMonths": []
       },
       "sourceCells": [
@@ -1960,7 +2007,7 @@
         "上报与判分规则!I19"
       ],
       "ruleNotes": [
-        "1—10月；末期11/1＋3至11/4。screen_days≥180为材料内容核验，不恢复机器解析或额外罚。"
+        "1—10月逐月复核；10月末期合并年度3例样本，11月1日开放、11月10日截止且无补交。screen_days≥180为材料内容核验，不恢复机器解析或额外罚。"
       ]
     },
     {
@@ -2123,7 +2170,7 @@
       "fullScore": 2.0,
       "mode": "BATCH",
       "channel": "FORM",
-      "formId": "F_V3_2026_FLFJ",
+      "formId": "F_V3_2026_FLFJ2",
       "scoringStatus": "CONFIGURED",
       "variants": [
         {
@@ -2190,7 +2237,7 @@
       ],
       "schedule": {
         "frequencyText": "每年1次：随⑤年度安全包（10月31日前）",
-        "reminderText": "10月1日（截止20日）",
+        "reminderText": "10月1日（截止31日）",
         "defaultGraceDays": 15,
         "latePenalty": false,
         "latestMaterialDueInclusive": "2026-11-10",
@@ -2440,7 +2487,7 @@
       "fullScore": 3.0,
       "mode": "BATCH",
       "channel": "FORM",
-      "formId": "F_V3_2026_DWTG",
+      "formId": "F_V3_2026_DWTG2",
       "scoringStatus": "CONFIGURED",
       "variants": [
         {
@@ -2526,6 +2573,60 @@
               }
             ]
           }
+        },
+        {
+          "key": "Q4_WITH_AUDIT",
+          "initialRule": {
+            "version": 3,
+            "scorePolicy": {
+              "policyId": "2026.DWTG",
+              "revision": 1,
+              "itemCap": 3.0,
+              "components": [
+                {
+                  "id": "quarter_materials",
+                  "label": "季度对外提供委托材料",
+                  "cap": 2,
+                  "aggregation": "SUM"
+                },
+                {
+                  "id": "annual_audit",
+                  "label": "受托方年度审计",
+                  "cap": 1,
+                  "aggregation": "SUM"
+                }
+              ]
+            },
+            "missing_submission": {
+              "facts": [
+                {
+                  "componentId": "quarter_materials",
+                  "ruleId": "missing_quarter_materials",
+                  "factCode": "missing_quarter_materials",
+                  "points": 0.5,
+                  "reason": "本季度对外提供委托材料缺报"
+                },
+                {
+                  "componentId": "annual_audit",
+                  "ruleId": "missing_annual_audit",
+                  "factCode": "missing_annual_audit",
+                  "points": 1,
+                  "reason": "年度受托方审计记录缺报"
+                }
+              ]
+            },
+            "checks": [
+              {
+                "id": "missing_dwtg_audit",
+                "componentId": "annual_audit",
+                "op": "attachment_count_lt",
+                "desc": "缺年度受托方审计记录",
+                "field": "dwtg_audit",
+                "per": 1,
+                "expected": 1
+              }
+            ]
+          }
         }
       ],
       "manualRules": [
@@ -2587,7 +2688,7 @@
         "上报与判分规则!I24"
       ],
       "ruleNotes": [
-        "年度审计按末批正常11/10及无补交口径映射；原表12月加传失效。",
+        "DWTG末期随P4第4季10月20日正常截止＋15天补交至11月4日合并提交季度台账与年度审计；原表12月加传失效。",
         "用户仅批准零笔数可报，不自动另造没有受托方则年度审计豁免。",
         "原台账完整1及抽2例环节.5均在季度材料预算2内，不能恢复ledger1+quality2+audit1的4分旧拆分"
       ],
@@ -2608,7 +2709,7 @@
       "fullScore": 2.0,
       "mode": "BATCH",
       "channel": "FORM",
-      "formId": "F_V3_2026_QXQD",
+      "formId": "F_V3_2026_QXQD2",
       "scoringStatus": "CONFIGURED",
       "variants": [
         {
@@ -2721,6 +2822,91 @@
               ]
             },
             "checks": [
+              {
+                "id": "missing_qxqd_pub",
+                "componentId": "publicity",
+                "op": "attachment_count_lt",
+                "desc": "缺年度渠道公示材料",
+                "field": "qxqd_pub",
+                "per": 0.5,
+                "expected": 1
+              }
+            ]
+          }
+        },
+        {
+          "key": "Q4_WITH_PUBLICITY",
+          "initialRule": {
+            "version": 3,
+            "scorePolicy": {
+              "policyId": "2026.QXQD",
+              "revision": 1,
+              "itemCap": 2.0,
+              "components": [
+                {
+                  "id": "ledger",
+                  "label": "权利请求台账规范",
+                  "cap": 0.5,
+                  "aggregation": "SUM"
+                },
+                {
+                  "id": "case_quality",
+                  "label": "请求处理例级问题",
+                  "cap": 1,
+                  "aggregation": "SUM"
+                },
+                {
+                  "id": "publicity",
+                  "label": "权利渠道公示",
+                  "cap": 0.5,
+                  "aggregation": "SUM"
+                }
+              ]
+            },
+            "missing_submission": {
+              "facts": [
+                {
+                  "componentId": "ledger",
+                  "ruleId": "missing_ledger",
+                  "factCode": "missing_ledger",
+                  "points": 0.5,
+                  "reason": "完全未报，当前台账条款不达标"
+                },
+                {
+                  "componentId": "case_quality",
+                  "ruleId": "missing_case_quality",
+                  "factCode": "missing_case_quality",
+                  "points": 1,
+                  "reason": "完全未报，当前请求处理条款全不达标，不伪造个案"
+                },
+                {
+                  "componentId": "publicity",
+                  "ruleId": "missing_publicity",
+                  "factCode": "missing_publicity",
+                  "points": 0.5,
+                  "reason": "年度渠道公示未报"
+                }
+              ]
+            },
+            "checks": [
+              {
+                "id": "declared_overdues",
+                "componentId": "case_quality",
+                "op": "count_gt",
+                "desc": "明确已超过15工作日处理期的请求每例扣0.5",
+                "field": "overdues",
+                "per": 0.5,
+                "threshold": 0
+              },
+              {
+                "id": "unexplained_refusals",
+                "componentId": "case_quality",
+                "op": "count_gt",
+                "desc": "拒绝且无理由每例扣0.5",
+                "field": "unexplained_refusals",
+                "per": 0.5,
+                "threshold": 0
+              },
               {
                 "id": "missing_qxqd_pub",
                 "componentId": "publicity",
@@ -3126,7 +3312,7 @@
         ],
         "phaseNormalDue": "2026-05-16",
         "phaseFinalDueInclusive": "2026-05-31",
-        "finalOpening": "2026-10-01",
+        "finalOpening": "2025-11-05",
         "finalNormalDue": "2026-10-20",
         "finalDueInclusive": "2026-11-04",
         "phaseReviewTargetNaturalDays": 10,
@@ -3200,7 +3386,7 @@
       "fullScore": 2.0,
       "mode": "BATCH",
       "channel": "FORM",
-      "formId": "F_V3_2026_NBDB",
+      "formId": "F_V3_2026_NBDB2",
       "scoringStatus": "CONFIGURED",
       "variants": [
         {
@@ -3209,7 +3395,7 @@
             "version": 3,
             "scorePolicy": {
               "policyId": "2026.NBDB",
-              "revision": 1,
+              "revision": 2,
               "itemCap": 2.0,
               "components": [
                 {
@@ -3247,108 +3433,13 @@
                 "per": 2
               },
               {
-                "id": "false_covered_1",
+                "id": "missing_coverage",
                 "componentId": "coverage",
-                "op": "bool_false",
-                "desc": "制度5.10.1第1项未覆盖",
-                "field": "covered_1",
+                "op": "count_lt",
+                "desc": "制度5.10.1自报覆盖缺项",
+                "field": "coverage_count",
                 "per": 0.25,
-                "when": {
-                  "field": "conducted",
-                  "equals": true
-                }
-              },
-              {
-                "id": "false_covered_2",
-                "componentId": "coverage",
-                "op": "bool_false",
-                "desc": "制度5.10.1第2项未覆盖",
-                "field": "covered_2",
-                "per": 0.25,
-                "when": {
-                  "field": "conducted",
-                  "equals": true
-                }
-              },
-              {
-                "id": "false_covered_3",
-                "componentId": "coverage",
-                "op": "bool_false",
-                "desc": "制度5.10.1第3项未覆盖",
-                "field": "covered_3",
-                "per": 0.25,
-                "when": {
-                  "field": "conducted",
-                  "equals": true
-                }
-              },
-              {
-                "id": "false_covered_4",
-                "componentId": "coverage",
-                "op": "bool_false",
-                "desc": "制度5.10.1第4项未覆盖",
-                "field": "covered_4",
-                "per": 0.25,
-                "when": {
-                  "field": "conducted",
-                  "equals": true
-                }
-              },
-              {
-                "id": "false_covered_5",
-                "componentId": "coverage",
-                "op": "bool_false",
-                "desc": "制度5.10.1第5项未覆盖",
-                "field": "covered_5",
-                "per": 0.25,
-                "when": {
-                  "field": "conducted",
-                  "equals": true
-                }
-              },
-              {
-                "id": "false_covered_6",
-                "componentId": "coverage",
-                "op": "bool_false",
-                "desc": "制度5.10.1第6项未覆盖",
-                "field": "covered_6",
-                "per": 0.25,
-                "when": {
-                  "field": "conducted",
-                  "equals": true
-                }
-              },
-              {
-                "id": "false_covered_7",
-                "componentId": "coverage",
-                "op": "bool_false",
-                "desc": "制度5.10.1第7项未覆盖",
-                "field": "covered_7",
-                "per": 0.25,
-                "when": {
-                  "field": "conducted",
-                  "equals": true
-                }
-              },
-              {
-                "id": "false_covered_8",
-                "componentId": "coverage",
-                "op": "bool_false",
-                "desc": "制度5.10.1第8项未覆盖",
-                "field": "covered_8",
-                "per": 0.25,
-                "when": {
-                  "field": "conducted",
-                  "equals": true
-                }
-              },
-              {
-                "id": "false_covered_9",
-                "componentId": "coverage",
-                "op": "bool_false",
-                "desc": "制度5.10.1第9项未覆盖",
-                "field": "covered_9",
-                "per": 0.25,
+                "expected": 9,
                 "when": {
                   "field": "conducted",
                   "equals": true
@@ -3385,7 +3476,7 @@
         "上报与判分规则!I29"
       ],
       "ruleNotes": [
-        "现只有report文件，不能自动看文件内容判断九项覆盖；新增声明后方能自动按明确否扣。"
+        "未有人工裁定时按自报覆盖数量初判，抽中后按逐项核定结果替换。"
       ]
     },
     {
@@ -3593,7 +3684,7 @@
       "fullScore": 4.0,
       "mode": "BATCH",
       "channel": "FORM",
-      "formId": "F_V3_2026_YL",
+      "formId": "F_V3_2026_YL2",
       "scoringStatus": "CONFIGURED",
       "variants": [
         {

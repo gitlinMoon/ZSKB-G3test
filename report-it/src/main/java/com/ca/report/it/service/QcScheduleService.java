@@ -462,6 +462,8 @@ public class QcScheduleService
         {
             case "ORDINARY" -> "普通批";
             case "PRIVILEGED" -> "特权批";
+            case "Q4_WITH_AUDIT", "Q4_WITH_PUBLICITY" -> "季度（含年度）";
+            case "MONTHLY_WITH_SAMPLES" -> "月度（含样本）";
             case "ANNUAL_AUDIT" -> "年度审计";
             case "ANNUAL_PUBLICITY" -> "年度公示";
             case "ANNUAL_SAMPLES" -> "年度样本";

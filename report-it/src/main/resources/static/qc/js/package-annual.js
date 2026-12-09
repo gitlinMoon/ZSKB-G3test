@@ -62,12 +62,12 @@
                 return {collectionTaskId:Number(task.taskId),rowRevision:Number(task.rowRevision),records:records};});
             if(!changed)throw new Error('请先新增或编辑至少一条案例');
         }catch(e){$.modal.msgWarning(e.message||'请核对各案例内容');return;}
-        busy=true;if(el('annualPackageSave'))el('annualPackageSave').disabled=true;
+        busy=true;$.modal.loading('正在保存年度材料…');if(el('annualPackageSave'))el('annualPackageSave').disabled=true;
         $.ajax({url:endpoint('qc/annual-package/save'),type:'post',contentType:'application/json',dataType:'json',data:JSON.stringify({anchorTaskId:Number(data.anchorTaskId),requestKey:data.requestKey,members:members}),
-            success:function(result){if(result&&result.code===0){if(window.parent&&window.parent.$&&window.parent.$.table)window.parent.$.table.refresh();window.location.reload();}
+            success:function(result){if(result&&result.code===0){QcReviewFeedback.saved('年度材料保存成功');}
                 else $.modal.msgError(result&&result.msg?result.msg:'保存失败，本次案例均未变更，请核对后重试');},
             error:function(){$.modal.msgError('请求未确认完成，请刷新核对已登记案例，避免重复新增');},
-            complete:function(){busy=false;if(el('annualPackageSave'))el('annualPackageSave').disabled=false;}});
+            complete:function(){$.modal.closeLoading();busy=false;if(el('annualPackageSave'))el('annualPackageSave').disabled=false;}});
     };
-    window.annualPackageBack=function(){if(busy||pending()){$.modal.msgWarning('正在处理材料，请稍候');return;}if(window.parent&&window.parent.$&&window.parent.$.modal&&window.parent.$.modal.close)window.parent.$.modal.close();else window.history.back();};
+    window.annualPackageBack=function(){if(busy||pending()){$.modal.msgWarning('正在处理材料，请稍候');return;}QcReviewFeedback.backToTasks();};
 }());

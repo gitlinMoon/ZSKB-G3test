@@ -48,9 +48,6 @@ public class QcTaskController extends BaseController
     private com.ca.report.it.service.QcScopeService scopeService;
 
     @Autowired
-    private com.ruoyi.system.service.ISysConfigService configService;
-
-    @Autowired
     private com.ca.report.it.mapper.QcOrgMapper orgMapper;
 
     @Autowired
@@ -61,17 +58,10 @@ public class QcTaskController extends BaseController
     @Autowired private com.ca.report.it.service.QcAnnualMaterialService annualMaterials;
     @Autowired private com.ca.report.it.service.QcWorkflowService workflows;
 
-    private boolean overdueSubmitAllowed()
-    {
-        String v = configService.selectConfigByKey("qc.overdue.allowSubmit");
-        return !"false".equalsIgnoreCase(v);
-    }
-
     @GetMapping
     public String task(org.springframework.ui.ModelMap model)
     {
         scopeService.checkNonReviewAccess();
-        model.addAttribute("overdueAllow", overdueSubmitAllowed());
         model.addAttribute("items", itemMapper.selectEnabledItems());
         if (!scopeService.isGroupAdmin() && scopeService.hasRole(com.ca.report.it.service.QcScopeService.ROLE_LEADER))
         { model.addAttribute("orgs",scopeService.managedOrgs()); }
@@ -81,8 +71,9 @@ public class QcTaskController extends BaseController
             model.addAttribute("orgs", orgMapper.selectEnabledOrgs());
             List<String> years = taskMapper.selectTaskYears();
             // 数据里还没有的当年与次年也补进选项，任务未生成年份前可预选
-            String cur = String.valueOf(java.time.LocalDate.now().getYear());
-            String next = String.valueOf(java.time.LocalDate.now().getYear() + 1);
+            int businessYear = workflows.today().getYear();
+            String cur = String.valueOf(businessYear);
+            String next = String.valueOf(businessYear + 1);
             if (!years.contains(cur)) { years.add(cur); }
             if (!years.contains(next)) { years.add(next); }
             years.sort(java.util.Collections.reverseOrder());
@@ -113,11 +104,11 @@ public class QcTaskController extends BaseController
         {
             // Check access to the requested task as well as the collection entry.
             scopeService.checkTaskAccess(taskMapper.selectTaskById(taskId));
+            if (taskId.equals(annualAnchor)) annualMaterials.checkFinalOpening(annualAnchor);
             return "redirect:/qc/annual/collection/"+annualAnchor;
         }
         Map<String, Object> data = submissionService.getFillData(taskId);
         model.addAttribute("data", data);
-        model.addAttribute("overdueAllow", overdueSubmitAllowed());
         return fillTemplate(data);
     }
 
@@ -135,6 +126,7 @@ public class QcTaskController extends BaseController
         {
             scopeService.checkTaskAccess(taskMapper.selectTaskById(taskId));
             if(workflows.frozen(taskId)!=null)return "redirect:/qc/annual/snapshot/"+taskId;
+            if (taskId.equals(annualAnchor)) annualMaterials.checkFinalOpening(annualAnchor);
             return "redirect:/qc/annual/collection/"+annualAnchor;
         }
         Map<String, Object> data = submissionService.getFillData(taskId, subId, false);
@@ -241,7 +233,11 @@ public class QcTaskController extends BaseController
             response.setStatus(404);
             return;
         }
-        response.setContentType(att.getMime() == null ? "application/octet-stream" : att.getMime());
+        response.setContentType("application/octet-stream");
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        response.setHeader("Cache-Control", "private, no-store, max-age=0");
+        response.setHeader("Pragma", "no-cache");
+        response.setHeader("Referrer-Policy", "no-referrer");
         FileUtils.setAttachmentResponseHeader(response, att.getFileName());
         try (OutputStream os = response.getOutputStream())
         {

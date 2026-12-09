@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "assessmentYear": 2026,
-  "revision": "2026-12-07.1",
+  "revision": "2026-12-09.1",
   "status": "APPROVED_EXPLICIT_SCHEDULE",
   "sourceWorkbookSha256": "5d86713c10c1202797d0ebbc4624b862ee68c5aec2b1eda6cba319e8cdb0be52",
   "sourcePriority": [
@@ -17,7 +17,7 @@
   "latePenalty": false,
   "readyForActivation": true,
   "ordinaryItemCount": 33,
-  "executableBatchCount": 96,
+  "executableBatchCount": 93,
   "packages": [
     {
       "code": "P1",
@@ -125,15 +125,11 @@
       "variant": "FINAL",
       "phase": "FINAL",
       "collectionKey": "2026:LZDG:COLLECTION",
-      "openDate": "2025-11-05",
+      "openDate": "2026-10-01",
       "normalDue": "2026-10-20",
       "lateEnabled": true,
       "graceDays": 15,
       "remindDates": [
-        "2026-02-01",
-        "2026-04-01",
-        "2026-06-01",
-        "2026-08-01",
         "2026-10-01"
       ],
       "packageCode": "P2",
@@ -206,15 +202,11 @@
       "variant": "FINAL",
       "phase": "FINAL",
       "collectionKey": "2026:ZHLC:COLLECTION",
-      "openDate": "2025-11-05",
+      "openDate": "2026-10-01",
       "normalDue": "2026-10-20",
       "lateEnabled": true,
       "graceDays": 15,
       "remindDates": [
-        "2026-02-01",
-        "2026-04-01",
-        "2026-06-01",
-        "2026-08-01",
         "2026-10-01"
       ],
       "packageCode": "P2",
@@ -1486,29 +1478,9 @@
       "periodLabel": "2026年Q4"
     },
     {
-      "key": "2026:DWTG:ANNUAL_AUDIT:Q4",
-      "code": "DWTG",
-      "variant": "ANNUAL_AUDIT",
-      "phase": "BATCH",
-      "collectionKey": null,
-      "openDate": "2026-10-01",
-      "normalDue": "2026-10-20",
-      "lateEnabled": true,
-      "graceDays": 15,
-      "remindDates": [
-        "2026-10-01"
-      ],
-      "packageCode": "P4",
-      "packageKey": "2026-P4-Q4",
-      "materialPeriodStart": "2026-01-01",
-      "materialPeriodEnd": "2026-11-10",
-      "reportThrough": "2026-11-04",
-      "periodLabel": "2026年Q4 · 年度审计"
-    },
-    {
       "key": "2026:DWTG:QUARTER:Q4",
       "code": "DWTG",
-      "variant": "QUARTER",
+      "variant": "Q4_WITH_AUDIT",
       "phase": "BATCH",
       "collectionKey": null,
       "openDate": "2026-10-01",
@@ -1523,7 +1495,7 @@
       "materialPeriodStart": "2026-10-01",
       "materialPeriodEnd": "2026-12-31",
       "reportThrough": "2026-11-04",
-      "periodLabel": "2026年Q4"
+      "periodLabel": "2026年Q4 · 含年度审计"
     },
     {
       "key": "2026:FJBS:DEFAULT:YEAR",
@@ -1812,29 +1784,9 @@
       "periodLabel": "2026年度 · 第2批"
     },
     {
-      "key": "2026:QXQD:ANNUAL_PUBLICITY:Q4",
-      "code": "QXQD",
-      "variant": "ANNUAL_PUBLICITY",
-      "phase": "BATCH",
-      "collectionKey": null,
-      "openDate": "2026-10-01",
-      "normalDue": "2026-10-20",
-      "lateEnabled": true,
-      "graceDays": 15,
-      "remindDates": [
-        "2026-10-01"
-      ],
-      "packageCode": "P4",
-      "packageKey": "2026-P4-Q4",
-      "materialPeriodStart": "2026-01-01",
-      "materialPeriodEnd": "2026-11-10",
-      "reportThrough": "2026-11-04",
-      "periodLabel": "2026年Q4 · 年度公示"
-    },
-    {
       "key": "2026:QXQD:QUARTER:Q4",
       "code": "QXQD",
-      "variant": "QUARTER",
+      "variant": "Q4_WITH_PUBLICITY",
       "phase": "BATCH",
       "collectionKey": null,
       "openDate": "2026-10-01",
@@ -1849,7 +1801,7 @@
       "materialPeriodStart": "2026-10-01",
       "materialPeriodEnd": "2026-12-31",
       "reportThrough": "2026-11-04",
-      "periodLabel": "2026年Q4"
+      "periodLabel": "2026年Q4 · 含年度公示"
     },
     {
       "key": "2026:QXSC:DEFAULT:ROUND2",
@@ -1994,9 +1946,9 @@
       "periodLabel": "2026年度"
     },
     {
-      "key": "2026:SJXG:ANNUAL_SAMPLES:YEAR",
+      "key": "2026:SJXG:MONTHLY:M10",
       "code": "SJXG",
-      "variant": "ANNUAL_SAMPLES",
+      "variant": "MONTHLY_WITH_SAMPLES",
       "phase": "BATCH",
       "collectionKey": null,
       "openDate": "2026-11-01",
@@ -2008,30 +1960,10 @@
       ],
       "packageCode": null,
       "packageKey": null,
-      "materialPeriodStart": "2026-01-01",
+      "materialPeriodStart": "2026-10-01",
       "materialPeriodEnd": "2026-11-10",
       "reportThrough": "2026-11-10",
-      "periodLabel": "2026年度 · 年度修改样本"
-    },
-    {
-      "key": "2026:SJXG:MONTHLY:M10",
-      "code": "SJXG",
-      "variant": "MONTHLY",
-      "phase": "BATCH",
-      "collectionKey": null,
-      "openDate": "2026-11-01",
-      "normalDue": "2026-11-01",
-      "lateEnabled": true,
-      "graceDays": 3,
-      "remindDates": [
-        "2026-11-01"
-      ],
-      "packageCode": null,
-      "packageKey": null,
-      "materialPeriodStart": "2026-10-01",
-      "materialPeriodEnd": "2026-10-31",
-      "reportThrough": "2026-10-31",
-      "periodLabel": "2026年10月 · 月度修改记录"
+      "periodLabel": "2026年10月 · 月度修改记录及年度样本"
     },
     {
       "key": "2026:YSXM:DEFAULT:ROUND2",

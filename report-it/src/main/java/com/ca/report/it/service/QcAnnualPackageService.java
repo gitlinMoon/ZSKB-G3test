@@ -66,7 +66,7 @@ public class QcAnnualPackageService {
 
  @Transactional(isolation=Isolation.READ_COMMITTED)
  public Map<String,Object> open(Long anchorTaskId) {
-  Group group=readGroup(anchorTaskId,false);var data=new ArrayList<Map<String,Object>>();boolean writable=group.assigneeId()!=null;
+  Group group=readGroup(anchorTaskId,false);materials.checkFinalOpening(anchorTaskId);var data=new ArrayList<Map<String,Object>>();boolean writable=group.assigneeId()!=null;
   for(var task:group.members()) {var member=materials.data(task.getTaskId());data.add(member);if(!Boolean.TRUE.equals(member.get("canWrite")))writable=false;}
   var batch=new HashMap<>(group.batch());batch.put("packageCode","P2");batch.put("packageName","年度账号组合");batch.put("periodLabel",QcPeriodLabels.label(String.valueOf(batch.get("periodKey"))));
   var result=new HashMap<String,Object>();result.put("batch",batch);result.put("anchorTaskId",anchorTaskId);result.put("assigneeId",group.assigneeId());
@@ -81,7 +81,7 @@ public class QcAnnualPackageService {
  @Transactional(isolation=Isolation.READ_COMMITTED)
  public Map<String,Object> save(Long anchorTaskId,String requestKey,List<Map<String,Object>> raw) {
   if(requestKey==null || !requestKey.matches("[A-Za-z0-9_-]{16,64}"))throw invalid("包请求标识无效，请刷新页面");
-  var body=normalize(raw);String requestHash=hash(JSON.toJSONString(body.values()));Group initial=readGroup(anchorTaskId,true);exact(initial,body.keySet());
+  var body=normalize(raw);String requestHash=hash(JSON.toJSONString(body.values()));Group initial=readGroup(anchorTaskId,true);exact(initial,body.keySet());materials.checkFinalOpening(anchorTaskId);
   Long actor=ShiroUtils.getUserId(),packageId=n(initial.batch().get("packageId"),false);
   var previous=packages.selectRequest(packageId,actor,requestKey);if(previous!=null)return replay(previous,initial,requestHash);
   years.lockForMaterialWrite(n(initial.batch().get("assessmentYear"),false).intValue());var batch=packages.lockCollection(packageId);if(batch==null)throw invalid("年度组合不存在");

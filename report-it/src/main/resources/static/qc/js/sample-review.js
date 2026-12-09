@@ -9,6 +9,28 @@
     var componentApi = window.QcComponentVerdict;
     var componentMode = !data.annual && JSON.parse(data.ruleJson || '{}').version === 3;
     var componentEditor = null, componentError = '';
+    var coverages = [];
+    var nbdb = data.canDecide && data.task.formId === 'F_V3_2026_NBDB2' && values.conducted === true;
+    if (nbdb) {
+        var prior = JSON.parse(data.effectiveComponentDetailJson || '{}').facts || [];
+        for (var i = 1; i <= 9; i++) {
+            var id = 'coverage:' + i;
+            var selected = prior.find(function(fact) { return fact.factCode === id; });
+            var select = $('<select>').addClass('form-control').attr('aria-label','制度5.10.1第' + i + '项')
+                .append($('<option>').val('').text('未判定'), $('<option>').val('yes').text('已覆盖'), $('<option>').val('no').text('未覆盖'));
+            if (selected) select.val(Number(selected.points) === 0 ? 'yes' : 'no');
+            select.on('change', function () {
+                if (componentEditor && componentEditor.refresh) componentEditor.refresh();
+            });
+            $('<p>').append($('<label>').text('制度5.10.1 第' + i + '项'), select).appendTo('#nbdbCoverage');
+            coverages.push(select);
+        }
+    }
+    function nbdbCoverageCents() {
+        var sum = 0;
+        coverages.forEach(function (select) { if (select.val() === 'no') sum += 25; });
+        return Math.min(sum, 200);
+    }
     function display(value) {
         if (value === true) return '是';
         if (value === false) return '否';
@@ -23,6 +45,11 @@
         var block = $('<div>').addClass('sample-field');
         $('<strong>').text(field.label || field.key).appendTo(block);
         var value = values[field.key];
+        var notes = {QDB: {report:'工单明细见汇总报告。抽查5张工单，闭环要素每缺一项扣0.4分，绕过统一入口每实际例扣0.5分。'},
+            QXQD:{qxqd_ledger:'对照台账人工核验是否超过15个工作日，以及拒绝时是否说明理由。'},
+            ZCMX:{zcmx_rec:'从4例中抽1例核对账实准确性。'}};
+        var note = (notes[data.task.itemCode] || {})[field.key];
+        if (note) $('<p>').addClass('sample-note').text(note).appendTo(block);
         if (field.type === 'file' || field.type === 'photo') {
             var files = (data.attachments || []).filter(function (a) { return a.fieldKey === field.key; });
             if (!files.length) $('<p>').text('未提交附件').appendTo(block);
@@ -75,7 +102,11 @@
             $('#totalDeduct').prop('readOnly', true);$('#componentDecisionInstructions').show();
             try { if (!componentApi) throw new Error('分项裁定组件未加载，请刷新后重试');
                 componentEditor = componentApi.create('#componentDecision', data.ruleJson,
-                data.initialComponentDetailJson || data.initialDetailJson, data.effectiveComponentDetailJson, {editable: true}); }
+                data.initialComponentDetailJson || data.initialDetailJson, data.effectiveComponentDetailJson, {
+                    editable: true,
+                    excludedComponents: nbdb ? ['coverage'] : [],
+                    extraCents: nbdb ? nbdbCoverageCents : null
+                }); }
             catch (e) { componentError = e.message;$('<p>').addClass('text-warning').text(componentError).appendTo('#componentDecision'); }
         }
     }
@@ -96,8 +127,10 @@
         if (componentApi) componentApi.renderDetail(block, v.componentDetailJson);
         block.appendTo('#sampleVerdicts');
     });
-    window.sampleDecide = function (conclusion) {
+    window.sampleDecide = function () {
         if (saving || !data.canDecide) return;
+        var conclusion = (nbdb || data.reviewTask.status === 'COMPLETED'
+            || (componentMode ? componentEditor && componentEditor.changed() : Number($('#totalDeduct').val()) !== Number(data.freeze.initialDeduct))) ? '扣分' : '通过';
         var reason = $('#deductReason').val().trim();
         var correction = $('#correctionReason').val().trim();
         var amount = conclusion === '通过' ? null : $('#totalDeduct').val();
@@ -105,7 +138,20 @@
         if (componentMode) {
             if (componentError || !componentEditor) { $.modal.msgWarning(componentError || '分项规则尚未加载，请刷新后重试'); return; }
             if (conclusion === '扣分') {
-                try { var finalComponents = componentEditor.collect();amount = finalComponents.totalDeduct;componentFacts = finalComponents.componentFacts; }
+                try {
+                    var finalComponents = componentEditor.collect();
+                    amount = finalComponents.totalDeduct; componentFacts = finalComponents.componentFacts;
+                    if (nbdb) {
+                        coverages.forEach(function(select,index) {
+                            if (!select.val()) throw new Error('请判定制度5.10.1第' + (index + 1) + '项');
+                            var id = 'coverage:' + (index + 1), points = select.val() === 'no' ? 0.25 : 0;
+                            componentFacts.push({componentId:'coverage', ruleId:id, factCode:id, points:points,
+                                reason:'制度5.10.1第' + (index + 1) + '项' + (points ? '未覆盖' : '已覆盖')});
+                            amount += points;
+                        });
+                        amount = Math.min(Math.round(amount * 100) / 100, Number(data.workflow.fullScoreSnapshot));
+                    }
+                }
                 catch (e) { $.modal.msgWarning(e.message);return; }
                 reason = '按分项本轮最终扣分裁定，具体依据见各分项原因';
             }
@@ -124,8 +170,7 @@
                 componentFacts:componentFacts,correctionReason:correction,comment:$('#reviewComment').val().trim()}),
             success:function (result) {
                 if (result && result.code === 0) {
-                    if (window.parent && window.parent.$ && window.parent.$.table) window.parent.$.table.refresh();
-                    window.location.reload();
+                    QcReviewFeedback.saved('复核完成，裁定已保存');
                 } else $.modal.msgError(result && result.msg ? result.msg : '裁定保存失败，请刷新后重试');
             },
             error:function () { $.modal.msgError('请求失败，请确认登录状态并刷新页面'); },

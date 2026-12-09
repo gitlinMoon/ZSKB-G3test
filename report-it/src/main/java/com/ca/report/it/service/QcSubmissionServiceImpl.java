@@ -21,15 +21,14 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
     @Autowired private QcFormDefMapper formMapper;
     @Autowired @org.springframework.context.annotation.Lazy private QcRbService rb;
     @Autowired private QcItemMapper itemMapper;
-    @Autowired private QcReviewMapper reviewMapper;
     @Autowired private QcSubmissionMapper submissionMapper;
     @Autowired private QcAttachmentMapper attachmentMapper;
     @Autowired private QcAttachmentService attachmentService;
     @Autowired private QcScopeService scopeService;
-    @Autowired private IQcScoringService scoringService;
     @Autowired private QcSubmissionPolicy policy;
     @Autowired private QcWorkflowService workflowService;
     @Autowired @org.springframework.context.annotation.Lazy private QcCorrectiveService corrective;
+    @Autowired @org.springframework.context.annotation.Lazy private QcScheduleService schedules;
     @org.springframework.beans.factory.annotation.Value("${spring.servlet.multipart.max-file-size:10MB}")
     private String uploadMaxSize;
 
@@ -61,12 +60,13 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         else
         {
             if (form == null) { throw new ServiceException("当前表单不存在，请联系管理员"); }
-            schema = QcFormUtils.filterForItem(form.getFormJson(), task.getItemNo());
+            schema = activeSchema(form, task, workflow);
         }
         Map<String, Object> data = new HashMap<>();
         Map<String, Object> info = new HashMap<>();
         info.put("orgCode",task.getOrgCode()); info.put("orgName",task.getOrgName()); info.put("itemCode",task.getItemCode());
-        info.put("packageName",form!=null && "package".equals(form.getType()) ? form.getName() : "");
+        var schedule = schedules.taskMetadata(List.of(taskId)).getOrDefault(taskId, Map.of());
+        info.put("packageName", schedule.getOrDefault("packageName", ""));
         info.put("itemName",task.getItemName()); info.put("periodKey",task.getPeriodLabel());
         info.put("dueDate",task.getDueDate()==null?"":com.ruoyi.common.utils.DateUtils.parseDateToStr("yyyy-MM-dd",task.getDueDate()));
         info.put("status",task.getStatus());
@@ -77,6 +77,18 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
             info.put("workflowVersion", 2);
         }
         data.put("taskInfo",info); data.put("task",task);
+        if (workflow != null) data.put("businessDate", workflowService.today().toString());
+        if (workflow != null && "HFTL".equals(task.getItemCode())) {
+            Long priorId = workflowService.previousFrozenTaskForInterval(taskId);
+            if (priorId != null) {
+                try {
+                    scopeService.checkTaskAccess(taskMapper.selectTaskById(priorId));
+                    data.put("previousTaskId", priorId);
+                } catch (ServiceException denied) {
+                    data.put("previousTaskUnavailable", true);
+                }
+            }
+        }
         data.put("workflowVersion", workflow == null ? 1 : 2);
         data.put("freeze", showFrozenMaterial ? frozen : null);
         data.put("formId",task.getFormId()); data.put("formName",form==null?task.getItemName():form.getName());
@@ -96,10 +108,6 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         if(workflow!=null && "ZGZL".equals(workflow.getSourceKind()))data.put("correctiveContext",corrective.taskContext(taskId));
         data.put("uploadMaxSize",uploadMaxSize);
         data.put("submission",sub); data.put("forceReadOnly",!editing);
-        var reviews=sub==null?java.util.List.<Map<String,Object>>of():reviewMapper.selectSubmissionReviews(sub.getSubId());
-        for(var review:reviews)if(review.get("beforeResultJson")!=null)
-        { review.put("beforeResult",JSON.parseObject(String.valueOf(review.get("beforeResultJson")))); }
-        data.put("reviews",reviews);
         data.put("earliestSubmissionTime",submissionMapper.selectSubmissionHistory(taskId).stream()
                 .map(QcSubmission::getSubmittedTime).filter(Objects::nonNull).min(Date::compareTo).orElse(null));
         data.put("legacySnapshot",!editing && sub!=null && sub.getFormSnapshotJson()==null);
@@ -160,12 +168,16 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         JSONObject values;
         try { values=JSON.parseObject(valuesJson); }
         catch(RuntimeException e) { throw new ServiceException("填报数据格式错误"); }
-        String schema=QcFormUtils.filterForItem(form.getFormJson(),task.getItemNo());
+        var newConfig = workflowService.lockedWindow(taskId);
+        if (newConfig == null) throw new ServiceException("找不到正式填报任务");
+        String schema=activeSchema(form, task, newConfig);
         JSONObject fj=JSON.parseObject(schema);
         if("F_V3_2026_RB2".equals(task.getFormId()))values=rb.normalize(taskId,values);
-        QcFormValidator.validate(fj,values,task);
-        var newConfig = workflowService.lockedWindow(taskId);
-        if(newConfig!=null && "ZGZL".equals(newConfig.getSourceKind()))
+        var schedule = schedules.taskMetadata(List.of(taskId)).getOrDefault(taskId, Map.of());
+        java.time.LocalDate businessDate = QcWorkflowService.businessDate(workflowService.acceptedMaterialTime(task));
+        QcFormValidator.validate(fj, values, task, businessDate,
+                scheduleDate(schedule, "materialPeriodStart"), scheduleDate(schedule, "reportThrough"));
+        if("ZGZL".equals(newConfig.getSourceKind()))
         {
             if(values.getJSONArray("rec")==null || values.getJSONArray("rec").isEmpty())throw new ServiceException("请上传整改证明材料");
             if(Boolean.TRUE.equals(values.getBoolean("completed")))
@@ -177,13 +189,8 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
                     throw new ServiceException("整改完成日期不能晚于当前日期或整改期限");
             }
         }
-        if("V3".equals(fj.getString("validationProfile")) && newConfig==null)
-        { throw new ServiceException("正式新版表单尚未配置评分窗口，不能按旧流程提交"); }
-        if (newConfig != null)
-        {
-            // Validate the declared-value contract now, but persist no verdict until final freeze.
-            QcInitialScoring.evaluate(newConfig.getInitialRuleJson(), newConfig.getFullScoreSnapshot(), values, true);
-        }
+        // Validate the declared values without saving any verdict before freeze.
+        QcInitialScoring.evaluate(newConfig.getInitialRuleJson(), newConfig.getFullScoreSnapshot(), values, true);
         SortedMap<Long,String> attachments=new TreeMap<>();
         for(Object raw:fj.getJSONArray("fields"))
         {
@@ -203,27 +210,20 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         QcSubmission sub=new QcSubmission();
         sub.setTaskId(taskId);sub.setVersionNo(latest==null?1:latest.getVersionNo()+1);
         sub.setRequestKey(requestKey);sub.setRequestHash(hash);sub.setFormVersion(form.getVersion());
-        sub.setFormSnapshotJson(schema);sub.setRuleSnapshotJson(JSON.toJSONString(item));
-        boolean newWorkflow = newConfig != null;
-        if (newWorkflow)
-        {
-            var config = newConfig;
-            sub.setRuleSnapshotJson(com.alibaba.fastjson2.JSONObject.of("workflowVersion", 2,
-                    "policyVersion", config.getPolicyVersion(), "fullScore", config.getFullScoreSnapshot(),
-                    "initialRule", JSON.parseObject(config.getInitialRuleJson())).toJSONString());
-        }
-        sub.setValuesJson(values.toJSONString());sub.setStatus(newWorkflow ? "已提交" : "待复核");
-        sub.setSubmitSource("pc");sub.setSubmittedBy(ShiroUtils.getUserId());
-        if (newWorkflow) { sub.setSubmittedTime(workflowService.acceptedMaterialTime(task)); }
+        sub.setFormSnapshotJson(schema);
+        sub.setRuleSnapshotJson(JSONObject.of("workflowVersion", 2, "policyVersion", newConfig.getPolicyVersion(),
+                "fullScore", newConfig.getFullScoreSnapshot(), "initialRule", JSON.parseObject(newConfig.getInitialRuleJson())).toJSONString());
+        sub.setValuesJson(values.toJSONString());
+        sub.setStatus("已提交");
+        sub.setSubmitSource("pc");
+        sub.setSubmittedBy(ShiroUtils.getUserId());
+        sub.setSubmittedTime(workflowService.acceptedMaterialTime(task));
         if(submissionMapper.insertSubmission(sub)!=1) { throw new ServiceException("提交保存失败"); }
         for(var att:attachments.entrySet())
         { attachmentMapper.referenceAttachment(sub.getSubId(),att.getKey(),att.getValue()); }
         if(!attachments.isEmpty())
         { attachmentMapper.linkAttachments("submission",sub.getSubId(),new ArrayList<>(attachments.keySet())); }
-        String finalStatus = newWorkflow ? "已提交" : scoringService.scoreOnSubmit(task,sub);
-        sub.setStatus(newWorkflow ? "已提交" : "已计分".equals(finalStatus)?"自动计分":"待复核");
-        submissionMapper.updateSubmissionStatus(sub);
-        task.setStatus(newWorkflow ? "已提交" : "已计分".equals(finalStatus)?"已计分":"待复核");
+        task.setStatus("已提交");
         taskMapper.updateTaskStatus(task);
         return result(sub,task.getStatus(),false);
     }
@@ -237,9 +237,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         QcSubmission latest=submissionMapper.selectLatestForUpdate(taskId);
         if(latest==null || !latest.getSubId().equals(subId)) { throw new ServiceException("提交版本已变更，请刷新"); }
         policy.checkWithdraw(task,latest);
-        int changed = workflowService.lockedWindow(taskId) == null
-                ? submissionMapper.withdrawSubmission(subId,ShiroUtils.getUserId())
-                : submissionMapper.withdrawSubmissionAt(subId,ShiroUtils.getUserId(),workflowService.acceptedMaterialTime(task));
+        int changed = submissionMapper.withdrawSubmissionAt(subId,ShiroUtils.getUserId(),workflowService.acceptedMaterialTime(task));
         if(changed!=1)
         { throw new ServiceException("材料已被处理，不能撤回"); }
         task.setStatus("待填报");taskMapper.updateTaskStatus(task);
@@ -251,9 +249,36 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         { throw new ServiceException("任务已被更新，请刷新页面后重试"); }
     }
 
+    private static java.time.LocalDate scheduleDate(Map<String, Object> schedule, String key)
+    {
+        return schedule.get(key) instanceof String date ? java.time.LocalDate.parse(date) : null;
+    }
+
+    private static String activeSchema(QcFormDef form, QcTask task, QcWorkflowTask workflow)
+    {
+        String schema = QcFormUtils.filterForItem(form.getFormJson(), task.getItemNo());
+        if (workflow == null) return schema;
+        String annualField = switch (task.getFormId()) {
+            case "F_V3_2026_SJXG2" -> "samples";
+            case "F_V3_2026_DWTG2" -> "dwtg_audit";
+            case "F_V3_2026_QXQD2" -> "qxqd_pub";
+            default -> null;
+        };
+        if (annualField == null) return schema;
+        var checks = JSON.parseObject(workflow.getInitialRuleJson()).getJSONArray("checks");
+        if (checks.stream().map(JSONObject.class::cast).anyMatch(rule -> annualField.equals(rule.getString("field"))))
+            return schema;
+        var filtered = JSON.parseObject(schema);
+        filtered.getJSONArray("fields").removeIf(field -> annualField.equals(((JSONObject)field).getString("key")));
+        return filtered.toJSONString();
+    }
+
     private QcTask checkReadable(Long taskId)
     {
-        QcTask task=taskMapper.selectTaskById(taskId);scopeService.checkTaskAccess(task);return task;
+        QcTask task = taskMapper.selectTaskById(taskId);
+        scopeService.checkTaskAccess(task);
+        if (workflowService.window(taskId) == null) throw new ServiceException("找不到正式填报任务");
+        return task;
     }
     private Map<String,Object> result(QcSubmission sub,String status,boolean replay)
     {

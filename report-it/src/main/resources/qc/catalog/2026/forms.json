@@ -161,7 +161,7 @@
     },
     {
       "code": "ZHLC",
-      "formId": "F_V3_2026_ZHLC",
+      "formId": "F_V3_2026_ZHLC2",
       "name": "账号全生命周期OA留痕",
       "type": "standalone",
       "alwaysOn": "0",
@@ -183,12 +183,6 @@
             "key": "case_date",
             "label": "实际操作日期",
             "type": "date",
-            "required": true
-          },
-          {
-            "key": "case_ref",
-            "label": "脱敏账号或案例编号",
-            "type": "text",
             "required": true
           },
           {
@@ -817,7 +811,7 @@
     },
     {
       "code": "SJXG",
-      "formId": "F_V3_2026_SJXG",
+      "formId": "F_V3_2026_SJXG2",
       "name": "数据修改管理",
       "type": "standalone",
       "alwaysOn": "0",
@@ -835,7 +829,7 @@
             "label": "3例完整样本",
             "type": "file",
             "required": false,
-            "tip": "年度样本任务提供3例，月度复核任务不要求提前提交年度样本；材料缺漏可如实提交。"
+            "tip": "仅10月末期提交3例年度样本，平时提交月度复核记录。"
           },
           {
             "key": "screen_days",
@@ -921,7 +915,7 @@
     },
     {
       "code": "FLFJ",
-      "formId": "F_V3_2026_FLFJ",
+      "formId": "F_V3_2026_FLFJ2",
       "name": "患者数据分类分级目录复审",
       "type": "standalone",
       "alwaysOn": "0",
@@ -941,16 +935,16 @@
             "required": false
           },
           {
-            "key": "flfj_ver",
-            "label": "目录更新版本",
-            "type": "text",
-            "required": true
-          },
-          {
             "key": "updated",
             "label": "是否按最新制度调整分类分级目录",
             "type": "boolean",
             "required": true
+          },
+          {
+            "key": "directory_version",
+            "label": "目录更新后的版本",
+            "type": "file",
+            "required": false
           },
           {
             "key": "material_note",
@@ -1058,7 +1052,7 @@
     },
     {
       "code": "DWTG",
-      "formId": "F_V3_2026_DWTG",
+      "formId": "F_V3_2026_DWTG2",
       "name": "数据对外提供与委托处理",
       "type": "standalone",
       "alwaysOn": "0",
@@ -1111,7 +1105,7 @@
     },
     {
       "code": "QXQD",
-      "formId": "F_V3_2026_QXQD",
+      "formId": "F_V3_2026_QXQD2",
       "name": "患者权利请求响应",
       "type": "standalone",
       "alwaysOn": "0",
@@ -1131,20 +1125,6 @@
             "required": true
           },
           {
-            "key": "qxqd_ledger",
-            "label": "权利请求台账（表1）",
-            "type": "file",
-            "required": false,
-            "tip": "无请求时可零报备；请如实上传本期实际台账。"
-          },
-          {
-            "key": "qxqd_pub",
-            "label": "渠道公示截图",
-            "type": "photo",
-            "required": false,
-            "tip": "年度公示材料缺少可如实提交，按已确认条款处理。"
-          },
-          {
             "key": "overdues",
             "label": "已超过规定答复期限的请求数",
             "type": "number",
@@ -1156,6 +1136,20 @@
             "label": "拒绝请求且未说明理由的次数",
             "type": "number",
             "required": true
+          },
+          {
+            "key": "qxqd_ledger",
+            "label": "权利请求/答复台账",
+            "type": "file",
+            "required": false,
+            "tip": "无请求时可零报备；请如实上传本期实际台账。"
+          },
+          {
+            "key": "qxqd_pub",
+            "label": "渠道公示截图",
+            "type": "photo",
+            "required": false,
+            "tip": "年度公示材料缺少可如实提交，按已确认条款处理。"
           },
           {
             "key": "material_note",
@@ -1343,7 +1337,7 @@
     },
     {
       "code": "NBDB",
-      "formId": "F_V3_2026_NBDB",
+      "formId": "F_V3_2026_NBDB2",
       "name": "数据安全内部审计",
       "type": "standalone",
       "alwaysOn": "0",
@@ -1363,67 +1357,11 @@
             "required": false
           },
           {
-            "key": "covered_1",
-            "label": "是否覆盖制度5.10.1第1项内容",
-            "type": "boolean",
+            "key": "coverage_count",
+            "label": "报告覆盖数量（共9项）",
+            "type": "number",
             "required": true,
-            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
-          },
-          {
-            "key": "covered_2",
-            "label": "是否覆盖制度5.10.1第2项内容",
-            "type": "boolean",
-            "required": true,
-            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
-          },
-          {
-            "key": "covered_3",
-            "label": "是否覆盖制度5.10.1第3项内容",
-            "type": "boolean",
-            "required": true,
-            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
-          },
-          {
-            "key": "covered_4",
-            "label": "是否覆盖制度5.10.1第4项内容",
-            "type": "boolean",
-            "required": true,
-            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
-          },
-          {
-            "key": "covered_5",
-            "label": "是否覆盖制度5.10.1第5项内容",
-            "type": "boolean",
-            "required": true,
-            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
-          },
-          {
-            "key": "covered_6",
-            "label": "是否覆盖制度5.10.1第6项内容",
-            "type": "boolean",
-            "required": true,
-            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
-          },
-          {
-            "key": "covered_7",
-            "label": "是否覆盖制度5.10.1第7项内容",
-            "type": "boolean",
-            "required": true,
-            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
-          },
-          {
-            "key": "covered_8",
-            "label": "是否覆盖制度5.10.1第8项内容",
-            "type": "boolean",
-            "required": true,
-            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
-          },
-          {
-            "key": "covered_9",
-            "label": "是否覆盖制度5.10.1第9项内容",
-            "type": "boolean",
-            "required": true,
-            "tip": "按原制度条款逐项陈述；附件存在不代表覆盖完整。"
+            "tip": "填0至9项，抽中后复核员逐项核定。"
           },
           {
             "key": "material_note",
@@ -1541,7 +1479,7 @@
     },
     {
       "code": "YL",
-      "formId": "F_V3_2026_YL",
+      "formId": "F_V3_2026_YL2",
       "name": "应急/容灾演练",
       "type": "standalone",
       "alwaysOn": "0",
@@ -1585,18 +1523,6 @@
             "required": false
           },
           {
-            "key": "photos",
-            "label": "现场照片",
-            "type": "photo",
-            "required": false
-          },
-          {
-            "key": "signin",
-            "label": "签到",
-            "type": "photo",
-            "required": false
-          },
-          {
             "key": "has_scene",
             "label": "演练报告是否包含场景",
             "type": "boolean",
@@ -1621,16 +1547,16 @@
             "required": true
           },
           {
-            "key": "plan_revised",
-            "label": "是否按演练结果修订预案",
-            "type": "boolean",
-            "required": true
+            "key": "photos",
+            "label": "现场照片",
+            "type": "photo",
+            "required": false
           },
           {
-            "key": "signin_notice_complete",
-            "label": "签到与通知是否完整",
-            "type": "boolean",
-            "required": true
+            "key": "signin",
+            "label": "签到",
+            "type": "photo",
+            "required": false
           },
           {
             "key": "notice",
@@ -1639,10 +1565,22 @@
             "required": false
           },
           {
+            "key": "signin_notice_complete",
+            "label": "签到与通知是否完整",
+            "type": "boolean",
+            "required": true
+          },
+          {
             "key": "plan_revision",
             "label": "演练后预案修订证明",
             "type": "file",
             "required": false
+          },
+          {
+            "key": "plan_revised",
+            "label": "是否按演练结果修订预案",
+            "type": "boolean",
+            "required": true
           },
           {
             "key": "material_note",

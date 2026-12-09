@@ -79,14 +79,6 @@ public class QcReviewController extends BaseController
         return AjaxResult.success("已逐条裁定，材料定档并保留历史");
     }
 
-    @GetMapping("/material/{subId}")
-    public String legacyMaterial(@PathVariable Long subId)
-    { throw new ServiceException("旧材料复核入口已停用，请从本人抽样复核任务进入"); }
-
-    @PostMapping({"/confirm","/correct"}) @ResponseBody
-    public AjaxResult legacyDecision()
-    { throw new ServiceException("旧复核入口已停用，请刷新页面后处理本人抽样复核任务"); }
-
     @GetMapping("/task/{reviewTaskId}/freeze/{freezeId}/att/{attId}")
     public void download(@PathVariable Long reviewTaskId,@PathVariable Long freezeId,@PathVariable Long attId,
                          HttpServletResponse response)throws Exception

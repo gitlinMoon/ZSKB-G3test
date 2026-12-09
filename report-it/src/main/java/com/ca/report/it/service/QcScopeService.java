@@ -6,7 +6,6 @@ import com.ruoyi.common.utils.ShiroUtils;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ca.report.it.domain.QcOrg;
 import com.ca.report.it.domain.QcTask;
-import com.ca.report.it.domain.QcZgzl;
 import com.ca.report.it.mapper.QcOrgMapper;
 import com.ruoyi.common.exception.ServiceException;
 
@@ -128,21 +127,4 @@ public class QcScopeService
         { throw new ServiceException("仅可访问分配给自己的填报任务"); }
     }
 
-    /** 台账与其证据使用同一读取边界。维护、审核权限另由业务入口检查。 */
-    public void checkLedgerAccess(QcZgzl ledger)
-    {
-        checkNonReviewAccess();
-        if (ledger == null) { throw new ServiceException("整改条目不存在"); }
-        if (isGroupAdmin()) { return; }
-        if (hasRole(ROLE_LEADER))
-        {
-            if(canManageOrg(ledger.getOrgId())) { return; }
-            throw new ServiceException("无权访问该整改条目");
-        }
-        QcOrg org = currentOrg();
-        if (org == null || !org.getOrgId().equals(ledger.getOrgId()))
-        { throw new ServiceException("无权访问该整改条目"); }
-        if (!hasRole(ROLE_FILLER) || !ShiroUtils.getUserId().equals(ledger.getOwnerId()))
-        { throw new ServiceException("仅可访问分配给自己的整改条目"); }
-    }
 }

@@ -51,9 +51,27 @@ public class QcAssignController extends BaseController
     @ResponseBody
     public AjaxResult save(@RequestBody Map<String, Object> body)
     {
-        Long orgId = Long.valueOf(String.valueOf(body.get("orgId")));
+        if (body == null || body.get("orgId") == null)
+        {
+            throw new com.ruoyi.common.exception.ServiceException("请选择有效机构");
+        }
+        Long orgId;
+        try
+        {
+            orgId = new java.math.BigDecimal(String.valueOf(body.get("orgId"))).longValueExact();
+            if (orgId <= 0) { throw new NumberFormatException(); }
+        }
+        catch (ArithmeticException | NumberFormatException e)
+        {
+            throw new com.ruoyi.common.exception.ServiceException("机构编号无效");
+        }
+        Object rawRows = body.get("rows");
+        if (!(rawRows instanceof List<?>))
+        {
+            throw new com.ruoyi.common.exception.ServiceException("分配明细格式无效");
+        }
         @SuppressWarnings("unchecked")
-        List<Map<String, Object>> rows = (List<Map<String, Object>>) body.get("rows");
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) rawRows;
         int saved = assignmentService.save(orgId, rows);
         return AjaxResult.success("已保存 " + saved + " 条分配并同步任务");
     }

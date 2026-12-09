@@ -186,6 +186,8 @@
 
 <body>
 	<div class="qc-wrap">
+        <p th:if="${data['previousTaskId'] != null}"><a class="btn btn-default" target="_blank" rel="noopener" th:href="@{/qc/task/view/{id}(id=${data['previousTaskId']})}">查看上一轮演练材料</a></p>
+        <p th:if="${data['previousTaskUnavailable'] == true}">上一轮材料超出当前账号查看权限。</p>
         <section class="qc-card" th:if="${data['correctiveContext'] != null}"><h3>整改任务来源</h3><p th:text="${data.correctiveContext.source}"></p><p th:text="${data.correctiveContext.problem}"></p><p th:text="${'下发日：'+data.correctiveContext.issuedOn+'；整改期限：'+data.correctiveContext.due}"></p></section>
 		<div class="qc-card qc-head" style="position:relative">
 			<h3 id="taskTitle"></h3>
@@ -204,7 +206,7 @@
 		</div>
 		<div class="alert alert-warning" role="note"><strong>请如实提报，会抽查证明材料。</strong></div>
 		<div class="alert alert-warning" th:if="${data.taskInfo['itemCode'] == 'ZHLC'}" role="note"><strong>全年累计提交5例真实案例；每例独立留存，已复核定档的案例不可撤回或替换。</strong></div>
-		<div class="alert alert-info">提交窗口内可以撤回、重新提交；最终截止后冻结材料并初判，系统按批次抽样复核。选“否”、数量为0或材料缺漏均按已确认规则处理。</div>
+		<div class="alert alert-info">提交窗口内可以撤回、重新提交；最终截止后冻结材料并初判，系统按批次抽样复核。缺少材料时可填写说明，缺报仍按规则初判。截止前可通过“编辑”补传。</div>
 		<div class="qc-card" th:if="${data['freeze'] != null}">
 			<strong>本任务冻结初判扣分：<span th:text="${data['freeze'].initialDeduct}"></span> 分</strong>
 			<p class="text-muted">此处为本任务的初判扣分，尚不表示证明材料内容已通过人工复核。</p>
@@ -228,6 +230,7 @@
 		window._atts = [[${ data['attachments'] != null ? data['attachments'] : null }]] || [];
 		window._uploadMaxSize = [[${ data.uploadMaxSize }]];
 		window._itemCode = [[${ data.taskInfo['itemCode'] }]];
+        var businessDate = [[${ data['businessDate'] }]];
 		window._taskBatch = [[${ data.task.batch }]];
 		window._formContext = [[${ data['formContext'] }]] || {};
 	</script>
@@ -541,7 +544,17 @@
 			};
 		}
 		$(function () {
-			var t = [[${ data.taskInfo }]];
+            if (businessDate) document.querySelectorAll('input[type=date]').forEach(function(input){input.max=businessDate;});
+            if (window._itemCode === 'QXSC') {
+                var dates = document.querySelectorAll('input[type=date]');
+                if (dates.length >= 2) {
+                    var age=document.createElement('p'); age.className='text-muted'; dates[1].after(age);
+                    var updateAge=function(){
+                        age.textContent=dates[0].value&&dates[1].value?'HR清单距实际审查日 '+((Date.parse(dates[0].value)-Date.parse(dates[1].value))/86400000)+' 天':'';
+                    }; dates[0].addEventListener('change',updateAge); dates[1].addEventListener('change',updateAge); updateAge();
+                }
+            }
+            var t = [[${ data.taskInfo }]];
 			var heading = fillHeading(t);
 			document.getElementById('taskTitle').textContent = heading.title;
 			document.getElementById('taskSubtitle').textContent = heading.subtitle;

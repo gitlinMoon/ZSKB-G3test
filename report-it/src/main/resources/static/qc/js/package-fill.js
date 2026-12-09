@@ -32,14 +32,15 @@
             else {var submission=entry.member.submission;if(!submission)throw new Error('部分事项尚未提交，不能整包撤回');member.subId=Number(submission.subId);}members.push(member);});
         }catch(e){$.modal.msgWarning(e.message||'请检查各事项填报内容');return;}
         busy=true;buttons(true);
+        $.modal.loading(kind === 'submit' ? '正在提交合并材料…' : '正在撤回合并材料…');
         $.ajax({url:endpoint('qc/package/'+kind),type:'post',contentType:'application/json',dataType:'json',
             data:JSON.stringify({anchorTaskId:Number(data.anchorTaskId),requestKey:data.requestKey,members:members}),
-            success:function(result){if(result&&result.code===0){if(window.parent&&window.parent.$&&window.parent.$.table)window.parent.$.table.refresh();window.location.reload();}
+            success:function(result){if(result&&result.code===0){QcReviewFeedback.saved(kind === 'submit' ? '合并材料提交成功' : '合并材料撤回成功');}
                 else $.modal.msgError(result&&result.msg?result.msg:'操作失败，所有事项均未变更，请检查后重试');},
             error:function(){$.modal.msgError('请求未确认完成，请刷新核对本包各事项状态；不要重复使用新请求提交');},
-            complete:function(){busy=false;buttons(false);}});
+            complete:function(){$.modal.closeLoading();busy=false;buttons(false);}});
     }
     window.packageSubmit=function(){action('submit');};
     window.packageWithdraw=function(){if(busy)return;$.modal.confirm('撤回本页全部事项的当前材料？各轮历史仍会保留。',function(){action('withdraw');});};
-    window.packageBack=function(){if(window.parent&&window.parent.$&&window.parent.$.modal&&window.parent.$.modal.close)window.parent.$.modal.close();else window.history.back();};
+    window.packageBack=function(){if (!busy && !editors.some(function(entry){return entry.editor.pending();})) QcReviewFeedback.backToTasks();};
 }());

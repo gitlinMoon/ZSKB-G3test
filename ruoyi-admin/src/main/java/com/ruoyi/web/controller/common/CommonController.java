@@ -58,7 +58,7 @@ public class CommonController
             response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
             FileUtils.setAttachmentResponseHeader(response, realFileName);
             FileUtils.writeBytes(filePath, response.getOutputStream());
-            if (delete)
+            if (Boolean.TRUE.equals(delete))
             {
                 FileUtils.deleteFile(filePath);
             }
@@ -147,9 +147,20 @@ public class CommonController
                 throw new Exception(StringUtils.format("资源文件({})非法，不允许下载。 ", resource));
             }
             // 本地资源路径
-            String localPath = RuoYiConfig.getProfile();
-            // 数据库资源地址
-            String downloadPath = localPath + FileUtils.stripPrefix(resource);
+            var root = java.nio.file.Path.of(RuoYiConfig.getProfile()).toAbsolutePath().normalize();
+            if (!resource.startsWith("/profile/upload/") && !resource.startsWith("/profile/avatar/"))
+            {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                return;
+            }
+            var target = root.resolve(resource.substring("/profile/".length())).normalize();
+            var publicDirectory = root.resolve(resource.startsWith("/profile/upload/") ? "upload" : "avatar");
+            if (!target.startsWith(publicDirectory) || !target.toRealPath().startsWith(publicDirectory.toRealPath()))
+            {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                return;
+            }
+            String downloadPath = target.toString().replace('\\', '/');
             // 下载名称
             String downloadName = StringUtils.substringAfterLast(downloadPath, "/");
             response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);

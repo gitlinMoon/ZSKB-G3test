@@ -44,7 +44,7 @@ public class QcSjxhService {
   scope.checkNonReviewAccess();
   if(scope.isSystemAdmin() || scope.hasRole(QcScopeService.ROLE_LEADER))return scope.managedOrgs();
   var own=scope.currentOrg();if(own==null)return List.of();
-  try{scope.checkTaskAccess(virtual(own.getOrgId()));return List.of(own);}catch(ServiceException e){return List.of();}
+  try{scope.checkTaskAccess(virtual(own.getOrgId()));return List.of(own);}catch(ServiceException|org.apache.shiro.authz.AuthorizationException e){return List.of();}
  }
  private QcTask virtual(Long orgId) {
   var org=orgId==null?null:orgs.selectOrgById(orgId);var item=items.selectItemByCode("SJXH");
@@ -86,7 +86,7 @@ public class QcSjxhService {
 
  public Map<String,Object> data(Long orgId) {
   read(orgId);var result=new LinkedHashMap<String,Object>();result.put("org",orgs.selectOrgById(orgId));
-  boolean canWrite=true;try{write(orgId);}catch(ServiceException e){canWrite=false;}
+  boolean canWrite=true;try{write(orgId);}catch(ServiceException|org.apache.shiro.authz.AuthorizationException e){canWrite=false;}
   result.put("canWrite",canWrite);result.put("requestKey",UUID.randomUUID().toString());result.put("formJson",catalog.form("SJXH").getJSONObject("formJson").toJSONString());
   var records=new ArrayList<Map<String,Object>>();
   for(var raw:mapper.events(orgId)) {
@@ -226,7 +226,7 @@ public class QcSjxhService {
    var row=new LinkedHashMap<String,Object>();row.put("eventId",raw.get("eventId"));row.put("versionId",raw.get("versionId"));row.put("values",JSON.parseObject(String.valueOf(raw.get("valuesJson"))));
    row.put("acceptedAt",instant(raw.get("acceptedAt")).atZone(ZONE).toOffsetDateTime().toString());
    var month=mapper.monthForEvent(n(raw.get("eventId")));row.put("firstSubmittedAt",month==null?row.get("acceptedAt"):instant(month.get("firstSubmittedAt")).atZone(ZONE).toOffsetDateTime().toString());
-   row.put("initialDetail",raw.get("initialDetailJson")==null?QcInitialScoring.evaluate(String.valueOf(check.get("recordRuleJson")),BigDecimal.ONE,(JSONObject)row.get("values"),true).detailJson():JSON.parseObject(String.valueOf(raw.get("initialDetailJson"))));row.put("formJson",mapper.version(n(raw.get("versionId"))).get("formJson"));row.put("attachments",attachmentViews(n(raw.get("versionId")),check.get("preparedAt")==null?null:taskId,currentReviewTaskId));result.add(row);
+   row.put("initialDetail",raw.get("initialDetailJson")==null?JSON.parseObject(QcInitialScoring.evaluate(String.valueOf(check.get("recordRuleJson")),BigDecimal.ONE,(JSONObject)row.get("values"),true).detailJson()):JSON.parseObject(String.valueOf(raw.get("initialDetailJson"))));row.put("formJson",mapper.version(n(raw.get("versionId"))).get("formJson"));row.put("attachments",attachmentViews(n(raw.get("versionId")),check.get("preparedAt")==null?null:taskId,currentReviewTaskId));result.add(row);
   }return result;
  }
  public List<Map<String,Object>> history(Long eventId) {
@@ -263,7 +263,7 @@ public class QcSjxhService {
  }
  public Map<String,Object> upload(Long orgId,MultipartFile file)throws Exception {
   write(orgId);if(file==null || file.isEmpty())throw invalid("请选择非空销毁证明文件");
-  String path;try{path=FileUploadUtils.upload(RuoYiConfig.getProfile()+"/qc/sjxh",file,MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION);}catch(Exception e){throw invalid("证明上传失败，请检查文件格式、文件名和大小");}
+  String path;try{path=com.ruoyi.common.utils.file.QcPrivateFiles.upload(file,MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION);}catch(Exception e){throw invalid("证明上传失败，请检查文件格式、文件名和大小");}
   var row=new LinkedHashMap<String,Object>();row.put("orgId",orgId);row.put("uploadedBy",ShiroUtils.getUserId());row.put("fileName",file.getOriginalFilename());row.put("filePath",path);row.put("fileSize",file.getSize());
   try(var stream=file.getInputStream()){row.put("sha256",HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(stream.readAllBytes())));}row.put("createdAt",Date.from(accepted()));
   try{if(mapper.insertAttachment(row)!=1)throw invalid("证明记录保存失败");}catch(RuntimeException e){Files.deleteIfExists(resolvePath(path));throw e;}
@@ -280,7 +280,7 @@ public class QcSjxhService {
   var raw=mapper.attachment(attachmentId);if(raw==null)throw invalid("证明附件不存在");var row=new LinkedHashMap<>(raw);row.put("absolutePath",resolvePath(String.valueOf(row.get("filePath"))).toString());return row;
  }
  private static Path resolvePath(String path) {
-  Path base=Path.of(RuoYiConfig.getProfile()).toAbsolutePath().normalize();if(path==null || !path.startsWith("/profile/"))throw invalid("证明文件位置无效");Path target=base.resolve(path.substring(9)).normalize();if(!target.startsWith(base))throw invalid("证明文件位置无效");return target;
+  return Path.of(com.ruoyi.common.utils.file.QcPrivateFiles.resolve(path));
  }
  private void refreshMonthlyStatus(Long taskId){if(taskId==null)return;var task=tasks.selectTaskForUpdate(taskId);if(task==null || workflows.selectFreeze(taskId)!=null)throw invalid("月检查任务已冻结或不存在");task.setStatus(mapper.monthVersionsAt(taskId,Date.from(accepted().plusSeconds(1))).isEmpty()?"待填报":"已提交");if(tasks.updateTaskStatus(task)!=1)throw invalid("月检查状态更新失败");}
  private static List<Long> attachmentIds(JSONObject values){var ids=new ArrayList<Long>();var raw=values.getJSONArray("rec");if(raw!=null)for(Object id:raw){long value=n(id);if(ids.contains(value))throw invalid("证明附件不能重复");ids.add(value);}return ids;}

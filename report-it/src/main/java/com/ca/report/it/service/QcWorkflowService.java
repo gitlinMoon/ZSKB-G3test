@@ -46,6 +46,16 @@ public class QcWorkflowService
     public QcWorkflowTask lockedWindow(Long taskId)
     { return workflowMapper.selectWorkflowForUpdate(taskId); }
 
+    public LocalDate today()
+    { return LocalDate.now(clock.withZone(QcWorkflowWindow.BUSINESS_ZONE)); }
+
+    public Long previousFrozenTaskForInterval(Long taskId)
+    {
+        var prior = workflowMapper.selectPriorFrozenForInterval(taskId);
+        if (prior.isEmpty()) return null;
+        return ((Number)prior.get(prior.size() - 1).get("taskId")).longValue();
+    }
+
     public QcTaskFreeze frozen(Long taskId)
     { return workflowMapper.selectFreeze(taskId); }
 

@@ -26,7 +26,7 @@
         var records=data.records||[];
         if(!records.length)$('<p>').text('尚未登记业务记录。').appendTo('#annualRecords');
         records.forEach(function(record,index){
-            var card=$('<div>').addClass('annual-record');
+            var card=$('<div>').addClass('annual-record').attr('id','annual-record-'+record.recordId);
             var state=record.locked?'已复核定档':record.pendingReview?'待抽验，材料暂时锁定':record.awaitingStageArchive?'阶段归档中，本条暂时锁定':record.withdrawn?'已撤回':'已登记';
             $('<h4>').text('记录 '+(index+1)+' · '+state).appendTo(card);
             var form=JSON.parse(record.formJson||record.formSnapshotJson||'{}'),values=JSON.parse(record.valuesJson||'{}');
@@ -86,7 +86,9 @@
             if(field.tip)$('<p>').text(field.tip).appendTo(group);
             $('#annualFields').append(group);
         });
-        $('#annualEditor').show();
+        var editor = $('#annualEditor').show();
+        editor[0].scrollIntoView({block:'start'});
+        editor.find('select,input:not([type=file]),textarea').first().trigger('focus');
     }
     function collect(){
         var values={},missing=[];
@@ -101,13 +103,13 @@
     function save(){
         if(!data.canWrite||saving)return;if(pending){$.modal.msgWarning('附件上传中，请稍候');return;}
         var result=collect();if(result.missing.length){$.modal.msgWarning('请补全：'+result.missing.join('、'));return;}
-        saving=true;$('#annualSave').prop('disabled',true);
+        saving=true;$('#annualSave').prop('disabled',true).text('正在保存…');
         $.ajax({url:ctx+'qc/annual/record',type:'post',contentType:'application/json',dataType:'json',
             data:JSON.stringify({collectionTaskId:data.task.taskId,recordId:editing?editing.recordId:null,recordRevision:editing?editing.recordRevision:null,
                 collectionRevision:data.task.rowRevision,requestKey:data.requestKey,valuesJson:JSON.stringify(result.values)}),
-            success:function(r){if(r&&r.code===0)window.location.reload();else $.modal.msgError(r&&r.msg?r.msg:'保存失败，请刷新后重试');},
+            success:function(r){if(r&&r.code===0){var id = r.data && r.data.recordId; if(id) window.location.hash='annual-record-'+id; QcReviewFeedback.saved('本条记录保存成功');}else $.modal.msgError(r&&r.msg?r.msg:'保存失败，请刷新后重试');},
             error:function(){$.modal.msgError('请求失败，已填写内容保留，请确认网络后重试');},
-            complete:function(){saving=false;$('#annualSave').prop('disabled',false);}});
+            complete:function(){saving=false;$('#annualSave').prop('disabled',false).text('保存本条记录');}});
     }
     function withdraw(record){
         if(!record.canEdit||!data.canWrite||saving)return;

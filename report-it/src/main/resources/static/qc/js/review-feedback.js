@@ -10,6 +10,32 @@
         root.$.modal.msgError(escaped);
     }
     root.QcReviewFeedback = {
+        backToTasks: function() {
+            var parentDoc = window.parent !== window ? window.parent.document : null;
+            if (parentDoc) {
+                parentDoc.querySelectorAll('iframe.RuoYi_iframe').forEach(function(tab) {
+                    if (tab === window.frameElement || !tab.contentWindow) return;
+                    var address = new URL(tab.src, window.location.href);
+                    if (address.origin !== window.location.origin || !/\/qc\/(task|schedule|review)\/?$/.test(address.pathname)) return;
+                    var table = tab.contentWindow.$ && tab.contentWindow.$.table;
+                    if (table && tab.contentDocument.querySelector('#bootstrap-table')) table.refresh();
+                });
+            }
+            var frame = window.frameElement;
+            if (frame && frame.classList.contains('RuoYi_iframe')) {
+                root.$.modal.closeTab();
+            } else if (document.referrer && new URL(document.referrer).origin === window.location.origin) {
+                window.location.assign(document.referrer);
+            } else {
+                window.location.assign(ctx + 'qc/task');
+            }
+        },
+        saved: function(message) {
+            // Keep the confirmation visible when the current tab reloads its revision.
+            try { root.sessionStorage.setItem('qc.saved.' + window.location.pathname, message); }
+            catch (error) { root.$.modal.msgSuccess(message); }
+            window.location.reload();
+        },
         handle: function(result, onSuccess) {
             if (result && (result.code === 0 || result.code === '0')) {
                 onSuccess();
@@ -27,4 +53,14 @@
             showError(message);
         }
     };
+    if (typeof root.$ === 'function') root.$(function() {
+        var key = 'qc.saved.' + window.location.pathname;
+        var message;
+        try { message = root.sessionStorage.getItem(key); }
+        catch (error) { return; }
+        if (message) {
+            root.sessionStorage.removeItem(key);
+            root.$.modal.msgSuccess(message);
+        }
+    });
 })(window);

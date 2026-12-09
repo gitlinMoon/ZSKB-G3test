@@ -24,7 +24,7 @@ import com.ruoyi.common.utils.ShiroUtils;
 @Service
 public class QcBfService {
     private static final int BLOB_CHUNK_BYTES=256*1024;
-    public static final Pattern TITLE=Pattern.compile("^【顾连IT合规】-([A-Za-z0-9_]{1,64})-BF-(\\d{4}(?:0[1-9]|10))-月度$");
+    public static final Pattern TITLE=Pattern.compile("^【顾连IT合规】-([A-Za-z0-9_]{1,64})-BF-(\\d{4}(?:0[1-9]|1[0-2]))-月度$");
     @Autowired private QcBfMapper mail;
     @Autowired private QcTaskMapper tasks;
     @Autowired private QcItemMapper items;
@@ -43,7 +43,7 @@ public class QcBfService {
     /** Trusted source registration only; no endpoint allows arbitrary binding. */
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public void registerTask(Long taskId,String businessMonth) {
-        if(businessMonth==null || !businessMonth.matches("\\d{4}(?:0[1-9]|10)"))throw invalid("仅支持1至10月备份业务期");
+        if(businessMonth==null || !businessMonth.matches("\\d{4}(?:0[1-9]|1[0-2])"))throw invalid("仅支持1至12月备份业务期");
         int year=Integer.parseInt(businessMonth.substring(0,4));years.lockForRegistration(year);
         var task=tasks.selectTaskForUpdate(taskId);var window=windows.selectWorkflowForUpdate(taskId);
         if(task==null || window==null || !"MAIL".equals(window.getSourceKind()) || !"BATCH".equals(window.getScoringMode())

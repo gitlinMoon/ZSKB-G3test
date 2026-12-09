@@ -94,7 +94,7 @@ public class QcAnnualMaterialController
             {
                 if(attId.equals(attachment.getAttId()) && window.getCollectionTaskId().equals(attachment.getTaskId()))
                 {
-                    String path=StringUtils.replaceOnce(attachment.getFilePath(),Constants.RESOURCE_PREFIX,RuoYiConfig.getProfile());
+                    String path=com.ruoyi.common.utils.file.QcPrivateFiles.resolve(attachment.getFilePath());
                     response.setContentType("application/octet-stream");response.setHeader("X-Content-Type-Options","nosniff");
                     response.setHeader("Cache-Control","private, no-store, max-age=0");
                     FileUtils.setAttachmentResponseHeader(response,attachment.getFileName());

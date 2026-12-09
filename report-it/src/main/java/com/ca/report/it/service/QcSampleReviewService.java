@@ -29,6 +29,8 @@ public class QcSampleReviewService
     @Autowired private QcSampleVerdictMapper verdicts;
     @Autowired private QcWorkflowMapper workflows;
     @Autowired private QcTaskMapper tasks;
+    @Autowired private QcItemMapper itemMapper;
+    @Autowired private QcScheduleMapper schedules;
     @Autowired private QcAttachmentMapper attachments;
     @Autowired private QcAnnualMaterialMapper annualMaterials;
     @Autowired private QcAnnualRecordVerdictMapper annualVerdicts;
@@ -62,14 +64,13 @@ public class QcSampleReviewService
         Long user=actor();
         Map<String,Object> filters=new HashMap<>();filters.put("reviewerId",user);
         List<Map<String,Object>> mine=sampling.selectReviewList(filters);
-        Map<String,Map<String,Object>> orgs=new LinkedHashMap<>(),items=new LinkedHashMap<>();
+        Map<String,Map<String,Object>> orgs=new LinkedHashMap<>();
         for(var row:mine)
         {
-            String org=String.valueOf(row.get("orgCode")),item=String.valueOf(row.get("itemCode"));
+            String org=String.valueOf(row.get("orgCode"));
             orgs.putIfAbsent(org,Map.of("orgCode",org,"orgName",Objects.toString(row.get("orgName"),"")));
-            items.putIfAbsent(item,Map.of("code",item,"name",Objects.toString(row.get("itemName"),"")));
         }
-        return Map.of("orgs",new ArrayList<>(orgs.values()),"items",new ArrayList<>(items.values()));
+        return Map.of("orgs", new ArrayList<>(orgs.values()), "items", itemMapper.selectEnabledItems());
     }
 
     private Map<String,Object> filters(Map<String,Object> input)
@@ -177,7 +178,13 @@ public class QcSampleReviewService
         boolean annual = "ANNUAL_COUNT".equals(workflow.getScoringMode());
         data.put("annual",annual);
         data.put("annualPhase",workflow.getAssessmentPhase());
-        data.put("periodLabel",QcPeriodLabels.label(task.getPeriodKey()));
+        var metadata = schedules.selectTaskMetadata(Map.of("taskIds", List.of(task.getTaskId())));
+        String period = QcPeriodLabels.label(task.getPeriodKey());
+        if (!metadata.isEmpty()) {
+            var snapshot = JSON.parseObject(String.valueOf(metadata.get(0).get("snapshotJson")));
+            if (snapshot.getString("packageName") != null) period += " · " + snapshot.getString("packageName");
+        }
+        data.put("periodLabel", period);
         data.put("historical",historical);data.put("scoreFrozen",scoreFrozen);
         if("MAIL".equals(workflow.getSourceKind()))data.put("mailReviewUrl","/qc/bf/review/"+review.getReviewTaskId()+"/freeze/"+frozen.getFreezeId());
         if("EVENT".equals(workflow.getSourceKind()))data.put("sourceRecords",sjxh.material(task.getTaskId(),review.getReviewTaskId()));
@@ -198,6 +205,7 @@ public class QcSampleReviewService
         {
             String recordRule=JSON.parseObject(frozen.getRuleSnapshotJson()).getJSONObject("recordRule").toJSONString();
             data.put("recordRuleJson",recordRule);
+            data.put("fixedAccountCaseReview", "F_V3_2026_ZHLC2".equals(task.getFormId()));
             data.put("declarationSnapshot",JSON.parseObject(frozen.getRuleSnapshotJson()).getJSONObject("declarationSnapshot"));
             List<Map<String,Object>> recordViews=new ArrayList<>();
             for (var raw : annualMaterials.selectSnapshotRecords(frozen.getFreezeId()))
@@ -254,7 +262,7 @@ public class QcSampleReviewService
                 {
                     if (Objects.equals(attachment.getAttId(),attId) && Objects.equals(attachment.getTaskId(),workflow.getCollectionTaskId()))
                     {
-                        attachment.setFilePath(StringUtils.replaceOnce(attachment.getFilePath(),Constants.RESOURCE_PREFIX,RuoYiConfig.getProfile()));
+                        attachment.setFilePath(com.ruoyi.common.utils.file.QcPrivateFiles.resolve(attachment.getFilePath()));
                         return attachment;
                     }
                 }
@@ -264,7 +272,7 @@ public class QcSampleReviewService
         QcAttachment attachment=attachments.selectAttachmentsByBiz("submission",frozen.getFrozenSubId()).stream()
                 .filter(a->Objects.equals(a.getAttId(),attId) && Objects.equals(a.getTaskId(),frozen.getTaskId()))
                 .findFirst().orElseThrow(()->new UnauthorizedException("附件不属于获授权的冻结材料"));
-        attachment.setFilePath(StringUtils.replaceOnce(attachment.getFilePath(),Constants.RESOURCE_PREFIX,RuoYiConfig.getProfile()));
+        attachment.setFilePath(com.ruoyi.common.utils.file.QcPrivateFiles.resolve(attachment.getFilePath()));
         return attachment;
     }
 
@@ -302,6 +310,11 @@ public class QcSampleReviewService
         BigDecimal total="通过".equals(conclusion)?frozen.getInitialDeduct():deductAmount;
         String componentDetail=null;
         boolean components=com.ca.report.it.util.QcScoreComponents.isV3(frozen.getRuleSnapshotJson());
+        QcTask sourceTask = tasks.selectTaskById(frozen.getTaskId());
+        JSONObject submitted = JSON.parseObject(frozen.getValuesSnapshotJson());
+        if ("F_V3_2026_NBDB2".equals(sourceTask.getFormId()) && submitted != null
+                && Boolean.TRUE.equals(submitted.getBoolean("conducted")))
+            checkNbdbVerdict(conclusion, componentFacts);
         if(components)
         {
             if("通过".equals(conclusion))
@@ -355,7 +368,45 @@ public class QcSampleReviewService
         // The freeze and legacy annual score remain immutable. New annual aggregation consumes this effective total.
     }
 
+    private static void checkNbdbVerdict(String conclusion, JSONArray facts)
+    {
+        Set<Integer> seen = new HashSet<>();
+        if (!"扣分".equals(conclusion) || facts == null)
+            throw new ServiceException("请逐项核定内部审计报告的九项覆盖情况");
+        for (Object raw : facts)
+        {
+            var fact = (JSONObject) raw;
+            if (!"coverage".equals(fact.getString("componentId"))) continue;
+            String id = fact.getString("factCode");
+            BigDecimal points = fact.getBigDecimal("points");
+            if (id == null || !id.matches("coverage:[1-9]") || !seen.add(id.charAt(9) - '0')
+                    || points == null || !(points.signum() == 0 || points.compareTo(new BigDecimal("0.25")) == 0))
+                throw new ServiceException("内部审计覆盖裁定须逐项核定，每缺一项扣0.25分");
+        }
+        if (seen.size() != 9) throw new ServiceException("请完成内部审计报告九项覆盖裁定");
+    }
+
     /** New annual decisions address real record IDs; inherited material cannot be re-adjudicated here. */
+    private static void checkAccountCaseFacts(JSONArray facts)
+    {
+        Map<String, BigDecimal> maximum = Map.of(
+            "case_links", new BigDecimal("0.80"), "oral_changes", new BigDecimal("0.50"),
+            "missing_cases", BigDecimal.ZERO);
+        Set<String> seen = new HashSet<>();
+        if (facts == null || facts.size() != maximum.size()) throw new ServiceException("请逐条确认缺环和无OA口头变更");
+        for (Object raw : facts)
+        {
+            if (!(raw instanceof JSONObject fact)) throw new ServiceException("案例裁定格式无效");
+            String component = fact.getString("componentId");
+            BigDecimal points;
+            try { points = new BigDecimal(String.valueOf(fact.get("points"))); }
+            catch (NumberFormatException e) { throw new ServiceException("案例扣分格式无效"); }
+            if (component == null || !maximum.containsKey(component) || !seen.add(component)
+                || (points.signum() != 0 && points.compareTo(maximum.get(component)) != 0))
+                throw new ServiceException("缺环和无OA口头变更须分别按每例固定分值裁定");
+        }
+    }
+
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void decideAnnual(Long reviewTaskId,List<Map<String,Object>> recordDecisions,String comment,
                              String correctionReason,Long rowRevision,String requestKey)
@@ -417,6 +468,7 @@ public class QcSampleReviewService
         Set<Long> expected=new HashSet<>();List<Map<String,Object>> lines=new ArrayList<>();
         String annualRule=frozenRule.getJSONObject("recordRule").toJSONString();
         boolean componentAnnual=com.ca.report.it.util.QcScoreComponents.isV3(annualRule);
+        boolean fixedAccountCaseReview = "F_V3_2026_ZHLC2".equals(tasks.selectTaskById(frozen.getTaskId()).getFormId());
         var contributions=new ArrayList<com.ca.report.it.util.QcScoreComponents.Contribution>();
         BigDecimal quality=BigDecimal.ZERO;
         for(var snapshot:rows)
@@ -467,6 +519,7 @@ public class QcSampleReviewService
                 else
                 {
                     var facts=(JSONArray)decision.get("componentFacts");
+                    if (fixedAccountCaseReview) checkAccountCaseFacts(facts);
                     var calculated=com.ca.report.it.util.QcScoreComponents.normalizeDecision(recordRule,frozenFullScore,facts);
                     if(calculated.deductAmount().compareTo(amount)!=0)throw new ServiceException("记录总扣分与完整分项明细不一致");
                     componentDetail=calculated.detailJson();

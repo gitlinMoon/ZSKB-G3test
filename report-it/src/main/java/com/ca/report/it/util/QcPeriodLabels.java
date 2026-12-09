@@ -7,8 +7,13 @@ public final class QcPeriodLabels
     public static String label(String key)
     {
         if (key == null || key.isBlank()) { return "未设置"; }
-        if(key.matches("2026-N06-BF-M(?:[1-9]|10)"))return "2026年"+key.substring("2026-N06-BF-M".length())+"月备份";
-        if(key.matches("2026-N06-(?:SJXH|RB)-Q[1-4]"))return "2026年第"+key.substring(key.length()-1)+"次检查";
+        if(key.matches("2026-N06-BF-M(?:[1-9]|1[0-2])"))return "2026年"+key.substring("2026-N06-BF-M".length())+"月备份";
+        if(key.matches("2026-N06-RB-Q[1-4]"))return "2026年第"+key.substring(key.length()-1)+"季度例行报告";
+        if(key.matches("\\d{4}-SJXH-\\d{4}(?:0[1-9]|1[0-2])"))
+        {
+            String ym = key.substring(key.length() - 6);
+            return ym.substring(0, 4) + "年" + Integer.parseInt(ym.substring(4)) + "月销毁检查";
+        }
         if(key.matches("\\d{4}-ZGZL-[1-9][0-9]*"))return key.substring(0,4)+"年度整改任务";
         if (key.startsWith("2026-N05-")) { return ScheduleLabels.TASKS.getOrDefault(key, "2026年度检查批次"); }
         if (key.matches("2026-P[134]-Q[1-4]")) { return "2026年第"+key.substring(key.length()-1)+"季度"; }

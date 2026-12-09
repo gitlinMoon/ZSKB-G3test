@@ -3,8 +3,7 @@
 <body class="gray-bg"><main class="score-wrap"><section class="score-card"><h2 th:text="${data.year + '年度质控得分与进度'}"></h2>
 <p th:text="${data.notice}"></p><p class="score-muted">已确认得分只累计该事项全年要求均已完成、无未来必需批次且无待审的事项。未交、未到期、待审核分别显示进度，待审时仍保留冻结初判扣分。</p>
 <button class="btn btn-default" onclick="window.location.reload()">刷新当前结果</button>
-<a class="btn btn-default" th:href="@{/qc/score/legacy(year=${data.year})}">历史旧流程结果</a>
-<a class="btn btn-primary" th:href="@{/qc/score/progress/export(year=${data.year})}">导出当前授权机构</a>
+<a class="btn btn-primary" th:href="${selectedOrgId != null} ? @{/qc/score/progress/export(year=${data.year},orgId=${selectedOrgId})} : @{/qc/score/progress/export(year=${data.year})}">导出当前授权机构</a>
 <p class="score-muted" th:text="${'当前业务日期：' + data.businessDate}"></p></section>
 <p th:if="${#lists.isEmpty(data.orgs)}">暂无可查看的机构。</p>
 <section class="score-card" th:each="o:${data.orgs}"><h3 th:text="${o.orgCode + ' · ' + o.orgName}"></h3><p th:text="${o.status}"></p>

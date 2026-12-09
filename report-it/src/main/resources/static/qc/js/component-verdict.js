@@ -113,7 +113,7 @@
         scorePolicy.components.forEach(function (component) {
             var box = $('<div>').addClass('sample-field'), amount = componentAmount(effective, component);
             $('<label>').text((component.label || component.id) + '（分项上限 ' + decimal(cents(component.cap)) + ' 分）').appendTo(box);
-            if (editable) {
+            if (editable && (!options.excludedComponents || !options.excludedComponents.includes(component.id))) {
                 var input = $('<input>').attr({type: 'number', min: 0, max: component.cap, step: '0.01'}).addClass('form-control').val(decimal(amount));
                 var reason = $('<textarea>').attr({rows: 2, maxlength: 1000}).addClass('form-control').val(reasons(effective, component));
                 var entry = {component: component, input: input, reason: reason};
@@ -126,7 +126,12 @@
                     $('<p>').addClass('sample-note').text('请按冻结材料核验真实数量；扣分按报送比例自动计算，不能直接改扣分。').appendTo(box);
                     input.prop('readOnly', true);entry.numerator.on('input change', update);entry.denominator.on('input change', update);
                 } else $('<p>').addClass('sample-note').text('本分项本轮最终扣分；包括已认可初判及人工核验结果，不再额外叠加初判。').appendTo(box);
-                box.append(input);$('<label>').text('本分项裁定原因（无扣分也请说明）').appendTo(box);box.append(reason);
+                var row = $('<div>').addClass('deduction-fields').appendTo(box);
+                $('<div>').append($('<label>').text('扣分'), input).appendTo(row);
+                $('<div>').append($('<label>').text('对应理由'), reason).appendTo(row);
+                entry.initialState = [input, reason, entry.numerator, entry.denominator].map(function(field) {
+                    return field ? field.val() : null;
+                });
                 entries.push(entry);
                 input.on('input change', update);
             } else {
@@ -145,11 +150,16 @@
             var sum = 0;
             if (!editable) {
                 scorePolicy.components.forEach(function (component) { sum += componentAmount(effective, component); });
-            } else entries.forEach(function (entry) {
-                var value = finalAmount(entry), cap = cents(entry.component.cap);
-                if (validate && value > cap) throw new Error((entry.component.label || entry.component.id) + '扣分不能超过分项上限');
-                sum += Math.min(value, cap);
-            });
+            } else {
+                entries.forEach(function (entry) {
+                    var value = finalAmount(entry), cap = cents(entry.component.cap);
+                    if (validate && value > cap) throw new Error((entry.component.label || entry.component.id) + '扣分不能超过分项上限');
+                    sum += Math.min(value, cap);
+                });
+                if (typeof options.extraCents === 'function') {
+                    sum += Math.max(0, Number(options.extraCents()) || 0);
+                }
+            }
             return Math.min(sum, cents(scorePolicy.itemCap));
         }
         function finalAmount(entry) {
@@ -163,11 +173,20 @@
         }
         update();
         return {
+            refresh: update,
+            changed: function () {
+                return entries.some(function(entry) {
+                    return [entry.input, entry.reason, entry.numerator, entry.denominator].some(function(field, index) {
+                        return field && field.val() !== entry.initialState[index];
+                    });
+                });
+            },
             collect: function () {
                 if (!editable) throw new Error('继承或历史分项仅供查看');
                 var finalTotal = total(true), facts = [];
                 entries.forEach(function (entry) {
                     var explanation = entry.reason.val().trim();
+                    if (!explanation && finalAmount(entry) === 0) explanation = '本项无扣分';
                     if (!explanation) throw new Error('请填写' + (entry.component.label || entry.component.id) + '的裁定原因');
                     var fact = {componentId: entry.component.id, ruleId: 'manual:' + entry.component.id, factCode: 'manual:' + entry.component.id,
                         points: finalAmount(entry) / 100, reason: explanation};

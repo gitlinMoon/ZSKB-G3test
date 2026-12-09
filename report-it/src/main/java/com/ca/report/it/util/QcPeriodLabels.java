@@ -9,6 +9,13 @@ public final class QcPeriodLabels
         if (key == null || key.isBlank()) { return "未设置"; }
         if(key.matches("2026-N06-BF-M(?:[1-9]|1[0-2])"))return "2026年"+key.substring("2026-N06-BF-M".length())+"月备份";
         if(key.matches("2026-N06-RB-Q[1-4]"))return "2026年第"+key.substring(key.length()-1)+"季度例行报告";
+        if(key.matches("\\d{4}-SJXH-\\d{4}(?:0[1-9]|1[0-2])-E[1-9][0-9]*"))
+        {
+            int idx = key.indexOf("-SJXH-") + 6;
+            String ym = key.substring(idx, idx + 6);
+            String eventNo = key.substring(key.lastIndexOf("-E") + 2);
+            return ym.substring(0, 4) + "年" + Integer.parseInt(ym.substring(4)) + "月销毁事件#" + eventNo;
+        }
         if(key.matches("\\d{4}-SJXH-\\d{4}(?:0[1-9]|1[0-2])"))
         {
             String ym = key.substring(key.length() - 6);

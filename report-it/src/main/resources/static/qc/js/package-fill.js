@@ -16,7 +16,12 @@
         element('packageMeta').textContent=[data.periodLabel||batch.periodLabel||batch.periodKey||'',data.assigneeName?'填写人：'+data.assigneeName:'',batch.normalDueDate?'正常截止：'+date(batch.normalDueDate):'',batch.finalEndAt?'最终提交：'+date(new Date(new Date(batch.finalEndAt).getTime()-1)):''].filter(Boolean).join('　');
         if(data.submitUnavailableReason){element('packageUnavailable').textContent=data.submitUnavailableReason;element('packageUnavailable').style.display='';}
         data.members.forEach(function(member){var task=member.task||{},taskId=Number(task.taskId);if(ids.has(taskId))throw new Error('合并事项重复，请刷新页面');ids.add(taskId);
-            var card=text('section','');card.className='package-card package-member';card.appendChild(text('h3',(member.taskInfo||{}).itemName||task.itemName||'填报事项'));
+            var card=text('section','');card.className='package-card package-member';
+            var itemCode=(member.taskInfo||{}).itemCode||task.itemCode||'';
+            var h3=text('h3',(member.taskInfo||{}).itemName||task.itemName||'填报事项');
+            var hint=itemCode==='ZCMX'?'缺1类扣0.5分；无核对记录扣1分':itemCode==='AQSB'?'缺更新或留痕各扣0.5分':'';
+            if(hint){var sm=text('small',' '+hint);sm.style.color='#8496A8';sm.style.fontWeight='400';sm.style.fontSize='12px';sm.style.marginLeft='8px';h3.appendChild(sm);}
+            card.appendChild(h3);
             var state=member.submission?'当前第'+member.submission.versionNo+'轮，'+member.submission.status:'尚未提交';var status=text('p',state+'；各轮材料分别保留。');status.className='package-meta';card.appendChild(status);
             var body=text('div','');card.appendChild(body);element('packageMembers').appendChild(card);
             var editor=window.QcPackageFields.create(body,member,data.canSubmit!==true);editors.push({member:member,editor:editor});

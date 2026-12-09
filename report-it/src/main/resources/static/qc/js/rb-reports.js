@@ -2,7 +2,8 @@
     'use strict';
     var data=root.rbReportData;if(!data)return;
     var editable=data.editable===true,calendar=data.calendar,values=data.values||{},rows=[],majorFiles=[],pending=0,busy=false,lastPayload=null,requestKey=data.requestKey;
-    var doc=root.document,nodes={};['reports','calendar-summary','progress','add','major-expected','major-closed','major-files','major-upload','note','message','upload-status','submit'].forEach(function(id){nodes[id]=doc.getElementById('rb-'+id);});
+    var doc=root.document,nodes={};['reports','calendar-summary','progress','add','major-expected','major-closed','major-req','major-files','major-upload','note','message','upload-status','submit'].forEach(function(id){nodes[id]=doc.getElementById('rb-'+id);});
+    function syncMajorRequirement(){var exp=Number(nodes['major-expected'].value);if(nodes['major-req'])nodes['major-req'].style.display=(exp>0)?'':'none';if(nodes['major-closed']&&Number.isFinite(exp)&&exp>=0)nodes['major-closed'].max=String(Math.floor(exp));}
     var attachmentMap={};(data.attachments||[]).forEach(function(att){var id=Number(att.attId);if(validId(id))attachmentMap[id]={id:id,name:String(att.fileName||'证明材料')};});
     function validId(id){return Number.isSafeInteger(id)&&id>0;}
     function text(tag,value){var element=doc.createElement(tag);element.textContent=String(value==null?'':value);return element;}
@@ -31,7 +32,7 @@
     function integer(input,label){var value=String(input.value).trim();if(!/^\d+$/.test(value)||!Number.isSafeInteger(Number(value))||Number(value)>2147483647)throw new Error(label+'须为有效非负整数');return Number(value);}
     function collect(){if(!editable)throw new Error('当前材料只读');if(pending)throw new Error('附件正在上传，请等待完成');var keys={},ids={},reports=[],proof=[];
         rows.forEach(function(row){if(!available(row.type).some(function(period){return period.periodEnd===row.periodEnd;}))throw new Error('请选择本季已结束的报告类型和所属期');var key=row.type+':'+row.periodEnd;if(keys[key])throw new Error('同一周报或月报期间只能登记一件');keys[key]=true;if(!row.files.length)throw new Error('每件报告至少上传一份证明材料');var own=[];row.files.forEach(function(file){if(!validId(file.id)||ids[file.id])throw new Error('同一附件不能重复用于不同报告期');ids[file.id]=true;own.push(file.id);proof.push(file.id);});reports.push([row.type,row.periodEnd,own.sort(function(a,b){return a-b;}).join(',')]);});
-        var expected=integer(nodes['major-expected'],'实际应闭环数'),closed=integer(nodes['major-closed'],'已闭环数');if(closed>expected)throw new Error('已闭环数不能大于实际应闭环数');var major=[];majorFiles.forEach(function(file){if(!validId(file.id)||ids[file.id])throw new Error('报告和重大问题证明不能重复引用同一附件');ids[file.id]=true;major.push(file.id);});
+        var expected=integer(nodes['major-expected'],'实际应闭环数'),closed=integer(nodes['major-closed'],'已闭环数');if(closed>expected)throw new Error('已闭环数不能大于实际应闭环数');if(expected>0&&!majorFiles.length)throw new Error('实际应闭环数大于0时，必须上传重大问题闭环证明材料');var major=[];majorFiles.forEach(function(file){if(!validId(file.id)||ids[file.id])throw new Error('报告和重大问题证明不能重复引用同一附件');ids[file.id]=true;major.push(file.id);});
         return {reports:reports,report_files:proof.sort(function(a,b){return a-b;}),major_expected:expected,major_closed:closed,major:major.sort(function(a,b){return a-b;}),material_note:String(nodes.note.value||'')};
     }
     function submit(){if(!editable||busy)return;var payload;try{payload=JSON.stringify(collect());}catch(failure){error(failure.message);return;}if(lastPayload!==null&&lastPayload!==payload)requestKey=uniqueKey();lastPayload=payload;busy=true;error('');render();
@@ -40,6 +41,7 @@
     try{(values.reports||[]).forEach(function(row){rows.push({type:String(row[0]||''),periodEnd:String(row[1]||''),files:filesFor(row[2])});});majorFiles=(values.major||[]).map(function(id){id=Number(id);return attachmentMap[id]||{id:id,name:'证明材料暂不可用'};});}catch(failure){editable=false;error(failure.message);}
     nodes['major-expected'].value=values.major_expected==null?'0':String(values.major_expected);nodes['major-closed'].value=values.major_closed==null?'0':String(values.major_closed);nodes.note.value=values.material_note||'';
     nodes['calendar-summary'].textContent=calendar.year+'年第'+calendar.quarter+'季：'+calendar.from+'—'+calendar.through+'；周报 '+calendar.weeklyReports+' 件，月报 '+calendar.monthlyReports+' 件，共 '+calendar.expectedReports+' 件。周报以周日归属，月报以完整自然月月末归属。';
-    if(editable){if(nodes.add)nodes.add.addEventListener('click',function(){if(busy||pending||rows.length>=calendar.expectedReports)return;rows.push({type:'',periodEnd:'',files:[]});render();});if(nodes['major-upload'])nodes['major-upload'].addEventListener('change',function(){upload(this,'major',majorFiles,render);});if(nodes.submit)nodes.submit.addEventListener('click',submit);}
+    if(editable){if(nodes.add)nodes.add.addEventListener('click',function(){if(busy||pending||rows.length>=calendar.expectedReports)return;rows.push({type:'',periodEnd:'',files:[]});render();});if(nodes['major-upload'])nodes['major-upload'].addEventListener('change',function(){upload(this,'major',majorFiles,render);});if(nodes.submit)nodes.submit.addEventListener('click',submit);if(nodes['major-expected'])nodes['major-expected'].addEventListener('input',syncMajorRequirement);if(nodes['major-expected'])nodes['major-expected'].addEventListener('change',syncMajorRequirement);}
+    syncMajorRequirement();
     root.QcRbReports={collect:collect};render();
 })(window);

@@ -267,22 +267,23 @@
           {
             "key": "hr_notice_at",
             "label": "HR通知时间",
-            "type": "text",
+            "type": "datetime",
             "required": true,
-            "tip": "请按yyyy-MM-dd HH:mm填写真实时间，供抽验核对。"
+            "tip": "请选择HR通知日期与时间，供抽验核对。"
           },
           {
             "key": "it_completed_at",
             "label": "IT实际完成时间",
-            "type": "text",
+            "type": "datetime",
             "required": false,
-            "tip": "请按yyyy-MM-dd HH:mm填写；尚未完成可留空并说明。"
+            "tip": "请选择IT实际完成日期与时间；尚未完成可留空并说明。"
           },
           {
             "key": "lzd_hr",
             "label": "本例HR通知及处理时间证明",
             "type": "file",
-            "required": true
+            "required": false,
+            "tip": "已建立HR联动机制时必传；若选「否」允许不提交证明附件。"
           },
           {
             "key": "hr_linkage",
@@ -381,7 +382,7 @@
             "key": "tqsc_list",
             "label": "特权账号季度审查清单（表5）",
             "type": "file",
-            "required": false
+            "required": true
           },
           {
             "key": "tqsc_abn",
@@ -576,13 +577,13 @@
             "key": "bgbd_list",
             "label": "变更清单",
             "type": "file",
-            "required": false
+            "required": true
           },
           {
             "key": "bgbd_rec",
             "label": "抽查记录",
             "type": "file",
-            "required": false
+            "required": true
           },
           {
             "key": "material_note",
@@ -685,7 +686,7 @@
             "key": "bfyx_rec",
             "label": "检查记录",
             "type": "file",
-            "required": false
+            "required": true
           },
           {
             "key": "material_note",
@@ -822,7 +823,7 @@
             "key": "review",
             "label": "月度数据修改日志复核记录",
             "type": "file",
-            "required": false
+            "required": true
           },
           {
             "key": "samples",
@@ -835,7 +836,7 @@
             "key": "screen_days",
             "label": "录屏留存天数",
             "type": "number",
-            "required": false,
+            "required": true,
             "tip": "应≥180天"
           },
           {
@@ -1210,7 +1211,7 @@
             "key": "rec",
             "label": "销毁记录（表4）",
             "type": "file",
-            "required": false
+            "required": true
           },
           {
             "key": "material_note",
@@ -1695,18 +1696,6 @@
         "validationProfile": "V3",
         "fields": [
           {
-            "key": "jf_temp",
-            "label": "温湿度记录表照片",
-            "type": "photo",
-            "required": false
-          },
-          {
-            "key": "jf_full",
-            "label": "机房全景照片（含消防区域）",
-            "type": "photo",
-            "required": false
-          },
-          {
             "key": "fire_valid",
             "label": "消防设施是否有效",
             "type": "boolean",
@@ -1716,6 +1705,18 @@
             "key": "tidy",
             "label": "机房环境是否整洁",
             "type": "boolean",
+            "required": true
+          },
+          {
+            "key": "jf_temp",
+            "label": "温湿度记录表照片",
+            "type": "photo",
+            "required": true
+          },
+          {
+            "key": "jf_full",
+            "label": "机房全景照片（含消防区域）",
+            "type": "photo",
             "required": true
           },
           {
@@ -1749,13 +1750,13 @@
             "key": "cj_register",
             "label": "出入登记册照片（近3个月）",
             "type": "photo",
-            "required": false
+            "required": true
           },
           {
             "key": "cj_patrol",
             "label": "巡检记录表照片（近3个月）",
             "type": "photo",
-            "required": false
+            "required": true
           },
           {
             "key": "material_note",
@@ -1788,7 +1789,7 @@
             "key": "fw_records",
             "label": "服务器运维记录照片（近3个月）",
             "type": "photo",
-            "required": false
+            "required": true
           },
           {
             "key": "material_note",
@@ -1907,7 +1908,7 @@
             "key": "sheet",
             "label": "预算执行表",
             "type": "file",
-            "required": false
+            "required": true
           },
           {
             "key": "has_progress",

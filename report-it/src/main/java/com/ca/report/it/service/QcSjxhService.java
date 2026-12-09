@@ -37,6 +37,7 @@ public class QcSjxhService {
  @Autowired private QcYearService years;
  @Autowired private QcRuleCatalogService catalog;
  @Autowired @org.springframework.context.annotation.Lazy private QcWorkflowService workflowService;
+ @Autowired @org.springframework.context.annotation.Lazy private QcCorrectiveService corrective;
  @Autowired(required=false) private Clock clock=Clock.systemUTC();
  private static final ZoneId ZONE=QcWorkflowWindow.BUSINESS_ZONE;
 
@@ -63,25 +64,43 @@ public class QcSjxhService {
  public static int assessmentYear(LocalDate submittedOn){return submittedOn.isAfter(LocalDate.of(submittedOn.getYear(),11,10))?submittedOn.getYear()+1:submittedOn.getYear();}
  private Instant accepted(){return clock.instant().truncatedTo(ChronoUnit.SECONDS);}
 
- /** Called only after a real first SUBMIT exists, under the year fence and organization gate. */
- private Long bindMonth(Long orgId,Long eventId,Instant firstSubmitted,QcTask virtualTask) {
+ /** Called on every real SJXH upload: creates 1 independent task, immediately freezes with 0.00 initial deduct, and joins the month-end 60% sampling batch. */
+ private Long bindEventAndFreezeImmediately(Long orgId,Long eventId,Long versionId,JSONObject values,Instant firstSubmitted,QcTask virtualTask) {
   LocalDate submittedOn=firstSubmitted.atZone(ZONE).toLocalDate();int year=assessmentYear(submittedOn);String businessMonth=YearMonth.from(submittedOn).toString();
-  var month=mapper.month(year,orgId,businessMonth);
-  if(month!=null){checkMonthWrite(month);if(!firstSubmitted.isBefore(instant(month.get("finalEndAt"))))throw invalid("该月检查已收口，请刷新后重新提交");mapper.insertMonthEvent(Map.of("eventId",eventId,"taskId",n(month.get("taskId")),"firstSubmittedAt",Date.from(firstSubmitted)));return n(month.get("taskId"));}
   LocalDate opening=YearMonth.from(submittedOn).atDay(1),due=YearMonth.from(submittedOn).atEndOfMonth();
   if(submittedOn.getMonthValue()==11){if(submittedOn.getDayOfMonth()<=10)due=LocalDate.of(year,11,10);else opening=LocalDate.of(year-1,11,11);}
-  var task=new QcTask();task.setOrgId(orgId);task.setItemId(virtualTask.getItemId());task.setFormId(catalog.form("SJXH").getString("formId"));task.setPeriodKey(year+"-SJXH-"+businessMonth.replace("-",""));
-  task.setBatch("主动上报月度检查");task.setStatus("待填报");var institution=orgs.selectOrgById(orgId);Long assigned=virtualTask.getAssigneeId();
+  var task=new QcTask();task.setOrgId(orgId);task.setItemId(virtualTask.getItemId());task.setFormId(catalog.form("SJXH").getString("formId"));task.setPeriodKey(year+"-SJXH-"+businessMonth.replace("-","")+"-E"+eventId);
+  task.setBatch("实时销毁事件");task.setStatus("待填报");var institution=orgs.selectOrgById(orgId);Long assigned=virtualTask.getAssigneeId();
   if(assigned!=null && institution.getDeptId()!=null && assignments.selectUsersByDept(institution.getDeptId()).stream().anyMatch(u->assigned.equals(n(u.get("user_id")))))task.setAssigneeId(assigned);
   task.setDueDate(Date.from(due.atStartOfDay(ZONE).toInstant()));task.setRemindAt(Date.from(firstSubmitted));
-  if(tasks.insertScheduledTask(task)!=1)throw invalid("当月检查任务创建失败");Long taskId=task.getTaskId();
+  if(tasks.insertScheduledTask(task)!=1)throw invalid("销毁事件任务创建失败");Long taskId=task.getTaskId();
   Instant finalEnd=due.plusDays(1).atStartOfDay(ZONE).toInstant();
   var registered=new LinkedHashMap<String,Object>();registered.put("taskId",taskId);registered.put("assessmentYear",year);registered.put("orgId",orgId);registered.put("submissionMonth",businessMonth);
   registered.put("openingDate",java.sql.Date.valueOf(opening));registered.put("normalDueDate",java.sql.Date.valueOf(due));registered.put("finalEndAt",Date.from(finalEnd));registered.put("createdAt",Date.from(firstSubmitted));
-  if(mapper.insertMonth(registered)!=1 || mapper.insertMonthEvent(Map.of("eventId",eventId,"taskId",taskId,"firstSubmittedAt",Date.from(firstSubmitted)))!=1)throw invalid("当月事件关联失败");
+  if(mapper.insertMonth(registered)!=1 || mapper.insertMonthEvent(Map.of("eventId",eventId,"taskId",taskId,"firstSubmittedAt",Date.from(firstSubmitted)))!=1)throw invalid("销毁事件任务关联失败");
   var window=new QcWorkflowTask();window.setTaskId(taskId);window.setAssessmentYear(year);window.setOpeningDate(Date.from(opening.atStartOfDay(ZONE).toInstant()));window.setNormalDueDate(task.getDueDate());window.setLateEnabled(false);window.setGraceDays(0);
   window.setSourceKind("EVENT");window.setSourceId(taskId);window.setScoringMode("BATCH");window.setAssessmentPhase("BATCH");window.setPolicyVersion("V2");window.setFullScoreSnapshot(BigDecimal.ONE);window.setInitialRuleJson(catalog.rule("SJXH","MONTHLY_LINK"));
-  workflowService.registerMonthlyEvent(window);registerCheck(taskId,opening,due);return taskId;
+  workflowService.registerMonthlyEvent(window);registerCheck(taskId,opening,due);
+
+  // Immediately freeze this independent event task with 0.00 initial deduct; reviewer verifies timeliness & record quality if sampled at month-end.
+  var initial=QcInitialScoring.evaluate(window.getInitialRuleJson(),BigDecimal.ONE,values,true);
+  mapper.insertSnapshot(Map.of("taskId",taskId,"eventId",eventId,"versionId",versionId,"initialDetailJson",initial.detailJson()));
+  var entry=JSONObject.of("eventId",eventId,"versionId",versionId,"values",values,"timelinessAssumedAtInitial",true,"firstSubmittedAt",firstSubmitted.atZone(ZONE).toOffsetDateTime().toString());
+  var summary=JSONObject.of("event_count",1,"events",JSONArray.of(entry));
+  var sub=new QcSubmission();sub.setTaskId(taskId);sub.setVersionNo(1);sub.setRequestKey(UUID.nameUUIDFromBytes(("sjxh-event:"+taskId+":"+eventId).getBytes(StandardCharsets.UTF_8)).toString());sub.setRequestHash(hash(summary.toJSONString()));sub.setFormVersion(3);
+  sub.setFormSnapshotJson("{\"validationProfile\":\"V3\",\"fields\":[{\"key\":\"event_count\",\"label\":\"本批已关联销毁事件数\",\"type\":\"number\",\"required\":false}]}");
+  sub.setRuleSnapshotJson(window.getInitialRuleJson());sub.setValuesJson(summary.toJSONString());sub.setStatus("已冻结");sub.setSubmitSource("system");sub.setSubmittedBy(ShiroUtils.getUserId());sub.setSubmittedTime(Date.from(firstSubmitted));
+  mapper.insertSystemSubmission(sub);
+  var prepared=new HashMap<String,Object>();prepared.put("taskId",taskId);prepared.put("subId",sub.getSubId());prepared.put("preparedAt",Date.from(firstSubmitted));
+  if(mapper.prepareCheck(prepared)!=1)throw invalid("销毁事件即刻归档失败");
+  var freeze=new QcTaskFreeze();freeze.setTaskId(taskId);freeze.setFrozenSubId(sub.getSubId());freeze.setFrozenAt(Date.from(firstSubmitted));
+  freeze.setFreezeReason("SUBMITTED");freeze.setFormSnapshotJson(sub.getFormSnapshotJson());freeze.setRuleSnapshotJson(window.getInitialRuleJson());
+  freeze.setValuesSnapshotJson(sub.getValuesJson());freeze.setInitialDeduct(initial.deductAmount());freeze.setInitialDetailJson(initial.detailJson());freeze.setProcessedAt(Date.from(firstSubmitted));
+  if(workflows.insertFreeze(freeze)!=1)throw invalid("销毁事件即刻冻结失败");
+  task.setStatus("已冻结");tasks.updateTaskStatus(task);
+  years.beginSource(year,taskId,"FREEZE",freeze.getFreezeId());
+  if(years.sourceAutomationEnabled(year))corrective.processSource(year,taskId,"FREEZE",freeze.getFreezeId());
+  return taskId;
  }
 
  public Map<String,Object> data(Long orgId) {
@@ -120,37 +139,26 @@ public class QcSjxhService {
   checkMonthWrite(existingMonth);
   String hash=hash(JSONArray.of("SUBMIT",eventId,values).toJSONString());var prior=mapper.request(orgId,ShiroUtils.getUserId(),requestKey);
   if(prior!=null)return replayAuthorized(prior,hash);
-  Map<String,Object> event=eventId==null?null:mapper.lockEvent(eventId);
-  if(eventId!=null) {
-   if(event==null || !Objects.equals(orgId,n(event.get("orgId"))))throw invalid("事件不属于当前机构");revision(expectedRevision,event.get("rowRevision"));
-   if(locked(event))throw invalid("本事件材料已到检查截止或被归档，不能撤回或替换；可以新增真实事件");
-   if(!day(event.get("occurredOn")).equals(occurred))throw invalid("已有事件不能改为另一日期；未归档误录请撤回后重新登记");
-  }else if(expectedRevision!=null)throw invalid("新增事件不应指定旧版本");
-  boolean late=event!=null && truth(event.get("lateAfterArchive"));
-  var ids=attachmentIds(values);for(long id:ids) {
+  if(eventId!=null)throw invalid("销毁事件上传后已即刻冻结，不可修改或撤回；如有新事件请新增上报");
+  var ids=attachmentIds(values);
+  if(ids.isEmpty())throw invalid("必须上传销毁记录（表4）证明材料");
+  for(long id:ids) {
    var file=mapper.lockAttachment(id);if(file==null || !orgId.equals(n(file.get("orgId"))))throw invalid("销毁证明附件不存在或不属于本机构");
-   if(mapper.countAttachmentOtherEvent(id,eventId==null?-1L:eventId)>0)throw invalid("证明附件已属于另一事件，不能重复作为新事件");
-   if(!ShiroUtils.getUserId().equals(n(file.get("uploadedBy"))) && !(eventId!=null && mapper.attachments(n(event.get("latestVersionId"))).stream().anyMatch(a->id==n(a.get("attachmentId")))))throw invalid("不能提交他人尚未关联本事件的附件");
+   if(mapper.countAttachmentOtherEvent(id,-1L)>0)throw invalid("证明附件已属于另一事件，不能重复作为新事件");
+   if(!ShiroUtils.getUserId().equals(n(file.get("uploadedBy"))))throw invalid("不能提交他人尚未关联本事件的附件");
   }
   Instant time=accepted();
-  if(event==null && !YearMonth.from(time.atZone(ZONE)).equals(YearMonth.from(proposed.atZone(ZONE))))throw invalid("已跨月份，请刷新后重新提交");
-  if(event==null && assessmentYear(time.atZone(ZONE).toLocalDate())!=targetYear)throw invalid("已跨年度收口，请刷新后重新提交");
-  if(event!=null && locked(event,time))throw invalid("本事件已到检查截止，不能修改原期材料");
-  if(event==null) {
-   checkMonthWrite(mapper.month(targetYear,orgId,YearMonth.from(time.atZone(ZONE)).toString()));
-   // An older actual occurrence is still a genuine current submission, not an expired task.
-   late=false;
-   event=new LinkedHashMap<>();event.put("orgId",orgId);event.put("occurredOn",java.sql.Date.valueOf(occurred));event.put("createdBy",ShiroUtils.getUserId());event.put("lateAfterArchive",late);
-   if(mapper.insertEvent(event)!=1)throw invalid("销毁事件保存失败");eventId=n(event.get("eventId"));event.put("rowRevision",-1L);
-  }
-  var version=new LinkedHashMap<String,Object>();version.put("eventId",eventId);version.put("rowRevision",nSigned(event.get("rowRevision"))+1);version.put("action","SUBMIT");version.put("valuesJson",values.toJSONString());version.put("formJson",catalog.form("SJXH").getJSONObject("formJson").toJSONString());version.put("acceptedAt",Date.from(time));version.put("actor",ShiroUtils.getUserId());
+  if(!YearMonth.from(time.atZone(ZONE)).equals(YearMonth.from(proposed.atZone(ZONE))))throw invalid("已跨月份，请刷新后重新提交");
+  if(assessmentYear(time.atZone(ZONE).toLocalDate())!=targetYear)throw invalid("已跨年度收口，请刷新后重新提交");
+  boolean late=false;
+  Map<String,Object> event=new LinkedHashMap<>();event.put("orgId",orgId);event.put("occurredOn",java.sql.Date.valueOf(occurred));event.put("createdBy",ShiroUtils.getUserId());event.put("lateAfterArchive",late);
+  if(mapper.insertEvent(event)!=1)throw invalid("销毁事件保存失败");eventId=n(event.get("eventId"));event.put("rowRevision",-1L);
+  var version=new LinkedHashMap<String,Object>();version.put("eventId",eventId);version.put("rowRevision",0L);version.put("action","SUBMIT");version.put("valuesJson",values.toJSONString());version.put("formJson",catalog.form("SJXH").getJSONObject("formJson").toJSONString());version.put("acceptedAt",Date.from(time));version.put("actor",ShiroUtils.getUserId());
   if(mapper.insertVersion(version)!=1)throw invalid("事件版本保存失败");version.put("withdrawn",false);if(mapper.updateEvent(version)!=1)throw invalid("事件版本更新失败");
   for(long id:ids)mapper.insertVersionAttachment(n(version.get("versionId")),id);
-  Long monthlyTask=event!=null && existingMonth!=null?n(existingMonth.get("taskId")):null;
-  if(existingMonth==null && nSigned(version.get("rowRevision"))==0)monthlyTask=bindMonth(orgId,eventId,time,task);
-  refreshMonthlyStatus(monthlyTask);
+  Long eventTaskId=bindEventAndFreezeImmediately(orgId,eventId,n(version.get("versionId")),values,time,task);
   var result=new LinkedHashMap<String,Object>();result.put("eventId",eventId);result.put("versionId",version.get("versionId"));result.put("rowRevision",version.get("rowRevision"));result.put("lateAfterArchive",late);result.put("replayed",false);
-  result.put("monthlyTaskId",monthlyTask);
+  result.put("monthlyTaskId",eventTaskId);result.put("frozen",true);
   receipt(orgId,requestKey,hash,result);return result;
  }
 
@@ -175,7 +183,9 @@ public class QcSjxhService {
   if(task==null || w==null || !"SJXH".equals(items.selectItemById(task.getItemId()).getCode()) || !"EVENT".equals(w.getSourceKind()) || !"BATCH".equals(w.getScoringMode()) || from==null || through==null || from.isAfter(through))throw invalid("销毁检查批次配置无效");
   gate(task.getOrgId());var existing=mapper.check(taskId);
   if(existing!=null){if(!from.equals(day(existing.get("coverageStart"))) || !through.equals(day(existing.get("coverageEnd"))) || !instant(existing.get("finalEndAt")).equals(w.getFinalEndAt().toInstant()))throw invalid("销毁检查已存在不同窗口");return;}
-  for(var check:mapper.checks(task.getOrgId()))if(!through.isBefore(day(check.get("coverageStart"))) && !from.isAfter(day(check.get("coverageEnd"))))throw invalid("销毁检查材料范围重叠，不能重复计分");
+  if(mapper.monthForTask(taskId)==null){
+   for(var check:mapper.checks(task.getOrgId()))if(!through.isBefore(day(check.get("coverageStart"))) && !from.isAfter(day(check.get("coverageEnd"))))throw invalid("销毁检查材料范围重叠，不能重复计分");
+  }
   var row=new LinkedHashMap<String,Object>();row.put("taskId",taskId);row.put("orgId",task.getOrgId());row.put("coverageStart",java.sql.Date.valueOf(from));row.put("coverageEnd",java.sql.Date.valueOf(through));row.put("finalEndAt",w.getFinalEndAt());row.put("recordRuleJson",catalog.rule("SJXH","REALTIME_EVENT"));row.put("linkRuleJson",w.getInitialRuleJson());mapper.insertCheck(row);
  }
 

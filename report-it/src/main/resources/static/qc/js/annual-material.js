@@ -46,8 +46,14 @@
         });
     }
     function tableRow(body,field,cells){
-        var row=$('<tr>');(field.columns||[]).forEach(function(c,i){$('<td>').append($('<input>').attr({type:field.column_types&&field.column_types[i]==='date'?'date':'text'}).addClass('form-control').val(cells[i]||'')).appendTo(row);});
+        var row=$('<tr>');(field.columns||[]).forEach(function(c,i){var inp=$('<input>').attr({type:field.column_types&&field.column_types[i]==='date'?'date':'text'}).addClass('form-control').val(cells[i]||'');if(inp.attr('type')==='date'&&data.businessDate)inp.attr('max',data.businessDate);$('<td>').append(inp).appendTo(row);});
         $('<td>').append($('<button>').attr({type:'button'}).addClass('btn btn-link').text('删除').on('click',function(){row.remove();})).appendTo(row);body.append(row);
+    }
+    function syncAnnualConditionalStars(){
+        var lzdStar=$('#annualFields [data-req-star="lzd_hr"]');
+        if(!lzdStar.length)return;
+        var linkageVal=$('#annualFields [data-field-key="hr_linkage"] [data-value]').val();
+        lzdStar.toggle(linkageVal!=='false');
     }
     function edit(record){
         if(!data.canWrite||saving||pending)return;
@@ -56,11 +62,15 @@
         (record&&record.attachments||[]).forEach(function(a){if(!files[a.fieldKey])files[a.fieldKey]=[];files[a.fieldKey].push(a);});
         $('#annualEditorTitle').text(record?'编辑本条未定档记录':'新增一条真实业务记录');
         (schema.fields||[]).forEach(function(field){
-            var group=$('<div>').addClass('annual-field').data('field',field),value=values[field.key];
-            $('<label>').text((field.label||field.key)+(field.required?' *':'')).appendTo(group);
+            var group=$('<div>').addClass('annual-field').attr('data-field-key',field.key).data('field',field),value=values[field.key];
+            var lbl=$('<label>').text(field.label||field.key);
+            var star=$('<span>').addClass('text-danger').attr('data-req-star',field.key).css('margin-left','3px').text('*');
+            if(!field.required)star.hide();
+            lbl.append(star).appendTo(group);
             var control;
             if(field.type==='boolean'){
                 control=$('<select>').append($('<option>').val('').text('请选择')).append($('<option>').val('true').text('是')).append($('<option>').val('false').text('否')).val(value==null?'':String(value));
+                if(field.key==='hr_linkage')control.on('change',syncAnnualConditionalStars);
             }else if(field.type==='select'){
                 control=$('<select>').append($('<option>').val('').text('请选择'));
                 (field.options||[]).forEach(function(o){var v=typeof o==='object'?o.value:o;control.append($('<option>').val(v).text(typeof o==='object'?o.label:o));});control.val(value==null?'':value);
@@ -81,11 +91,19 @@
                 (Array.isArray(value)&&value.length?value:[[]]).forEach(function(cells){tableRow(body,field,cells);});
                 group.append($('<div>').addClass('annual-table').append(table));
                 group.append($('<button>').attr({type:'button'}).addClass('btn btn-link').text('增加一行').on('click',function(){tableRow(body,field,[]);}));control=null;
-            }else control=$('<input>').attr({type:['number','date'].includes(field.type)?field.type:'text'}).val(value==null?'':value);
+            }else if(field.type==='datetime'){
+                var dtVal=value==null?'':String(value).trim().replace(' ','T').slice(0,16);
+                control=$('<input>').attr({type:'datetime-local'}).val(dtVal);
+                if(data.businessDate)control.attr('max',data.businessDate+'T23:59');
+            }else{
+                control=$('<input>').attr({type:['number','date'].includes(field.type)?field.type:'text'}).val(value==null?'':value);
+                if(field.type==='date'&&data.businessDate)control.attr('max',data.businessDate);
+            }
             if(control)group.append(control.addClass('form-control').attr('data-value','1'));
             if(field.tip)$('<p>').text(field.tip).appendTo(group);
             $('#annualFields').append(group);
         });
+        syncAnnualConditionalStars();
         var editor = $('#annualEditor').show();
         editor[0].scrollIntoView({block:'start'});
         editor.find('select,input:not([type=file]),textarea').first().trigger('focus');
@@ -95,10 +113,15 @@
         $('#annualFields>.annual-field').each(function(){var group=$(this),field=group.data('field'),value;
             if(field.type==='file'||field.type==='photo')value=(files[field.key]||[]).map(function(a){return a.attId;});
             else if(field.type==='table'){value=[];group.find('tbody tr').each(function(){var row=[];$(this).find('input').each(function(){row.push(this.value.trim());});if(row.some(function(c){return c!=='';}))value.push(row);});}
+            else if(field.type==='datetime'){value=(group.find('[data-value]').val()||'').trim().replace('T',' ').slice(0,16);}
             else{value=group.find('[data-value]').val();if(typeof value==='string')value=value.trim();if(field.type==='boolean')value=value===''?null:value==='true';}
             if(field.required&&(value==null||value===''||(Array.isArray(value)&&value.length===0)))missing.push(field.label||field.key);
             if(value!=null&&value!=='')values[field.key]=value;
-        });return {values:values,missing:missing};
+        });
+        if(data.task&&data.task.itemCode==='LZDG'&&values.hr_linkage!==false&&(!Array.isArray(values.lzd_hr)||values.lzd_hr.length===0)){
+            missing.push('本例HR通知及处理时间证明');
+        }
+        return {values:values,missing:missing};
     }
     function save(){
         if(!data.canWrite||saving)return;if(pending){$.modal.msgWarning('附件上传中，请稍候');return;}

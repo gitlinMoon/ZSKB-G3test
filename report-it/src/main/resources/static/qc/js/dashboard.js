@@ -223,7 +223,7 @@
             '<div class="qc-prog-legend">' +
                 '<span><i class="qc-dot qc-seg-done"></i>已完成裁定 <b>' + done + '</b> (' + pct(done) + '%)</span>' +
                 '<span><i class="qc-dot qc-seg-flight"></i>已交待冻结/复核 <b>' + flight + '</b> (' + pct(flight) + '%)</span>' +
-                '<span><i class="qc-dot qc-seg-fill"></i>待填报 <b>' + fill + '</b> (' + pct(fill) + '%)</span>' +
+                '<span><i class="qc-dot qc-seg-fill"></i>待填报<small style="color:#64748B;margin-left:2px;">(不含阶段任务和实时任务)</small> <b>' + fill + '</b> (' + pct(fill) + '%)</span>' +
                 '<span><i class="qc-dot qc-seg-unopen"></i>未开启 <b>' + unopen + '</b> (' + pct(unopen) + '%)</span>' +
             '</div>' +
         '</section>';

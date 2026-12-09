@@ -10,19 +10,24 @@
         if(!Number.isSafeInteger(taskId)||taskId<=0||schema.validationProfile!=='V3'||!Array.isArray(schema.fields)||!schema.fields.length)
             throw new Error('合并事项的表单配置不完整，请刷新后重试');
         var keys=new Set(),fields=schema.fields,attachments=member.attachments||[],instance=instanceKey==null?'':String(instanceKey);
+        var businessDate=member.businessDate||(window.packageData&&window.packageData.businessDate)||(window.annualPackageData&&window.annualPackageData.businessDate)||'';
+        var stars={},controlMap={};
         if(instance&&!/^[A-Za-z0-9_-]{1,80}$/.test(instance))throw new Error('表单记录标识无效，请刷新页面');
         if(schema.notice){var notice=node('p',schema.notice);notice.className='text-warning';container.appendChild(notice);}
         fields.forEach(function(field,index){
             if(!field||typeof field.key!=='string'||!/^[A-Za-z][A-Za-z0-9_]*$/.test(field.key)||keys.has(field.key))throw new Error('事项字段配置重复或无效');
             keys.add(field.key);var value=values[field.key],label=field.label||field.key,wrap=node('div'),caption=node('label',label);
             wrap.className='package-field';caption.htmlFor='package-'+taskId+(instance?'-'+instance:'')+'-'+index;
-            if(field.required){var required=node('span','*');required.className='package-required';caption.appendChild(required);}
+            var required=node('span','*');required.className='package-required';if(!field.required)required.style.display='none';caption.appendChild(required);stars[field.key]=required;
             wrap.appendChild(caption);container.appendChild(wrap);var collect;
             function input(type){var el=node('input');el.type=type;el.id=caption.htmlFor;el.className='form-control';el.disabled=readOnly;wrap.appendChild(el);return el;}
             if(['text','number','date'].indexOf(field.type)>=0){
-                var scalar=input(field.type);scalar.value=value==null?'':String(value);if(field.type==='number'){scalar.min='0';scalar.step='1';}
+                var scalar=input(field.type);scalar.value=value==null?'':String(value);if(field.type==='number'){scalar.min='0';scalar.step='1';}if(field.type==='date'&&businessDate){scalar.max=businessDate;}
                 collect=function(){var v=scalar.value.trim();if(v==='')return undefined;if(field.type!=='number')return v;
                     if(!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v)))throw error(label,'请填写有效的非负整数');return Number(v);};
+            }else if(field.type==='datetime'){
+                var dtInput=input('datetime-local');dtInput.value=value==null?'':String(value).trim().replace(' ','T').slice(0,16);if(businessDate){dtInput.max=businessDate+'T23:59';}
+                collect=function(){var v=dtInput.value.trim();if(v==='')return undefined;return v.replace('T',' ').slice(0,16);};
             }else if(field.type==='textarea'){
                 var area=node('textarea');area.id=caption.htmlFor;area.className='form-control';area.rows=3;area.value=value==null?'':String(value);area.disabled=readOnly;wrap.appendChild(area);
                 collect=function(){var v=area.value.trim();return v===''?undefined:v;};
@@ -39,7 +44,7 @@
                 if(!Array.isArray(field.columns)||!field.columns.length)throw error(label,'表格列配置无效');
                 var scroll=node('div'),table=node('table'),head=node('thead'),header=node('tr'),body=node('tbody'),rows=[];scroll.className='package-table-scroll';table.className='package-table';
                 field.columns.forEach(function(name){header.appendChild(node('th',name));});if(!readOnly)header.appendChild(node('th','操作'));head.appendChild(header);table.appendChild(head);table.appendChild(body);scroll.appendChild(table);wrap.appendChild(scroll);
-                function addRow(cells){var row=node('tr'),inputs=[];field.columns.forEach(function(name,column){var cell=node('td'),el=node('input');el.type=field.column_types&&field.column_types[column]==='date'?'date':'text';el.disabled=readOnly;el.value=cells[column]==null?'':String(cells[column]);el.setAttribute('aria-label',label+'：'+name);cell.appendChild(el);row.appendChild(cell);inputs.push(el);});
+                function addRow(cells){var row=node('tr'),inputs=[];field.columns.forEach(function(name,column){var cell=node('td'),el=node('input');el.type=field.column_types&&field.column_types[column]==='date'?'date':'text';if(el.type==='date'&&businessDate)el.max=businessDate;el.disabled=readOnly;el.value=cells[column]==null?'':String(cells[column]);el.setAttribute('aria-label',label+'：'+name);cell.appendChild(el);row.appendChild(cell);inputs.push(el);});
                     var entry={element:row,inputs:inputs};rows.push(entry);if(!readOnly){var action=node('td'),remove=node('button','删除');remove.type='button';remove.className='btn btn-default btn-xs';remove.addEventListener('click',function(){rows.splice(rows.indexOf(entry),1);row.remove();});action.appendChild(remove);row.appendChild(action);}body.appendChild(row);}
                 if(value!=null&&!Array.isArray(value))throw error(label,'已保存的表格格式无效');(value||[]).forEach(function(row){if(!Array.isArray(row)||row.length!==field.columns.length)throw error(label,'已保存的表格列数不一致');addRow(row);});
                 if(!readOnly){var add=node('button',field.key==='system_changes'?'增加系统':'增加一行');add.type='button';add.className='btn btn-default btn-sm';add.addEventListener('click',function(){addRow([]);});wrap.appendChild(add);}
@@ -65,8 +70,16 @@
                 collect=function(){return files.map(function(file){return file.attId;});};
             }else throw error(label,'暂不支持该字段类型，请联系管理员');
             if(field.tip){var tip=node('p',field.tip);tip.className='package-tip';wrap.appendChild(tip);}
-            controls.push({field:field,label:label,collect:collect});
+            var ctrl={field:field,label:label,collect:collect};controls.push(ctrl);controlMap[field.key]=ctrl;
         });
+        function safeVal(key){if(!controlMap[key])return undefined;try{return controlMap[key].collect();}catch(e){return undefined;}}
+        function syncStars(){
+            if(stars.dwtg_ledger)stars.dwtg_ledger.style.display=(Number(safeVal('dwtg_out'))>0||Number(safeVal('dwtg_auth'))>0)?'':'none';
+            if(stars.pldc_ledger)stars.pldc_ledger.style.display=(Number(safeVal('pldc_cnt'))>0)?'':'none';
+            if(stars.directory_version)stars.directory_version.style.display=(safeVal('updated')===true)?'':'none';
+            if(stars.lzd_hr)stars.lzd_hr.style.display=(safeVal('hr_linkage')!==false)?'':'none';
+        }
+        container.addEventListener('input',syncStars);container.addEventListener('change',syncStars);syncStars();
         return {
             taskId:taskId,
             pending:function(){return pending;},
@@ -75,6 +88,8 @@
                     if(required&&(value===undefined||Array.isArray(value)&&value.length===0))throw error(control.label,'请完成必填内容');
                     if(value!==undefined)result[control.field.key]=value;});
                 ['pldc_ledger','dwtg_ledger'].forEach(function(key){if(!keys.has(key))return;var required=key==='pldc_ledger'?Number(result.pldc_cnt)>0:Number(result.dwtg_out)>0||Number(result.dwtg_auth)>0;if(required&&(!Array.isArray(result[key])||!result[key].length))throw new Error('业务数量非0时必须上传对应台账');});
+                if(keys.has('directory_version')&&result.updated===true&&(!Array.isArray(result.directory_version)||!result.directory_version.length))throw new Error('已按制度调整目录时必须上传目录更新后的版本');
+                if(keys.has('lzd_hr')&&result.hr_linkage!==false&&(!Array.isArray(result.lzd_hr)||!result.lzd_hr.length))throw new Error('已建立HR联动机制时必须上传本例HR通知及处理时间证明');
                 return result;
             }
         };

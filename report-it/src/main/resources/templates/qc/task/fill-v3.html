@@ -188,6 +188,7 @@
 	<div class="qc-wrap">
         <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button type="button" class="btn btn-default btn-sm" onclick="QcNav.back('qc/task','填报任务')"><i class="fa fa-arrow-left"></i> 返回</button>
+            <a th:if="${data.submission != null}" class="btn btn-default btn-sm" data-qc-tab="提交历史" th:href="@{/qc/task/history/{id}(id=${data.task.taskId})}"><i class="fa fa-history"></i> 提交历史</a>
             <a th:if="${data['previousTaskId'] != null}" class="btn btn-default btn-sm" data-qc-tab="上一轮演练材料" th:href="@{/qc/task/view/{id}(id=${data['previousTaskId']})}">查看上一轮演练材料</a>
         </div>
         <p th:if="${data['previousTaskUnavailable'] == true}">上一轮材料超出当前账号查看权限。</p>
@@ -277,7 +278,7 @@
 
 		function control(f) {
 			var v = window._values[f.key];
-			var req = f.required ? '<span class="req">*</span>' : '';
+			var req = '<span class="req"' + (f.required ? '' : ' style="display:none"') + ' data-req-star="' + esc(f.key) + '">*</span>';
 			var tipText = f.key === 'rqjs_train' && !f.required
 				? '有重大权限变化时应上传；缺少记录将按评分规则扣分。' : f.tip;
 			if (window._itemCode === 'ZHLC' && f.key === 'zhlc_oa') {
@@ -288,7 +289,11 @@
 			switch (f.type) {
 				case 'text': case 'number': case 'date':
 					html += '<input type="' + (f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text')
-						+ '" class="form-control" style="max-width:420px" data-role="v"' + (f.type === 'number' ? ' min="0" step="1"' : '') + ' value="' + esc(v) + '">';
+						+ '" class="form-control" style="max-width:420px" data-role="v"' + (f.type === 'number' ? ' min="0" step="1"' : '') + (f.type === 'date' && businessDate ? ' max="' + esc(businessDate) + '"' : '') + ' value="' + esc(v) + '">';
+					break;
+				case 'datetime':
+					var dtVal = v ? String(v).trim().replace(' ', 'T').slice(0, 16) : '';
+					html += '<input type="datetime-local" class="form-control" style="max-width:420px" data-role="v"' + (businessDate ? ' max="' + esc(businessDate) + 'T23:59"' : '') + ' value="' + esc(dtVal) + '">';
 					break;
 				case 'textarea':
 					html += '<textarea class="form-control" rows="3" data-role="v">' + esc(v) + '</textarea>';
@@ -329,7 +334,8 @@
 			var tr = document.createElement('tr');
 			(f.columns || []).forEach(function (column, index) {
 				var type = f.column_types && f.column_types[index] === 'date' ? 'date' : 'text';
-				tr.insertCell(-1).innerHTML = '<input type="' + type + '" value="' + esc(cells[index]) + '">';
+				var maxAttr = type === 'date' && businessDate ? ' max="' + esc(businessDate) + '"' : '';
+				tr.insertCell(-1).innerHTML = '<input type="' + type + '"' + maxAttr + ' value="' + esc(cells[index]) + '">';
 			});
 			tr.insertCell(-1).innerHTML = readOnly ? '' : '<a href="javascript:void(0)" style="color:#E5484D" onclick="this.closest(\'tr\').remove()">删</a>';
 			tbody.appendChild(tr);
@@ -410,6 +416,31 @@
 			});
 		}
 
+		function itemSectionHint() {
+			if (window._itemCode === 'ZCMX') return '缺1类扣0.5分；无核对记录扣1分';
+			if (window._itemCode === 'AQSB') return '缺更新或留痕各扣0.5分';
+			return '';
+		}
+
+		function syncConditionalStars() {
+			function numVal(key) {
+				var inp = document.querySelector('[data-key="' + key + '"] [data-role=v]');
+				return inp ? Number(inp.value) : 0;
+			}
+			function boolVal(key) {
+				var el = document.querySelector('[data-key="' + key + '"]');
+				return el ? booleanValue(el) : null;
+			}
+			function setStar(key, show) {
+				var star = document.querySelector('[data-req-star="' + key + '"]');
+				if (star) star.style.display = show ? '' : 'none';
+			}
+			if (fieldByKey('dwtg_ledger')) setStar('dwtg_ledger', numVal('dwtg_out') > 0 || numVal('dwtg_auth') > 0);
+			if (fieldByKey('pldc_ledger')) setStar('pldc_ledger', numVal('pldc_cnt') > 0);
+			if (fieldByKey('directory_version')) setStar('directory_version', boolVal('updated') === true);
+			if (fieldByKey('lzd_hr')) setStar('lzd_hr', boolVal('hr_linkage') !== false);
+		}
+
 		function build() {
 			var root = document.getElementById('qcForm');
             if (_formJson.notice) {
@@ -429,10 +460,11 @@
 			} else {
 				groups = [{ sec: null, fields: fields }];
 			}
-			groups.forEach(function (g) {
+			var hint = itemSectionHint();
+			groups.forEach(function (g, gIdx) {
 				var card = document.createElement('div');
 				card.className = 'qc-card';
-				card.innerHTML = '<div class="qc-sec-title">填报内容</div>';
+				card.innerHTML = '<div class="qc-sec-title">填报内容' + (gIdx === 0 && hint ? '<small>' + esc(hint) + '</small>' : '') + '</div>';
 				g.fields.forEach(function (f) {
 					card.insertAdjacentHTML('beforeend', control(f));
 					var el = card.querySelector('[data-key="' + f.key + '"]');
@@ -447,6 +479,9 @@
 				});
 				root.appendChild(card);
 			});
+			root.addEventListener('input', syncConditionalStars);
+			root.addEventListener('change', syncConditionalStars);
+			syncConditionalStars();
 			document.getElementById('lockTag').style.display = readOnly ? '' : 'none';
 			document.getElementById('btnSubmit').style.display = readOnly ? 'none' : '';
 			if (readOnly) {
@@ -472,6 +507,12 @@
 						var val = inp.value.trim();
 						if (val !== '') values[f.key] = val;
 						if (f.required && val === '') { inp.classList.add('qc-err'); missing.push(fieldLabel(f)); }
+						break;
+					case 'datetime':
+						var dtInp = el.querySelector('[data-role=v]');
+						var dtVal = dtInp.value.trim().replace('T', ' ').slice(0, 16);
+						if (dtVal !== '') values[f.key] = dtVal;
+						if (f.required && dtVal === '') { dtInp.classList.add('qc-err'); missing.push(fieldLabel(f)); }
 						break;
 					case 'textarea':
 						var ta = el.querySelector('[data-role=v]');
@@ -502,6 +543,8 @@
 			});
             if (Number(values.pldc_cnt) > 0 && !(values.pldc_ledger || []).length) missing.push('有导出业务时必须上传批量导出台账');
             if ((Number(values.dwtg_out) > 0 || Number(values.dwtg_auth) > 0) && !(values.dwtg_ledger || []).length) missing.push('有对外提供或委托业务时必须上传台账');
+            if (values.updated === true && fieldByKey('directory_version') && !(values.directory_version || []).length) missing.push('已按制度调整目录时必须上传目录更新后的版本');
+            if (fieldByKey('lzd_hr') && values.hr_linkage !== false && !(values.lzd_hr || []).length) missing.push('已建立HR联动机制时必须上传证明附件');
 			return { values: values, missing: missing };
 		}
 

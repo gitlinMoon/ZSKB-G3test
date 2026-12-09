@@ -101,4 +101,33 @@
             t.due_date,s.submitted_time desc,n.remind_date desc,n.reminder_id desc
         limit 1000
     </select>
+    <select id="selectActivePendingTasks" resultType="map">
+        select t.task_id as taskId, t.org_id as orgId, o.org_code as orgCode, o.org_name as orgName,
+            i.code as itemCode, i.name as itemName, t.period_key as periodKey, t.batch,
+            t.status as taskStatus, t.assignee_id as assigneeId, u.user_name as assigneeName,
+            w.opening_date as openDate, w.normal_due_date as normalDue, w.final_end_at as finalEndAt,
+            w.source_kind as sourceKind, w.assessment_phase as assessmentPhase
+        from qc_it_workflow_task w
+        join qc_it_task t on t.task_id = w.task_id
+        join qc_it_org o on o.org_id = t.org_id
+        join qc_it_item i on i.item_id = t.item_id
+        left join sys_user u on u.user_id = t.assignee_id
+        left join qc_it_task_freeze f on f.task_id = t.task_id
+        where w.assessment_year = #{year}
+          and o.status = '0'
+          and i.status = '0'
+          and t.status = '待填报'
+          and f.freeze_id is null
+          and w.assessment_phase != 'STAGE'
+          and w.source_kind != 'EVENT'
+          and w.opening_date &lt;= #{businessDate}
+          and w.final_end_at &gt; #{businessDayStart}
+          and not exists (
+              select 1 from qc_it_dynamic_obligation d
+              where w.source_kind = 'ZGZL' and d.obligation_id = w.source_id and d.status = 'CANCELLED'
+          )
+        <include refid="scope"/>
+        order by t.org_id asc, w.normal_due_date asc, t.task_id asc
+        limit 1000
+    </select>
 </mapper>

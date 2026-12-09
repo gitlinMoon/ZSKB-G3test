@@ -232,30 +232,42 @@ public class QcScheduleService
     public List<Map<String, Object>> reminders()
     {
         scope.checkNonReviewAccess();
-        List<Map<String, Object>> rawRows = mapper.selectReminders(scopedQuery());
+        LocalDate businessDate = today();
+        Map<String, Object> query = scopedQuery();
+        query.put("year", businessDate.getYear());
+        query.put("businessDate", businessDate.toString());
+        query.put("businessDayStart", atStart(businessDate));
+        List<Map<String, Object>> rawRows = mapper.selectActivePendingTasks(query);
         List<Map<String, Object>> result = new ArrayList<>(rawRows.size());
         for (Map<String, Object> raw : rawRows)
         {
-            // MyBatis can return the same cached row objects for repeated reads in this transaction.
-            Map<String, Object> row = new LinkedHashMap<>(raw);
-            JSONObject metadata = JSON.parseObject(String.valueOf(row.remove("snapshotJson")));
-            row.putAll(metadata); row.put("channel", "站内排程提醒");
-            LocalDate reminderDay = calendarDate(row.get("remindDate"));
-            if (reminderDay == null) { throw invalid("提醒日期格式不完整"); }
-            row.put("remindDate", reminderDay.toString());
-            row.remove("releasedAt"); // Internal outbox time is not part of the product reminder model.
-            row.put("message", "请查看本机构任务及本年度材料完成情况；已到期材料按冻结结果处理。");
+            Map<String, Object> row = new LinkedHashMap<>();
+            LocalDate openDay = calendarDate(raw.get("openDate"));
+            LocalDate normalDay = calendarDate(raw.get("normalDue"));
+            Long endMillis = instantMillis(raw.get("finalEndAt"));
+            LocalDate finalDay = endMillis == null ? normalDay
+                : java.time.Instant.ofEpochMilli(endMillis).atZone(QcWorkflowWindow.BUSINESS_ZONE).toLocalDate().minusDays(1);
+            boolean inGrace = normalDay != null && businessDate.isAfter(normalDay);
+            String periodKey = Objects.toString(raw.get("periodKey"), "");
+            String itemCode = Objects.toString(raw.get("itemCode"), "");
+            row.put("taskId", raw.get("taskId"));
+            row.put("orgId", raw.get("orgId"));
+            row.put("orgCode", raw.get("orgCode"));
+            row.put("orgName", raw.get("orgName"));
+            row.put("itemCode", itemCode);
+            row.put("itemName", raw.get("itemName"));
+            row.put("assigneeId", raw.get("assigneeId"));
+            row.put("assigneeName", raw.get("assigneeName"));
+            row.put("periodKey", periodKey);
+            row.put("periodLabel", "ZGZL".equals(itemCode) ? "整改期限提醒" : com.ca.report.it.util.QcPeriodLabels.label(periodKey));
+            row.put("remindDate", openDay == null ? "" : openDay.toString());
+            row.put("normalDue", normalDay == null ? "" : normalDay.toString());
+            row.put("finalDue", finalDay == null ? "" : finalDay.toString());
+            row.put("taskStatus", inGrace ? "补交期未交" : "待填报");
+            row.put("channel", "站内待办提醒");
+            row.put("message", inGrace ? "已进入补交期，请在最终截止日前完成提交。" : "任务已开启，请在正常截止日前完成填报。");
             result.add(row);
         }
-        result.addAll(channels.reminders());
-        for(var raw:corrective.reminders()) {
-            var row=new LinkedHashMap<>(raw);row.put("itemName","检查与审计整改闭环");row.put("itemCode","ZGZL");
-            row.put("periodLabel","整改期限提醒");row.put("normalDue",row.get("dueDate"));row.put("finalDue",row.get("dueDate"));result.add(row);
-        }
-        var priority=List.of("待填报","待重报","待复核","已提交","已计分","已逾期");
-        result.sort(Comparator.comparingLong((Map<String,Object> row)->((Number)row.get("orgId")).longValue())
-            .thenComparingInt(row->{int order=priority.indexOf(String.valueOf(row.get("taskStatus")));return order<0?6:order;})
-            .thenComparing(row->Objects.toString(row.get("normalDue"),"9999-12-31")));
         return result;
     }
 

@@ -4,7 +4,10 @@
 <style>.rb-report{border:1px solid #dce3ec;padding:16px;margin:12px 0;border-radius:6px}.rb-report-heading{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.rb-report select{max-width:360px}.rb-files{margin:10px 0}.rb-files span{display:block;margin:6px 0}.rb-actions{margin:16px 0}.rb-error{color:#b83232;margin:12px 0}.rb-meta{color:#596779}.rb-counts{display:flex;gap:18px;flex-wrap:wrap}.rb-counts label{display:block}.rb-counts input{max-width:220px}.rb-readonly{white-space:pre-wrap}.rb-footer{margin-top:20px}</style>
 </head>
 <body class="gray-bg"><main class="wrapper wrapper-content"><div class="ibox"><div class="ibox-content">
-<div style="margin-bottom:10px"><button type="button" class="btn btn-default btn-sm" onclick="QcNav.back('qc/task','填报任务')"><i class="fa fa-arrow-left"></i> 返回</button></div><h2 th:text="${data.taskInfo.orgName + ' · ' + data.taskInfo.itemName}"></h2>
+<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+<button type="button" class="btn btn-default btn-sm" onclick="QcNav.back('qc/task','填报任务')"><i class="fa fa-arrow-left"></i> 返回</button>
+<a th:if="${data.submission != null}" class="btn btn-default btn-sm" data-qc-tab="提交历史" th:href="@{/qc/task/history/{id}(id=${data.task.taskId})}"><i class="fa fa-history"></i> 提交历史</a>
+</div><h2 th:text="${data.taskInfo.orgName + ' · ' + data.taskInfo.itemName}"></h2>
 <p class="rb-meta" th:text="${data.rbCalendar.year + '年第' + data.rbCalendar.quarter + '季｜正常截止 ' + data.taskInfo.dueDate + '｜最终截止 ' + data.taskInfo.finalDeadline}"></p>
 <p class="alert alert-warning">请如实提报，证明材料将按规则抽查。周报和月报逐件登记，一期可上传多个附件；多附件不增加报送件数。没有报送的报告期不要添加空白记录。</p>
 <p id="rb-calendar-summary"></p><p id="rb-progress"></p>
@@ -13,8 +16,9 @@
 <button th:if="${data.canSubmit}" id="rb-add" type="button" class="btn btn-default">增加一份报告</button>
 <hr/><h4>重大问题响应闭环</h4><p>按实际情况填写；没有重大问题时两项均填0。每个真实未闭环问题扣0.5分，年度闭环分项最多扣2分。</p>
 <div class="rb-counts"><label>实际应闭环数<input id="rb-major-expected" type="number" min="0" step="1" class="form-control" th:disabled="${!data.canSubmit}"/></label><label>已闭环数<input id="rb-major-closed" type="number" min="0" step="1" class="form-control" th:disabled="${!data.canSubmit}"/></label></div>
+<label id="rb-major-label" style="display:block;margin-top:10px;font-weight:500;">重大问题闭环证明<span id="rb-major-req" class="text-danger" style="display:none;margin-left:3px;">*</span></label>
 <div id="rb-major-files" class="rb-files"></div><input th:if="${data.canSubmit}" id="rb-major-upload" type="file" multiple/>
-<p class="help-block">可上传重大问题处理或闭环证明材料。材料内容是否真实、处理是否达标由抽样复核判断。</p>
+<p class="help-block">实际应闭环数大于0时，必须上传重大问题处理或闭环证明材料。材料内容是否真实、处理是否达标由抽样复核判断。</p>
 <label for="rb-note">材料说明</label><textarea id="rb-note" class="form-control" rows="3" maxlength="2000" th:disabled="${!data.canSubmit}"></textarea>
 <p id="rb-message" role="alert" class="rb-error"></p><p id="rb-upload-status" aria-live="polite"></p>
 <div class="rb-footer"><button th:if="${data.canSubmit}" id="rb-submit" type="button" class="btn btn-primary">提交本轮材料</button> <button type="button" class="btn btn-default" onclick="QcNav.back('qc/task','填报任务')"><i class="fa fa-arrow-left"></i> 返回填报任务</button></div>

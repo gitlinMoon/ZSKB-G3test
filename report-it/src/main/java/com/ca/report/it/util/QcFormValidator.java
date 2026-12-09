@@ -2,6 +2,8 @@ package com.ca.report.it.util;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.HashSet;
 import java.util.Set;
@@ -83,6 +85,21 @@ public final class QcFormValidator
                     }
                     catch (DateTimeParseException e) { throw invalid(label, "须为有效日期，格式为yyyy-MM-dd"); }
                     break;
+                case "datetime":
+                    try
+                    {
+                        if (!(value instanceof String)) { throw new DateTimeParseException("datetime", "", 0); }
+                        String rawDt = ((String) value).trim().replace('T', ' ');
+                        if (!rawDt.matches("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}(?::[0-9]{2})?"))
+                        { throw new DateTimeParseException("datetime", rawDt, 0); }
+                        String normalizedDt = rawDt.length() > 16 ? rawDt.substring(0, 16) : rawDt;
+                        LocalDateTime dt = LocalDateTime.parse(normalizedDt, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+                        if (businessDate != null && dt.toLocalDate().isAfter(businessDate))
+                            throw invalid(label, "不能晚于业务日期 " + businessDate);
+                        values.put(key, normalizedDt);
+                    }
+                    catch (DateTimeParseException e) { throw invalid(label, "须为有效日期时间，格式为yyyy-MM-dd HH:mm"); }
+                    break;
                 case "select":
                     if (!(value instanceof String) || field.getJSONArray("options") == null
                             || !field.getJSONArray("options").contains(value))
@@ -144,7 +161,8 @@ public final class QcFormValidator
         return "directory_version".equals(key) && Boolean.TRUE.equals(values.getBoolean("updated"))
                 || "pldc_ledger".equals(key) && positive(values.get("pldc_cnt"))
                 || "dwtg_ledger".equals(key)
-                        && (positive(values.get("dwtg_out")) || positive(values.get("dwtg_auth")));
+                        && (positive(values.get("dwtg_out")) || positive(values.get("dwtg_auth")))
+                || "lzd_hr".equals(key) && !Boolean.FALSE.equals(values.getBoolean("hr_linkage"));
     }
 
     /**

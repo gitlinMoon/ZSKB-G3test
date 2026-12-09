@@ -63,15 +63,23 @@ public class QcTaskServiceImpl implements IQcTaskService
                 task.getParams().put("assessmentPhase",workflow.getAssessmentPhase());
                 task.getParams().put("sourceKind",workflow.getSourceKind());
                 var opens = QcWorkflowService.businessDate(workflow.getOpeningDate());
+                var normalDue = QcWorkflowService.businessDate(workflow.getNormalDueDate());
+                var finalDue = workflows.timeWindow(workflow).getFinalEndExclusive()
+                    .atZone(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE).toLocalDate().minusDays(1);
+                var today = businessDate();
                 task.getParams().put("openDate", opens.toString());
-                if ("待填报".equals(task.getStatus()) && opens.isAfter(businessDate())) task.setStatus("未开启");
+                if ("待填报".equals(task.getStatus()))
+                {
+                    if (opens.isAfter(today)) { task.setStatus("未开启"); }
+                    else if (today.isAfter(finalDue)) { task.setStatus("已逾期（待冻结）"); }
+                    else if (normalDue != null && today.isAfter(normalDue)) { task.setStatus("补交期未交"); }
+                }
                 var score=scoreViews.get(task.getTaskId());
                 if(score!=null && score.get("freezeId")!=null && !"STAGE".equals(workflow.getAssessmentPhase()))
                     task.getParams().put("taskEffectiveDeduct","ANNUAL_COUNT".equals(workflow.getScoringMode())?
                         annualResults.resolve(workflows.frozen(task.getTaskId()),workflow).get("effectiveDeduct"):
                         "COMPLETED".equals(score.get("reviewStatus"))?score.get("effectiveDeduct"):score.get("initialDeduct"));
-                task.getParams().put("finalDue",workflows.timeWindow(workflow).getFinalEndExclusive()
-                    .atZone(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE).toLocalDate().minusDays(1).toString());
+                task.getParams().put("finalDue", finalDue.toString());
                 if(java.util.Set.of("MAIL","EVENT").contains(workflow.getSourceKind()))
                 {task.setCanSubmit(false);task.setCanWithdraw(false);task.getParams().put("channelTask",true);continue;}
             }
@@ -107,7 +115,9 @@ public class QcTaskServiceImpl implements IQcTaskService
     private void applyScope(QcTask query)
     {
         scopeService.checkNonReviewAccess();
-        query.getParams().put("businessDate", businessDate().toString());
+        var today = businessDate();
+        query.getParams().put("businessDate", today.toString());
+        query.getParams().put("businessDayStart", java.util.Date.from(today.atStartOfDay(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE).toInstant()));
         query.getParams().put("hideFutureAnnualClose", scopeService.hasRole(QcScopeService.ROLE_FILLER) && !scopeService.hasRole(QcScopeService.ROLE_LEADER) && !scopeService.isGroupAdmin());
         query.getParams().remove("managedOrgIds");
         if (!scopeService.isGroupAdmin())

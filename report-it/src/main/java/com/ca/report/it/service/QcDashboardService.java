@@ -171,27 +171,25 @@ public class QcDashboardService
             return out;
         }
 
-        Set<String> settledStatuses = Set.of("已计分", "已冻结", "已冻结无事件");
         List<Map<String, Object>> allReminders = schedules.reminders();
         List<Map<String, Object>> actionable = new ArrayList<>();
         for (Map<String, Object> r : allReminders)
         {
             String st = objStr(r.get("taskStatus"), "待填报");
-            if (settledStatuses.contains(st)) { continue; }
+            if (!"待填报".equals(st) && !"补交期未交".equals(st)) { continue; }
             String due = objStr(r.get("normalDue"), objStr(r.get("remindDate"), ""));
             String period = objStr(r.get("periodLabel"), "");
             String itemCode = objStr(r.get("itemCode"), "");
             String itemName = objStr(r.get("itemName"), "");
             String orgCode = objStr(r.get("orgCode"), objStr(r.get("orgName"), ""));
-            boolean isDanger = "已逾期".equals(st) || "ZGZL".equals(itemCode);
-            boolean isWarn = "待填报".equals(st) || "待重报".equals(st) || "待复核".equals(st);
+            boolean isDanger = "补交期未交".equals(st) || "ZGZL".equals(itemCode);
             Long taskId = r.get("taskId") instanceof Number n ? n.longValue() : null;
 
             var item = new LinkedHashMap<String, Object>();
             item.put("tag", st);
-            item.put("tagTone", isDanger ? "danger" : isWarn ? "warn" : "info");
+            item.put("tagTone", isDanger ? "danger" : "warn");
             item.put("title", (orgCode.isEmpty() ? "" : orgCode + " · ") + itemCode + (itemName.isEmpty() ? "" : " " + itemName));
-            item.put("subtitle", (period.isEmpty() ? "排程提醒" : period) + (due.isEmpty() ? "" : " · 截止 " + due));
+            item.put("subtitle", (period.isEmpty() ? "待填报提醒" : period) + (due.isEmpty() ? "" : " · 截止 " + due));
             item.put("date", due);
             item.put("url", taskId != null && taskId > 0 ? "/qc/task/fill/" + taskId : "/qc/schedule/reminders");
             item.put("tabTitle", taskId != null && taskId > 0 ? "质控填报" : "提醒事项");
@@ -305,7 +303,7 @@ public class QcDashboardService
             int orgDone = num(org.get("completedBatches"));
             int orgExpected = num(org.get("expectedBatches"));
             int orgPending = num(org.get("pendingReviews"));
-            int orgUnopened = 0, orgInFlight = 0, orgPendingFill = 0;
+            int[] orgSegs = new int[4]; // [completed, inFlight, pendingFill, unopened]
 
             List<Map<String, Object>> items = (List<Map<String, Object>>) org.get("items");
             for (Map<String, Object> item : items)
@@ -319,15 +317,7 @@ public class QcDashboardService
                     dimFull.put(cat.id(), dimFull.get(cat.id()).add(f));
                     dimDeduct.put(cat.id(), dimDeduct.get(cat.id()).add(d));
                 }
-                int u = num(item.get("unopenedBatches"));
-                int aw = num(item.get("awaitingFreeze"));
-                int pr = num(item.get("pendingReviews"));
-                int cDone = num(item.get("completedBatches"));
-                int cExp = num(item.get("expectedBatches"));
-                int pf = Math.max(0, cExp - cDone - u - aw - pr);
-                orgUnopened += u;
-                orgInFlight += aw + pr;
-                orgPendingFill += pf;
+                accumulateProgressBuckets(code, item, orgSegs);
 
                 Map<String, Object> agg = itemRiskAgg.computeIfAbsent(code, k -> {
                     var m = new LinkedHashMap<String, Object>();
@@ -346,10 +336,10 @@ public class QcDashboardService
                 }
                 agg.put("missingBatches", ((Integer) agg.get("missingBatches")) + num(item.get("missingBatches")));
             }
-            segCompleted += orgDone;
-            segInFlight += orgInFlight;
-            segPendingFill += orgPendingFill;
-            segUnopened += orgUnopened;
+            segCompleted += orgSegs[0];
+            segInFlight += orgSegs[1];
+            segPendingFill += orgSegs[2];
+            segUnopened += orgSegs[3];
 
             var rank = new LinkedHashMap<String, Object>();
             rank.put("orgId", org.get("orgId"));
@@ -495,7 +485,7 @@ public class QcDashboardService
         Map<String, BigDecimal> dimFull = new LinkedHashMap<>(), dimDeduct = new LinkedHashMap<>();
         for (CategoryDef c : CATEGORIES) { dimFull.put(c.id(), ZERO); dimDeduct.put(c.id(), ZERO); }
 
-        int segCompleted = 0, segInFlight = 0, segPendingFill = 0, segUnopened = 0;
+        int[] orgSegs = new int[4]; // [completed, inFlight, pendingFill, unopened]
         List<Map<String, Object>> cards = new ArrayList<>();
 
         for (Map<String, Object> item : itemViews)
@@ -509,21 +499,11 @@ public class QcDashboardService
                 dimFull.put(cat.id(), dimFull.get(cat.id()).add(f));
                 dimDeduct.put(cat.id(), dimDeduct.get(cat.id()).add(d));
             }
-            int u = num(item.get("unopenedBatches"));
-            int aw = num(item.get("awaitingFreeze"));
-            int pr = num(item.get("pendingReviews"));
-            int cDone = num(item.get("completedBatches"));
-            int cExp = num(item.get("expectedBatches"));
-            int pf = Math.max(0, cExp - cDone - u - aw - pr);
-
             if (fillerAssignedCodes != null && !fillerAssignedCodes.contains(code))
             {
                 continue;
             }
-            segCompleted += cDone;
-            segInFlight += aw + pr;
-            segPendingFill += pf;
-            segUnopened += u;
+            accumulateProgressBuckets(code, item, orgSegs);
 
             List<Map<String, Object>> itemTasks = tasksByItem.getOrDefault(code, List.of());
             Map<String, Object> card = buildItemCard(
@@ -531,6 +511,7 @@ public class QcDashboardService
                 bfRows, sjxhActiveCount, sjxhMonths, zgzlObligations);
             cards.add(card);
         }
+        int segCompleted = orgSegs[0], segInFlight = orgSegs[1], segPendingFill = orgSegs[2], segUnopened = orgSegs[3];
 
         List<Map<String, Object>> dimensions = new ArrayList<>();
         if (!"FILLER".equals(role))
@@ -903,6 +884,7 @@ public class QcDashboardService
                     List<Map<String, Object>> active = recs.stream().filter(r -> !truth(r.get("withdrawn"))).toList();
                     int cnt = active.size();
                     b.put("metric", cnt + " / 5 例");
+                    b.put("detail", annualCountdownDetail(stageTask, finalTask, businessDate));
                     b.put("tone", cnt >= 5 && !hasDeduct ? "ok" : hasDeduct ? "danger" : "info");
                     headline = "已登记 " + cnt + " / 5 例";
                     if ("LZDG".equals(code))
@@ -948,7 +930,7 @@ public class QcDashboardService
                         if (vals != null)
                         {
                             b.put("metric", "已提交");
-                            b.put("detail", "复审 " + objStr(vals.get("rqjs_roles"), "-") + " / 清理 " + objStr(vals.get("rqjs_clean"), "-"));
+                            b.put("detail", "复审角色 " + objStr(vals.get("rqjs_roles"), "-") + " · 清理废弃 " + objStr(vals.get("rqjs_clean"), "-"));
                             b.put("tone", "ok");
                         }
                         else { fillEmptyState(b, t, businessDate, false); }
@@ -1186,8 +1168,27 @@ public class QcDashboardService
                     }
                     else
                     {
-                        b.put("metric", "待收报");
-                        b.put("tone", "info");
+                        LocalDate bfNormal = toLocalDate(r.get("normalDueDate"));
+                        LocalDate bfFinal = toFinalDue(r);
+                        if (bfFinal != null && businessDate.isAfter(bfFinal))
+                        {
+                            b.put("metric", "已逾期（待冻结）");
+                            b.put("detail", "最终截止 " + bfFinal);
+                            b.put("tone", "danger");
+                            hasAlert = true;
+                        }
+                        else if (bfNormal != null && businessDate.isAfter(bfNormal))
+                        {
+                            b.put("metric", "补交期未交");
+                            b.put("detail", bfFinal == null ? "" : "最终截止 " + bfFinal);
+                            b.put("tone", "warn");
+                        }
+                        else
+                        {
+                            b.put("metric", "待收报");
+                            b.put("detail", bfNormal == null ? "" : "截止 " + bfNormal);
+                            b.put("tone", "info");
+                        }
                     }
                     blocks.add(b);
                 }
@@ -1205,7 +1206,7 @@ public class QcDashboardService
                         if (vals != null)
                         {
                             b.put("metric", effectiveSubmittedDate(t));
-                            b.put("detail", Objects.toString(vals.getString("bfyx_way"), "已提交"));
+                            b.put("detail", "方式：" + Objects.toString(vals.getString("bfyx_way"), "已提交"));
                             b.put("tone", "ok");
                         }
                         else { fillEmptyState(b, t, businessDate, false); }
@@ -1254,7 +1255,9 @@ public class QcDashboardService
                         if (sid != null && attCount(attCounts, sid, "review") > 0)
                         {
                             doneMonths++;
-                            b.put("metric", "已复核");
+                            boolean reviewed = "COMPLETED".equals(t.get("reviewStatus"));
+                            b.put("metric", reviewed ? "已复核" : "已上传");
+                            b.put("detail", effectiveSubmittedDate(t));
                             b.put("tone", "ok");
                         }
                         else if (sid != null)
@@ -1283,7 +1286,7 @@ public class QcDashboardService
                     }
                 }
                 if (m10SampleBlock != null) { blocks.add(m10SampleBlock); }
-                headline = "月度复核 " + doneMonths + " / " + tasks.size() + " 月";
+                headline = "月度上报 " + doneMonths + " / " + tasks.size() + " 月";
                 if (anyTone(blocks, "danger")) { hasAlert = true; tone = "danger"; }
                 else if (doneMonths == tasks.size() && !tasks.isEmpty()) { tone = "ok"; }
                 allUnopened = allBlocksUnopened(blocks);
@@ -1516,17 +1519,28 @@ public class QcDashboardService
                 b.put("title", year + "考核年销毁事件");
                 b.put("unopened", false);
                 b.put("metric", sjxhActiveCount + " 条有效记录");
-                b.put("detail", sjxhMonths.isEmpty() ? "默认无销毁事件（常驻入口随时可报）" : "已触发 " + sjxhMonths.size() + " 个月度检查任务");
+                b.put("detail", sjxhMonths.isEmpty() ? "默认无销毁事件（常驻入口随时可报）" : "已生成 " + sjxhMonths.size() + " 笔销毁检查任务");
                 b.put("tone", hasDeduct ? "danger" : "ok");
                 blocks.add(b);
+                Map<String, Integer> monthCounts = new LinkedHashMap<>();
+                Map<String, Integer> monthFrozen = new LinkedHashMap<>();
                 for (Map<String, Object> m : sjxhMonths)
                 {
+                    String ym = String.valueOf(m.get("submissionMonth"));
+                    monthCounts.merge(ym, Math.max(1, num(m.get("eventCount"))), Integer::sum);
+                    if ("已冻结".equals(m.get("taskStatus"))) { monthFrozen.merge(ym, 1, Integer::sum); }
+                }
+                for (var entry : monthCounts.entrySet())
+                {
+                    String ym = entry.getKey();
+                    int cnt = entry.getValue();
+                    int frz = monthFrozen.getOrDefault(ym, 0);
                     var mb = new LinkedHashMap<String, Object>();
-                    mb.put("title", String.valueOf(m.get("submissionMonth")));
+                    mb.put("title", ym);
                     mb.put("unopened", false);
-                    mb.put("metric", num(m.get("eventCount")) + " 笔");
-                    mb.put("detail", String.valueOf(m.get("taskStatus")));
-                    mb.put("tone", "info");
+                    mb.put("metric", cnt + " 笔");
+                    mb.put("detail", frz > 0 ? "已即刻冻结" : "待归档");
+                    mb.put("tone", frz > 0 ? "ok" : "info");
                     blocks.add(mb);
                 }
                 headline = "本考核年已有 " + sjxhActiveCount + " 条销毁记录";
@@ -1914,21 +1928,114 @@ public class QcDashboardService
     }
 
     // ==================== Helpers ====================
+    @SuppressWarnings("unchecked")
+    private static void accumulateProgressBuckets(String itemCode, Map<String, Object> item, int[] segs)
+    {
+        // Exclude real-time dynamic items (SJXH, ZGZL) and STAGE phase tasks from planned execution progress.
+        if ("SJXH".equals(itemCode) || "ZGZL".equals(itemCode)) { return; }
+        List<Map<String, Object>> batches = (List<Map<String, Object>>) item.get("batches");
+        if (batches != null && !batches.isEmpty())
+        {
+            for (Map<String, Object> batch : batches)
+            {
+                if (!Boolean.TRUE.equals(batch.get("countsTowardYear"))) { continue; }
+                String st = Objects.toString(batch.get("status"), "");
+                switch (st)
+                {
+                    case "未开放" -> segs[3]++;
+                    case "待填报" -> segs[2]++;
+                    case "已提交待冻结", "已初判待抽样", "待复核" -> segs[1]++;
+                    default -> segs[0]++;
+                }
+            }
+            return;
+        }
+        int u = num(item.get("unopenedBatches"));
+        int aw = num(item.get("awaitingFreeze"));
+        int pr = num(item.get("pendingReviews"));
+        int cDone = num(item.get("completedBatches"));
+        int cExp = num(item.get("expectedBatches"));
+        int pf = Math.max(0, cExp - cDone - u - aw - pr);
+        segs[0] += cDone;
+        segs[1] += aw + pr;
+        segs[2] += pf;
+        segs[3] += u;
+    }
+
+    private static String annualCountdownDetail(Map<String, Object> stageTask, Map<String, Object> finalTask, LocalDate businessDate)
+    {
+        if (stageTask != null && stageTask.get("freezeId") == null)
+        {
+            LocalDate normal = toLocalDate(stageTask.get("normalDueDate"));
+            LocalDate finalDue = toFinalDue(stageTask);
+            if (finalDue != null && businessDate.isAfter(finalDue))
+            {
+                return "阶段任务已逾期（待冻结，截止 " + finalDue + "）";
+            }
+            if (normal != null && businessDate.isAfter(normal) && finalDue != null)
+            {
+                return "阶段补交期截止 " + finalDue + "（倒计时 " + Math.max(0, ChronoUnit.DAYS.between(businessDate, finalDue)) + " 天）";
+            }
+            if (normal != null)
+            {
+                return "阶段截止 " + normal + "（倒计时 " + Math.max(0, ChronoUnit.DAYS.between(businessDate, normal)) + " 天）";
+            }
+        }
+        if (finalTask != null && finalTask.get("freezeId") == null)
+        {
+            LocalDate normal = toLocalDate(finalTask.get("normalDueDate"));
+            LocalDate finalDue = toFinalDue(finalTask);
+            if (finalDue != null && businessDate.isAfter(finalDue))
+            {
+                return "年度收口已逾期（待冻结，截止 " + finalDue + "）";
+            }
+            if (normal != null && businessDate.isAfter(normal) && finalDue != null)
+            {
+                return "收口补交期截止 " + finalDue + "（倒计时 " + Math.max(0, ChronoUnit.DAYS.between(businessDate, finalDue)) + " 天）";
+            }
+            if (normal != null)
+            {
+                return "年度收口截止 " + normal + "（倒计时 " + Math.max(0, ChronoUnit.DAYS.between(businessDate, normal)) + " 天）";
+            }
+        }
+        return "本年度已冻结收口";
+    }
+
     private Map<String, Object> mmTrackBlock(String title, List<Map<String, Object>> trackTasks, LocalDate businessDate)
     {
         int done = 0;
         boolean hasMissing = false;
-        LocalDate nextDue = null;
+        boolean hasOverdue = false;
+        Map<String, Object> activeOpenBatch = null;
+        Map<String, Object> nextUnopenedBatch = null;
         for (Map<String, Object> t : trackTasks)
         {
-            if (effectiveSubId(t) != null) { done++; }
-            else if (t.get("freezeId") != null) { hasMissing = true; }
+            LocalDate open = toLocalDate(t.get("openingDate"));
+            LocalDate finalDue = toFinalDue(t);
+            if (effectiveSubId(t) != null)
+            {
+                done++;
+            }
+            else if (t.get("freezeId") != null)
+            {
+                hasMissing = true;
+            }
+            else if (open != null && businessDate.isBefore(open))
+            {
+                if (nextUnopenedBatch == null || open.isBefore(toLocalDate(nextUnopenedBatch.get("openingDate"))))
+                {
+                    nextUnopenedBatch = t;
+                }
+            }
+            else if (finalDue != null && businessDate.isAfter(finalDue))
+            {
+                hasOverdue = true;
+            }
             else
             {
-                LocalDate due = toLocalDate(t.get("normalDueDate"));
-                if (due != null && !businessDate.isAfter(toFinalDue(t)) && (nextDue == null || due.isBefore(nextDue)))
+                if (activeOpenBatch == null)
                 {
-                    nextDue = due;
+                    activeOpenBatch = t;
                 }
             }
         }
@@ -1937,16 +2044,40 @@ public class QcDashboardService
         b.put("unopened", false);
         b.put("doneCount", done);
         b.put("metric", done + " / " + trackTasks.size() + " 批");
-        if (nextDue != null)
+        if (activeOpenBatch != null)
         {
-            long days = ChronoUnit.DAYS.between(businessDate, nextDue);
-            b.put("detail", days >= 0 ? "下批截止倒计时 " + days + " 天（" + nextDue + "）" : "当前处于补交期（原截止 " + nextDue + "）");
+            LocalDate normalDue = toLocalDate(activeOpenBatch.get("normalDueDate"));
+            LocalDate finalDue = toFinalDue(activeOpenBatch);
+            if (normalDue != null && !businessDate.isAfter(normalDue))
+            {
+                long days = ChronoUnit.DAYS.between(businessDate, normalDue);
+                b.put("detail", "本批截止 " + normalDue + "（剩 " + days + " 天）");
+            }
+            else if (finalDue != null)
+            {
+                long days = Math.max(0, ChronoUnit.DAYS.between(businessDate, finalDue));
+                b.put("detail", "本批补交截止 " + finalDue + "（剩 " + days + " 天）");
+            }
+            else
+            {
+                b.put("detail", "当前批次待填报");
+            }
+        }
+        else if (hasOverdue)
+        {
+            b.put("detail", "存在已逾期（待冻结）批次");
+        }
+        else if (nextUnopenedBatch != null)
+        {
+            LocalDate nextOpen = toLocalDate(nextUnopenedBatch.get("openingDate"));
+            long days = Math.max(0, ChronoUnit.DAYS.between(businessDate, nextOpen));
+            b.put("detail", "下批开启 " + nextOpen + "（距开启 " + days + " 天）");
         }
         else
         {
             b.put("detail", trackTasks.isEmpty() ? "暂未生成任务" : "本年度批次已全部结束");
         }
-        b.put("tone", hasMissing ? "danger" : done == trackTasks.size() && !trackTasks.isEmpty() ? "ok" : "info");
+        b.put("tone", (hasMissing || hasOverdue) ? "danger" : done == trackTasks.size() && !trackTasks.isEmpty() ? "ok" : "info");
         return b;
     }
 
@@ -1989,6 +2120,14 @@ public class QcDashboardService
         }
         LocalDate normalDue = toLocalDate(task.get("normalDueDate"));
         LocalDate finalDue = toFinalDue(task);
+        if (finalDue != null && businessDate.isAfter(finalDue))
+        {
+            b.put("stateLabel", "已逾期（待冻结）");
+            b.put("metric", "已逾期（待冻结）");
+            b.put("detail", "最终截止 " + finalDue);
+            b.put("tone", "danger");
+            return;
+        }
         boolean inGrace = normalDue != null && finalDue != null && businessDate.isAfter(normalDue) && !businessDate.isAfter(finalDue);
         boolean nearDue = normalDue != null && ChronoUnit.DAYS.between(businessDate, normalDue) <= 3;
         if (inGrace)

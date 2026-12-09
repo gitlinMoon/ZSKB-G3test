@@ -113,34 +113,64 @@ public class QcBfService {
 
     /** Network operations hold no task/year lock; each imported receipt commits before cursor progression. */
     public Map<String,Object> scanInbox(int limit) {
-        if(limit<1||limit>500)throw invalid("单次读取数量须为1至500");Config config=config();String token=UUID.randomUUID().toString();Date leaseNow=new Date();mail.ensureMailbox(config.key());
+        if(limit<1||limit>5000)throw invalid("单次读取数量须为1至5000");Config config=config();String token=UUID.randomUUID().toString();Date leaseNow=new Date();mail.ensureMailbox(config.key());
         if(mail.acquireLease(config.key(),token,new Date(leaseNow.getTime()+15*60*1000),leaseNow)!=1)throw invalid("邮箱正在读取，请稍后刷新");
-        Instant through=clock.instant();int seen=0,matched=0,applied=0,retained=0,quarantined=0;String error=null;boolean complete=false;
+        Instant through=clock.instant();int seen=0,matched=0,applied=0,retained=0,outsideWindow=0,futureReceipt=0,quarantined=0,totalCandidates=0;
+        String error=null;boolean complete=false;long cursorUid=0L;boolean cursorBlockedByFuture=false;
         try(var client=new QcBfImapClient(config.host(),config.port(),config.username(),config.password(),config.folder())) {
             if(mail.initializeUid(config.key(),token,client.uidValidity())!=1)throw invalid("邮箱读取锁已失效");
-            long cursor=n(mail.selectMailbox(config.key()).get("scannedUid"));
+            cursorUid=n(mail.selectMailbox(config.key()).get("scannedUid"));
             LocalDate earliest=mail.selectBindings().stream().filter(b->config.key().equals(b.get("mailboxKey")))
                 .map(b->windows.selectWorkflow(n(b.get("taskId")))).filter(Objects::nonNull).map(w->QcWorkflowService.businessDate(w.getOpeningDate())).filter(Objects::nonNull).min(LocalDate::compareTo).orElseThrow(()->invalid("尚无启用的BF任务，不读取私人邮箱"));
-            List<Long> ids=client.searchAfter(cursor,earliest);
+            List<Long> ids=client.searchAfter(cursorUid,earliest);
+            totalCandidates=ids.size();
+            List<Long> batchTarget=ids.subList(0,Math.min(limit,ids.size()));
             var transaction=new TransactionTemplate(transactions);transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
-            for(long uid:ids.subList(0,Math.min(limit,ids.size()))) {
-                var metadata=client.metadata(uid);String title;try{title=QcBfMailCodec.subject(metadata.headers());}catch(IllegalArgumentException e){title="";}
-                var titleMatch=TITLE.matcher(title);var binding=titleMatch.matches()?mail.selectBindingByPeriod(titleMatch.group(1),titleMatch.group(2)):null;
-                if(binding!=null && config.key().equals(binding.get("mailboxKey"))) {
-                    matched++;
-                    final String matchedTitle=title;
-                    Map<String,Object> result;
-                    if(metadata.size()>QcBfMailCodec.MAX_RAW_BYTES){result=transaction.execute(tx->quarantineOversize(config.key(),client.uidValidity(),uid,metadata.receivedAt(),matchedTitle,metadata.size()));quarantined++;}
-                    else {byte[] eml=client.raw(uid);result=transaction.execute(tx->ingest(config.key(),client.uidValidity(),uid,metadata.receivedAt(),eml));}
-                    if("APPLIED".equals(result.get("state")))applied++;else retained++;
-                    if("FUTURE_RECEIPT".equals(result.get("state")))throw invalid("实际收信时间晚于验收业务时间，当前日期不可完成本轮邮箱覆盖");
+            final int chunkSize=200;
+            for(int start=0;start<batchTarget.size();start+=chunkSize) {
+                List<Long> chunk=batchTarget.subList(start,Math.min(start+chunkSize,batchTarget.size()));
+                Map<Long,QcBfImapClient.Metadata> metaMap;
+                try { metaMap=client.metadataBatch(chunk); }
+                catch(IOException e) {
+                    metaMap=new LinkedHashMap<>();
+                    for(long uid:chunk)metaMap.put(uid,client.metadata(uid));
                 }
-                if(mail.advanceCursor(config.key(),token,uid)!=1)throw invalid("邮箱读取锁已失效");seen++;
+                long chunkLastSafeUid=cursorUid;
+                for(long uid:chunk) {
+                    var metadata=metaMap.get(uid);
+                    if(metadata==null){try{metadata=client.metadata(uid);}catch(IOException ignored){seen++;continue;}}
+                    String title;try{title=QcBfMailCodec.subject(metadata.headers());}catch(IllegalArgumentException e){title="";}
+                    var titleMatch=TITLE.matcher(title);var binding=titleMatch.matches()?mail.selectBindingByPeriod(titleMatch.group(1),titleMatch.group(2)):null;
+                    if(binding!=null && config.key().equals(binding.get("mailboxKey"))) {
+                        matched++;
+                        final String matchedTitle=title;
+                        final QcBfImapClient.Metadata m=metadata;
+                        Map<String,Object> result;
+                        if(m.size()>QcBfMailCodec.MAX_RAW_BYTES){result=transaction.execute(tx->quarantineOversize(config.key(),client.uidValidity(),uid,m.receivedAt(),matchedTitle,m.size()));quarantined++;}
+                        else {byte[] eml=client.raw(uid);result=transaction.execute(tx->ingest(config.key(),client.uidValidity(),uid,m.receivedAt(),eml));}
+                        String st=String.valueOf(result.get("state"));
+                        if("APPLIED".equals(st))applied++;
+                        else if("OUTSIDE_WINDOW".equals(st)){outsideWindow++;retained++;}
+                        else if("FUTURE_RECEIPT".equals(st)){futureReceipt++;retained++;cursorBlockedByFuture=true;error="RECEIPT_REQUIRES_ATTENTION";}
+                        else retained++;
+                    }
+                    seen++;
+                    if(!cursorBlockedByFuture)chunkLastSafeUid=uid;
+                }
+                if(!cursorBlockedByFuture && chunkLastSafeUid>cursorUid) {
+                    if(mail.advanceCursor(config.key(),token,chunkLastSafeUid)!=1)throw invalid("邮箱读取锁已失效");
+                    cursorUid=chunkLastSafeUid;
+                }
             }
-            complete=seen==ids.size();
+            complete=seen==ids.size() && !cursorBlockedByFuture;
         }catch(Exception e){error=e instanceof ServiceException?"RECEIPT_REQUIRES_ATTENTION":"MAIL_READ_FAILED";}
         if(mail.finishScan(config.key(),token,complete&&error==null?Date.from(through):null,error)!=1)throw invalid("邮箱读取状态冲突，请重新核对");
-        return Map.of("scanned",seen,"matched",matched,"applied",applied,"retained",retained,"quarantined",quarantined,"complete",complete,"success",error==null,"error",error==null?"":error,"mailboxMutated",false);
+        var out=new LinkedHashMap<String,Object>();
+        out.put("scanned",seen);out.put("remaining",Math.max(0,totalCandidates-seen));out.put("matched",matched);
+        out.put("applied",applied);out.put("retained",retained);out.put("outsideWindow",outsideWindow);
+        out.put("futureReceipt",futureReceipt);out.put("quarantined",quarantined);out.put("cursorUid",cursorUid);
+        out.put("complete",complete);out.put("success",error==null);out.put("error",error==null?"":error);out.put("mailboxMutated",false);
+        return out;
     }
     /** Trusted IMAP metadata adapter: no body was fetched, so this is never called a submitted original. */
     @Transactional(isolation=Isolation.READ_COMMITTED)

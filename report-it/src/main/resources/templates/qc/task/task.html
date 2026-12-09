@@ -43,6 +43,8 @@
 									<option value="">所有</option>
 									<option value="未开启">未开启</option>
 									<option value="待填报">待填报</option>
+									<option value="补交期未交">补交期未交</option>
+									<option value="已逾期（待冻结）">已逾期（待冻结）</option>
 									<option value="已提交">已提交</option>
 									<option value="已冻结">已冻结</option>
 								</select>
@@ -76,7 +78,8 @@
         function taskText(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
         var statusMap = {
-            '待填报': ['qc-b-wait', '待填报'], '已提交': ['qc-b-a', '已提交'],
+            '待填报': ['qc-b-wait', '待填报'], '补交期未交': ['qc-b-b', '补交期未交'],
+            '已逾期（待冻结）': ['qc-b-warn', '已逾期（待冻结）'], '已提交': ['qc-b-a', '已提交'],
             '待复核': ['qc-b-warn', '待复核'], '已计分': ['qc-b-ok', '已计分'], '已逾期': ['qc-b-warn', '已逾期'],
             '未开启': ['qc-b-wait', '未开启'], '已冻结': ['qc-b-ok', '已冻结'],
             '已冻结缺报': ['qc-b-warn', '已冻结缺报'], '已冻结无事件': ['qc-b-ok', '已冻结无事件']
@@ -184,7 +187,6 @@
                         var editable = row.canSubmit === true;
                         if (subId && meta.assessmentPhase !== 'STAGE') {
                         actions.push('<a class="btn btn-info btn-xs" href="javascript:void(0)" onclick="openFill(' + taskId + ',true)"><i class="fa fa-eye"></i>查看</a> ');
-                            actions.push('<a class="btn btn-default btn-xs" href="javascript:void(0)" onclick="openHistory(' + taskId + ')">历史</a> ');
                         }
                         if (row.canWithdraw===true&&subId&&Number.isSafeInteger(revision)&&revision>=0) {
                             actions.push('<a class="btn btn-warning btn-xs" href="javascript:void(0)" onclick="withdrawTask(' + taskId + ',' + subId + ',' + revision + ')">撤回</a> ');

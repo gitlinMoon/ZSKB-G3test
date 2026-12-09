@@ -116,6 +116,7 @@ public class QcRbService {
         if(!Collections.disjoint(evidence,majorFiles))throw invalid("报告材料和重大问题材料不能重复占用同一附件");
         int majorExpected=count(values.get("major_expected"),"实际重大问题应闭环数"),majorClosed=count(values.get("major_closed"),"实际重大问题已闭环数");
         if(majorClosed>majorExpected)throw invalid("已闭环数不能大于实际应闭环数");
+        if(editing && majorExpected>0 && majorFiles.isEmpty())throw invalid("实际重大问题应闭环数大于0时，必须上传重大问题闭环证明材料");
         if(values.containsKey("material_note") && !(values.get("material_note") instanceof String))throw invalid("材料说明须为文本");
         if(values.getString("material_note")!=null && values.getString("material_note").length()>2000)throw invalid("材料说明最多2000字");
         for(long id:evidence)checkAttachment(task,id,"report_files",editing);for(long id:majorFiles)checkAttachment(task,id,"major",editing);

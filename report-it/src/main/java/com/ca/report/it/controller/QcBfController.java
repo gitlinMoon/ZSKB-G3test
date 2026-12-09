@@ -23,7 +23,7 @@ public class QcBfController {
     public String operator(ModelMap model){model.addAttribute("status",bf.status());return "qc/bf/operator";}
     @PostMapping("/scan") @ResponseBody
     @Log(title="BF邮箱只读收报",businessType=BusinessType.IMPORT)
-    public AjaxResult scan(@RequestParam(defaultValue="100") int limit){bf.checkOps();var result=bf.scanInbox(limit);return Boolean.TRUE.equals(result.get("success"))?AjaxResult.success(result):AjaxResult.error("邮箱本轮读取未完成，已保存的原件保留，请检查读取状态后重试").put("data",result);}
+    public AjaxResult scan(@RequestParam(defaultValue="2000") int limit){bf.checkOps();var result=bf.scanInbox(limit);return Boolean.TRUE.equals(result.get("success"))?AjaxResult.success(result):AjaxResult.error("邮箱本轮读取未完成，已保存的原件保留，请检查读取状态后重试").put("data",result);}
     @GetMapping("/review/{reviewTaskId}/freeze/{freezeId}")
     public String review(@PathVariable Long reviewTaskId,@PathVariable Long freezeId,ModelMap model){model.addAttribute("data",bf.reviewMaterial(reviewTaskId,freezeId));return "qc/bf/review";}
     @GetMapping("/mail/{mailId}/raw")

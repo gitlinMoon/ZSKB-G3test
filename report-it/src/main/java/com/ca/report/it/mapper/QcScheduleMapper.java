@@ -20,4 +20,5 @@ public interface QcScheduleMapper
     List<Map<String, Object>> selectReadyReminders(@Param("now") Date now, @Param("limit") Integer limit);
     int markReminderReady(@Param("reminderId") Long reminderId, @Param("now") Date now);
     List<Map<String, Object>> selectReminders(Map<String, Object> query);
+    List<Map<String, Object>> selectActivePendingTasks(Map<String, Object> query);
 }

@@ -10,7 +10,7 @@
     function writable(group){return !loadError&&data.canWrite===true&&group.member.canWrite===true;}
     function button(title,action){var node=text('button',title);node.type='button';node.className='btn btn-default btn-sm';node.addEventListener('click',function(){if(busy)return;try{action();}catch(e){$.modal.msgWarning(e.message||'请检查本次案例');}});return node;}
     function updateCount(){var count=groups.reduce(function(total,group){return total+group.changes.length;},0);el('annualPackageChangeCount').textContent=count?'本次待保存 '+count+' 条案例':'尚无待保存案例';}
-    function memberFor(group,record){return {task:group.member.task,formJson:record?(record.formJson||record.formSnapshotJson||group.member.formJson):group.member.formJson,valuesJson:record?record.valuesJson:'{}',attachments:record?(record.attachments||[]):[],uploadMaxSize:group.member.uploadMaxSize};}
+    function memberFor(group,record){return {task:group.member.task,formJson:record?(record.formJson||record.formSnapshotJson||group.member.formJson):group.member.formJson,valuesJson:record?record.valuesJson:'{}',attachments:record?(record.attachments||[]):[],uploadMaxSize:group.member.uploadMaxSize,businessDate:group.member.businessDate};}
     function state(record){return record.locked?'已复核定档':record.pendingReview?'待复核，暂不可修改':record.awaitingStageArchive?'阶段归档中，暂不可修改':record.withdrawn?'已撤回':'已登记';}
     function renderExisting(group,record,index){
         var card=text('details',''),summary=text('summary','记录 '+(index+1)+' · '+state(record)),body=text('div',''),actions=text('div','');

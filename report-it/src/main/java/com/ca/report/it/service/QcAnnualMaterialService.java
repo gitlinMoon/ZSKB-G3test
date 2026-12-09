@@ -329,6 +329,7 @@ public class QcAnnualMaterialService {
         data.put("canWrite",canWrite);data.put("writeUnavailableReason",reason);data.put("requestKey",UUID.randomUUID().toString());
         data.put("assessmentCoverageStart",coverageStart(collection.getAssessmentYear()).toString());
         data.put("assessmentCoverageEnd",coverageEnd(collection.getAssessmentYear()).toString());
+        data.put("businessDate",LocalDate.now(clock.withZone(QcWorkflowWindow.BUSINESS_ZONE)).toString());
         boolean finalVisible = window(workflow).stateAt(clock) != QcWorkflowWindow.State.NOT_OPEN;
         data.put("finalVisible",finalVisible);
         if(finalVisible && "ZHLC".equals(task.getItemCode()))data.put("declaration",declarationAt(collection,Long.MAX_VALUE));

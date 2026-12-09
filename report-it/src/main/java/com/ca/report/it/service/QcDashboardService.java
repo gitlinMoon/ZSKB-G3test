@@ -52,12 +52,157 @@ public class QcDashboardService
     @Autowired private QcAnnualResultResolver annualResults;
     @Autowired private QcWorkflowMapper workflowMapper;
     @Autowired private QcSampleVerdictMapper verdicts;
+    @Autowired private QcScheduleService schedules;
 
     public boolean canAccessDashboard()
     {
         return scope.isReviewer() || scope.isSystemAdmin()
             || scope.hasRole(QcScopeService.ROLE_LEADER)
             || scope.hasRole(QcScopeService.ROLE_FILLER);
+    }
+
+    public Map<String, Object> roleUiMeta()
+    {
+        var meta = new LinkedHashMap<String, Object>();
+        if (scope.isReviewer())
+        {
+            meta.put("isOps", false);
+            meta.put("roleIconClass", "fa-eye");
+            meta.put("roleAvatarBg", "#4F46E5");
+            meta.put("roleBadgeTitle", "专职复核员");
+        }
+        else if (scope.isSystemAdmin())
+        {
+            meta.put("isOps", true);
+            meta.put("roleIconClass", "fa-cog");
+            meta.put("roleAvatarBg", "#2B6CB0");
+            meta.put("roleBadgeTitle", "系统运维");
+        }
+        else if (scope.hasRole(QcScopeService.ROLE_LEADER))
+        {
+            meta.put("isOps", false);
+            meta.put("roleIconClass", "fa-building-o");
+            meta.put("roleAvatarBg", "#0A7C93");
+            meta.put("roleBadgeTitle", "机构负责人");
+        }
+        else if (scope.hasRole(QcScopeService.ROLE_FILLER))
+        {
+            meta.put("isOps", false);
+            meta.put("roleIconClass", "fa-pencil-square-o");
+            meta.put("roleAvatarBg", "#0E9E6E");
+            meta.put("roleBadgeTitle", "填报人");
+        }
+        else
+        {
+            meta.put("isOps", false);
+            meta.put("roleIconClass", "fa-user");
+            meta.put("roleAvatarBg", "#64748B");
+            meta.put("roleBadgeTitle", "系统用户");
+        }
+        return meta;
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Map<String, Object> headerReminders()
+    {
+        LocalDate businessDate = workflows.today();
+        int year = businessDate.getYear();
+        var out = new LinkedHashMap<String, Object>();
+
+        if (scope.isReviewer())
+        {
+            scope.checkReviewRole();
+            Long reviewerId = ShiroUtils.getUserId();
+            if (reviewerId == null || dashboard.selectActiveReviewerReadOnly(reviewerId) == null)
+            {
+                throw new UnauthorizedException("复核账号已停用或不再具有复核角色");
+            }
+            List<Map<String, Object>> rows = dashboard.selectReviewerTasks(year, reviewerId);
+            LocalDate yearCloseWarnDate = LocalDate.of(year, 11, 12);
+            List<Map<String, Object>> pending = new ArrayList<>();
+            for (Map<String, Object> row : rows)
+            {
+                if (!"PENDING".equals(row.get("reviewStatus"))) { continue; }
+                String phase = String.valueOf(row.get("assessmentPhase"));
+                boolean isStage = "STAGE".equals(phase);
+                LocalDate frozenDate = toLocalDate(row.get("frozenAt"));
+                LocalDate assignedDate = toLocalDate(row.get("assignedAt"));
+                boolean stageOverdue = isStage && frozenDate != null && ChronoUnit.DAYS.between(frozenDate, businessDate) > 10;
+                boolean normalOverdue = !isStage && assignedDate != null && ChronoUnit.DAYS.between(assignedDate, businessDate) > 7;
+                boolean nearYearSeal = !businessDate.isBefore(yearCloseWarnDate);
+                boolean urgent = stageOverdue || normalOverdue || nearYearSeal;
+                String urgentReason = stageOverdue ? "阶段超10日" : nearYearSeal ? "临近年度收口" : normalOverdue ? "分派超7日" : "";
+
+                var item = new LinkedHashMap<String, Object>();
+                item.put("urgent", urgent);
+                item.put("sortTime", epochMillis(row.get("assignedAt")));
+                item.put("tag", urgent ? urgentReason : "待复核");
+                item.put("tagTone", urgent ? "danger" : "warn");
+                item.put("title", objStr(row.get("orgCode"), "") + " · " + objStr(row.get("itemCode"), "") + " " + objStr(row.get("itemName"), ""));
+                item.put("subtitle", QcPeriodLabels.label(objStr(row.get("periodKey"), "")) + " · 初判扣 " + dec(row.get("initialDeduct")));
+                item.put("date", formatDateOnly(row.get("assignedAt")));
+                item.put("url", "/qc/review/task/" + row.get("reviewTaskId"));
+                item.put("tabTitle", "抽样复核");
+                pending.add(item);
+            }
+            pending.sort(Comparator.comparing((Map<String, Object> m) -> !Boolean.TRUE.equals(m.get("urgent")))
+                .thenComparingLong(m -> (Long) m.get("sortTime")));
+            List<Map<String, Object>> top = pending.stream().limit(30).map(m -> {
+                var copy = new LinkedHashMap<>(m);
+                copy.remove("urgent");
+                copy.remove("sortTime");
+                return (Map<String, Object>) copy;
+            }).toList();
+            out.put("title", "待复核提醒");
+            out.put("totalCount", pending.size());
+            out.put("moreTitle", "复核抽验");
+            out.put("moreUrl", "/qc/review?q=pending");
+            out.put("items", top);
+            return out;
+        }
+
+        if (!canAccessDashboard())
+        {
+            out.put("title", "提醒事项");
+            out.put("totalCount", 0);
+            out.put("moreTitle", "");
+            out.put("moreUrl", "");
+            out.put("items", List.of());
+            return out;
+        }
+
+        Set<String> settledStatuses = Set.of("已计分", "已冻结", "已冻结无事件");
+        List<Map<String, Object>> allReminders = schedules.reminders();
+        List<Map<String, Object>> actionable = new ArrayList<>();
+        for (Map<String, Object> r : allReminders)
+        {
+            String st = objStr(r.get("taskStatus"), "待填报");
+            if (settledStatuses.contains(st)) { continue; }
+            String due = objStr(r.get("normalDue"), objStr(r.get("remindDate"), ""));
+            String period = objStr(r.get("periodLabel"), "");
+            String itemCode = objStr(r.get("itemCode"), "");
+            String itemName = objStr(r.get("itemName"), "");
+            String orgCode = objStr(r.get("orgCode"), objStr(r.get("orgName"), ""));
+            boolean isDanger = "已逾期".equals(st) || "ZGZL".equals(itemCode);
+            boolean isWarn = "待填报".equals(st) || "待重报".equals(st) || "待复核".equals(st);
+            Long taskId = r.get("taskId") instanceof Number n ? n.longValue() : null;
+
+            var item = new LinkedHashMap<String, Object>();
+            item.put("tag", st);
+            item.put("tagTone", isDanger ? "danger" : isWarn ? "warn" : "info");
+            item.put("title", (orgCode.isEmpty() ? "" : orgCode + " · ") + itemCode + (itemName.isEmpty() ? "" : " " + itemName));
+            item.put("subtitle", (period.isEmpty() ? "排程提醒" : period) + (due.isEmpty() ? "" : " · 截止 " + due));
+            item.put("date", due);
+            item.put("url", taskId != null && taskId > 0 ? "/qc/task/fill/" + taskId : "/qc/schedule/reminders");
+            item.put("tabTitle", taskId != null && taskId > 0 ? "质控填报" : "提醒事项");
+            actionable.add(item);
+        }
+        out.put("title", "提醒事项");
+        out.put("totalCount", actionable.size());
+        out.put("moreTitle", "提醒事项");
+        out.put("moreUrl", "/qc/schedule/reminders");
+        out.put("items", actionable.size() > 30 ? actionable.subList(0, 30) : actionable);
+        return out;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -466,7 +611,7 @@ public class QcDashboardService
     {
         scope.checkReviewRole();
         Long reviewerId = ShiroUtils.getUserId();
-        if (reviewerId == null || verdicts.selectActiveReviewer(reviewerId) == null)
+        if (reviewerId == null || verdicts.selectActiveReviewerWithoutLock(reviewerId) == null)
         {
             throw new UnauthorizedException("复核账号已停用或不再具有复核角色");
         }

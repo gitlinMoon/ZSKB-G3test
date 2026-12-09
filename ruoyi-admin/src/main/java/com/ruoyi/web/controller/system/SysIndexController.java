@@ -67,7 +67,19 @@ public class SysIndexController extends BaseController
         mmap.put("mainClass", contentMainClass(footer, tagsView));
         mmap.put("copyrightYear", RuoYiConfig.getCopyrightYear());
         mmap.put("demoEnabled", RuoYiConfig.isDemoEnabled());
-        mmap.put("homeTabTitle", (qcDashboardService != null && qcDashboardService.canAccessDashboard()) ? "质控看板" : "首页");
+        boolean canDash = qcDashboardService != null && qcDashboardService.canAccessDashboard();
+        mmap.put("homeTabTitle", canDash ? "质控看板" : "首页");
+        if (qcDashboardService != null)
+        {
+            mmap.putAll(qcDashboardService.roleUiMeta());
+        }
+        else
+        {
+            mmap.put("isOps", user.isAdmin());
+            mmap.put("roleIconClass", user.isAdmin() ? "fa-cog" : "fa-user");
+            mmap.put("roleAvatarBg", user.isAdmin() ? "#2B6CB0" : "#64748B");
+            mmap.put("roleBadgeTitle", user.isAdmin() ? "系统运维" : "系统用户");
+        }
         mmap.put("isDefaultModifyPwd", initPasswordIsModify(user.getPwdUpdateDate()));
         mmap.put("isPasswordExpired", passwordIsExpiration(user.getPwdUpdateDate()));
         mmap.put("isMobile", ServletUtils.checkAgentIsMobile(ServletUtils.getRequest().getHeader("User-Agent")));

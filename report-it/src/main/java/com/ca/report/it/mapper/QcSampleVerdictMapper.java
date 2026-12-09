@@ -10,6 +10,7 @@ import com.ca.report.it.domain.QcTaskFreeze;
 public interface QcSampleVerdictMapper
 {
     Long selectActiveReviewer(Long userId);
+    Long selectActiveReviewerWithoutLock(Long userId);
     QcTaskFreeze selectFreezeById(Long freezeId);
     List<Map<String,Object>> selectHistory(@Param("orgId") Long orgId,@Param("itemId") Long itemId,
             @Param("beforeEndAt") Date beforeEndAt);

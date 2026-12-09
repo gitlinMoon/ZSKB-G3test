@@ -381,6 +381,65 @@ $(function() {
     	return false;
     }
 
+    window.openShellTab = function(dataUrl, menuName, isRefresh) {
+        if (!dataUrl || $.trim(dataUrl).length === 0) return false;
+        var title = $.common.escapeHtml(menuName || '质控页面');
+        var canonical = resolveMenuCanonicalTab(dataUrl);
+        var tabId = canonical.tabId;
+        var currentActiveId = $('.menuTabs .menuTab.active').data('id') || '';
+        var matched = false;
+        $('.menuTab').each(function() {
+            if ($(this).data('id') == tabId) {
+                if (currentActiveId && currentActiveId !== tabId && !canonical.isHome) {
+                    $(this).attr('data-panel', currentActiveId).data('panel', currentActiveId);
+                }
+                if (!$(this).hasClass('active')) {
+                    $(this).addClass('active').siblings('.menuTab').removeClass('active');
+                    scrollToTab(this);
+                    $('.mainContent .RuoYi_iframe').each(function() {
+                        if ($(this).data('id') == tabId) {
+                            openToCurrentTab(this);
+                            return false;
+                        }
+                    });
+                }
+                var targetIframe = $('.mainContent .RuoYi_iframe[data-id="' + tabId + '"]')[0];
+                if (targetIframe) {
+                    if (currentActiveId && currentActiveId !== tabId && !canonical.isHome) {
+                        $(targetIframe).attr('data-panel', currentActiveId);
+                    }
+                    if (iframeHasDrifted(targetIframe, canonical)) {
+                        $(targetIframe).attr('src', canonical.isHome ? tabId : dataUrl);
+                    } else if (isRefresh) {
+                        refreshTab();
+                    }
+                }
+                matched = true;
+                return false;
+            }
+        });
+        if (!matched) {
+            var dataIndex = $.common.random(100, 999);
+            var panelAttr = currentActiveId ? (' data-panel="' + currentActiveId + '"') : '';
+            var str = '<a href="javascript:;" class="active menuTab" data-id="' + tabId + '"' + panelAttr + '>' + title + ' <i class="fa fa-times-circle"></i></a>';
+            $('.menuTab').removeClass('active');
+            var str1 = '<iframe class="RuoYi_iframe" name="iframe' + dataIndex + '" width="100%" height="100%" src="' + dataUrl + '" frameborder="0" data-id="' + tabId + '"' + panelAttr + ' seamless></iframe>';
+            if (isScrollToTop) {
+                $('.mainContent').find('iframe.RuoYi_iframe').hide();
+            } else {
+                $('.mainContent').find('iframe.RuoYi_iframe').css({"visibility": "hidden", "position": "absolute", "left": "0", "top": "0"});
+            }
+            $('.mainContent').append(str1);
+            $.modal.loading("数据加载中，请稍候...");
+            $('.mainContent iframe:visible').on('load', function() {
+                $.modal.closeLoading();
+            });
+            $('.menuTabs .page-tabs-content').append(str);
+            scrollToTab($('.menuTab.active'));
+        }
+        return false;
+    };
+
     $('.menuItem').on('click', menuItem);
 
     $('.menuBlank').on('click', menuBlank);

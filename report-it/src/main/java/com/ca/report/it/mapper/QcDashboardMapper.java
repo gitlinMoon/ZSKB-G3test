@@ -22,4 +22,6 @@ public interface QcDashboardMapper
     List<Map<String, Object>> selectOrgSjxhMonthlyTasks(@Param("year") int year, @Param("orgId") Long orgId);
 
     List<Map<String, Object>> selectReviewerTasks(@Param("year") int year, @Param("reviewerId") Long reviewerId);
+
+    Long selectActiveReviewerReadOnly(@Param("userId") Long userId);
 }

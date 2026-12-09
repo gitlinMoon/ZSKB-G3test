@@ -2,12 +2,16 @@
 <html lang="zh" xmlns:th="http://www.thymeleaf.org" >
 <head>
 	<th:block th:include="include :: header('用户个人信息')" />
-    <style type="text/css">.user-info-head{position:relative;display:inline-block;}.user-info-head:hover:after{content:'\f030';position:absolute;left:0;right:0;top:0;bottom:0;color:#eee;background:rgba(0,0,0,0.5);font-family:FontAwesome;font-size:24px;font-style:normal;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;cursor:pointer;line-height:110px;border-radius:50%;}</style>
+    <style type="text/css">
+        .qc-role-avatar-profile{width:92px;height:92px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:40px;box-shadow:0 6px 16px rgba(15,23,42,.18);margin:6px auto 10px;}
+        .qc-role-pill-profile{display:inline-block;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:600;background:#eef6fa;color:#0a7c93;}
+    </style>
 </head>
 
 <body class="gray-bg" style="font: 14px Helvetica Neue, Helvetica, PingFang SC, 微软雅黑, Tahoma, Arial, sans-serif !important;">
     <input id="userId" name="userId" type="hidden" th:value="${user.userId}" />
     <section class="section-content">
+    <div style="margin-bottom:10px;"><button type="button" class="btn btn-default btn-sm" onclick="QcNav.back('qc/dashboard','质控看板')"><i class="fa fa-arrow-left"></i> 返回</button></div>
     <div class="row">
         <div class="col-sm-3 pr5">
             <div class="ibox float-e-margins">
@@ -15,9 +19,11 @@
                     <h5>个人资料</h5>
                 </div>
                 <div class="ibox-content">
-                    <div class="text-center">
-                        <p class="user-info-head" onclick="avatar()"><img class="img-circle img-lg" th:src="(${#strings.isEmpty(user.avatar)}) ? @{/img/profile.jpg} : @{${user.avatar}}" th:onerror="'this.src=\'' + @{'/img/profile.jpg'} + '\''"></p>
-                        <p><a href="javascript:avatar()">修改头像</a></p>
+                    <div class="text-center" style="padding:8px 0 14px;">
+                        <div class="qc-role-avatar-profile" th:style="'background:' + ${roleAvatarBg ?: '#2B6CB0'}" th:title="${roleBadgeTitle ?: '系统用户'}">
+                            <i th:class="'fa ' + ${roleIconClass ?: 'fa-user'}"></i>
+                        </div>
+                        <div><span class="qc-role-pill-profile" th:text="${roleBadgeTitle ?: '系统用户'}">系统用户</span></div>
                     </div>
                     <ul class="list-group list-group-striped">
                         <li class="list-group-item"><i class="fa fa-user"></i>
@@ -96,7 +102,7 @@
                                     <div class="form-group">
                                         <div class="col-sm-offset-2 col-sm-10">
                                             <button type="button" class="btn btn-sm btn-primary" onclick="submitUserInfo()"><i class="fa fa-check"></i>保 存</button>&nbsp;
-                                            <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i>关 闭 </button>
+                                            <button type="button" class="btn btn-sm btn-danger" onclick="QcNav.back('qc/dashboard','质控看板')"><i class="fa fa-reply-all"></i>关 闭 </button>
                                         </div>
                                     </div>
                                 </form>
@@ -136,7 +142,7 @@
                                     <div class="form-group">
                                         <div class="col-sm-offset-2 col-sm-10">
                                             <button type="button" class="btn btn-sm btn-primary" onclick="submitChangPassword()"><i class="fa fa-check"></i>保 存</button>&nbsp;
-                                            <button type="button" class="btn btn-sm btn-danger" onclick="closeItem()"><i class="fa fa-reply-all"></i>关 闭 </button>
+                                            <button type="button" class="btn btn-sm btn-danger" onclick="QcNav.back('qc/dashboard','质控看板')"><i class="fa fa-reply-all"></i>关 闭 </button>
                                         </div>
                                     </div>
                                 </form>
@@ -236,7 +242,29 @@
 		
 		function submitUserInfo() {
 	        if ($.validate.form()) {
-	        	$.operate.saveModal(ctx + "system/user/profile/update", $('#form-user-edit').serialize());
+	        	$.ajax({
+	        		url: ctx + "system/user/profile/update",
+	        		type: "post",
+	        		dataType: "json",
+	        		data: $('#form-user-edit').serialize(),
+	        		success: function(res) {
+	        			if (res && res.code === 0) {
+	        				try {
+	        					var newName = $.common.trim($("input[name='userName']").val());
+	        					if (newName && window.parent && window.parent.$) {
+	        						window.parent.$('#topUserName').text(newName);
+	        					}
+	        				} catch (e) {}
+	        				$.modal.msgSuccess("保存成功");
+	        				setTimeout(function() { window.location.reload(); }, 500);
+	        			} else {
+	        				$.modal.alertError((res && res.msg) || "保存失败");
+	        			}
+	        		},
+	        		error: function() {
+	        			$.modal.alertError("保存请求异常，请重试");
+	        		}
+	        	});
 	        }
 	    }
 	    

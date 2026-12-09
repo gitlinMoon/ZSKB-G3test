@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
+import com.ca.report.it.service.QcDashboardService;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.config.RuoYiConfig;
 import com.ruoyi.common.core.controller.BaseController;
@@ -44,6 +45,9 @@ public class SysProfileController extends BaseController
     @Autowired
     private SysPasswordService passwordService;
 
+    @Autowired(required = false)
+    private QcDashboardService qcDashboardService;
+
     /**
      * 个人信息
      */
@@ -54,6 +58,16 @@ public class SysProfileController extends BaseController
         mmap.put("user", user);
         mmap.put("roleGroup", userService.selectUserRoleGroup(user.getUserId()));
         mmap.put("postGroup", userService.selectUserPostGroup(user.getUserId()));
+        if (qcDashboardService != null)
+        {
+            mmap.putAll(qcDashboardService.roleUiMeta());
+        }
+        else
+        {
+            mmap.put("roleIconClass", user.isAdmin() ? "fa-cog" : "fa-user");
+            mmap.put("roleAvatarBg", user.isAdmin() ? "#2B6CB0" : "#64748B");
+            mmap.put("roleBadgeTitle", user.isAdmin() ? "系统运维" : "系统用户");
+        }
         return prefix + "/profile";
     }
 

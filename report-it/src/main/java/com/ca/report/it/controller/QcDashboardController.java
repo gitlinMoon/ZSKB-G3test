@@ -48,4 +48,11 @@ public class QcDashboardController extends BaseController
     {
         return AjaxResult.success(dashboardService.load(year, orgId));
     }
+
+    @GetMapping("/reminders/top")
+    @ResponseBody
+    public AjaxResult headerReminders()
+    {
+        return AjaxResult.success(dashboardService.headerReminders());
+    }
 }

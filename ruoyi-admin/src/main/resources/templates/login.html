@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-    <title>登录若依系统</title>
-    <meta name="description" content="若依后台管理框架">
+    <title>登录 · IT 质控合规上报系统</title>
+    <meta name="description" content="顾连医疗 IT 质控合规上报系统">
     <link href="../static/css/bootstrap.min.css" th:href="@{/css/bootstrap.min.css}" rel="stylesheet"/>
     <link href="../static/css/font-awesome.min.css" th:href="@{/css/font-awesome.min.css}" rel="stylesheet"/>
     <link href="../static/css/style.min.css" th:href="@{/css/style.min.css}" rel="stylesheet"/>
@@ -26,26 +26,25 @@
             <div class="col-sm-7">
                 <div class="signin-info">
                     <div class="logopanel m-b">
-                        <h1><img alt="[ 若依 ]" src="../static/ruoyi.png" th:src="@{/ruoyi.png}"></h1>
+                        <h1 style="font-size:26px;font-weight:700;letter-spacing:1px;"><i class="fa fa-shield" style="margin-right:8px;"></i>IT 质控合规上报系统</h1>
                     </div>
                     <div class="m-b"></div>
-                    <h4>欢迎使用 <strong>若依 后台管理系统</strong></h4>
+                    <h4>欢迎使用 <strong>顾连医疗信息部质控合规平台</strong></h4>
                     <ul class="m-b">
-                        <li><i class="fa fa-arrow-circle-o-right m-r-xs"></i> SpringBoot</li>
-                        <li><i class="fa fa-arrow-circle-o-right m-r-xs"></i> Mybatis</li>
-                        <li><i class="fa fa-arrow-circle-o-right m-r-xs"></i> Shiro</li>
-                        <li><i class="fa fa-arrow-circle-o-right m-r-xs"></i> Thymeleaf</li>
-                        <li><i class="fa fa-arrow-circle-o-right m-r-xs"></i> Bootstrap</li>
+                        <li><i class="fa fa-check-circle-o m-r-xs"></i> 全集团 37 项年度质控事项统一排程与填报</li>
+                        <li><i class="fa fa-check-circle-o m-r-xs"></i> 到期自动冻结初判、批次抽样与专职复核</li>
+                        <li><i class="fa fa-check-circle-o m-r-xs"></i> 多角色实时质控看板与全链路可追溯留痕</li>
+                        <li><i class="fa fa-check-circle-o m-r-xs"></i> 整改义务闭环跟踪与年度合规汇总导出</li>
                     </ul>
                     <strong th:if="${isAllowRegister}">还没有账号？ <a th:href="@{/register}">立即注册&raquo;</a></strong>
                 </div>
             </div>
             <div class="col-sm-5">
                 <form id="signupForm" autocomplete="off">
-                    <h4 class="no-margins">登录：</h4>
-                    <p class="m-t-md">你若不离不弃，我必生死相依</p>
-                    <input type="text"     name="username" class="form-control uname"     placeholder="用户名" value="admin"    />
-                    <input type="password" name="password" class="form-control pword"     placeholder="密码"   value="admin123" />
+                    <h4 class="no-margins">账号登录</h4>
+                    <p class="m-t-md">请使用您的系统分配账号登录</p>
+                    <input type="text"     name="username" class="form-control uname"     placeholder="用户名" value="" />
+                    <input type="password" name="password" class="form-control pword"     placeholder="密码"   value="" />
 					<div class="row m-t" th:if="${captchaEnabled==true}">
 						<div class="col-xs-6">
 						    <input type="text" name="validateCode" class="form-control code" placeholder="验证码" maxlength="5" />
@@ -65,7 +64,7 @@
         </div>
         <div class="signup-footer">
             <div class="pull-left">
-                Copyright © 2018-2026 ruoyi.vip All Rights Reserved. <br>
+                Copyright © 2026 顾连医疗 · IT 质控合规上报系统 <br>
             </div>
         </div>
     </div>

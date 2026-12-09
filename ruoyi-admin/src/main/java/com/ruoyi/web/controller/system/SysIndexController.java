@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
+import com.ca.report.it.service.QcDashboardService;
 import com.ruoyi.common.config.RuoYiConfig;
 import com.ruoyi.common.constant.ShiroConstants;
 import com.ruoyi.common.core.controller.BaseController;
@@ -43,6 +44,9 @@ public class SysIndexController extends BaseController
 
     @Autowired
     private SysPasswordService passwordService;
+
+    @Autowired(required = false)
+    private QcDashboardService qcDashboardService;
 
     // 系统首页
     @GetMapping("/index")
@@ -129,10 +133,14 @@ public class SysIndexController extends BaseController
         CookieUtils.setCookie(response, "nav-style", style);
     }
 
-    // 系统介绍
+    // 系统介绍（质控相关角色及管理员默认进入质控实时看板）
     @GetMapping("/system/main")
     public String main(ModelMap mmap)
     {
+        if (qcDashboardService != null && qcDashboardService.canAccessDashboard())
+        {
+            return "forward:/qc/dashboard";
+        }
         mmap.put("version", RuoYiConfig.getVersion());
         return "main";
     }

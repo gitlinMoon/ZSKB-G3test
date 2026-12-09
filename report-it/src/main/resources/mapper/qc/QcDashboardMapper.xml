@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ca.report.it.mapper.QcDashboardMapper">
+
+    <select id="selectOrgTaskSnapshots" resultType="map">
+        select t.task_id as taskId, t.org_id as orgId, t.item_id as itemId, i.code as itemCode,
+               t.period_key as periodKey, t.batch, t.status as taskStatus, t.assignee_id as assigneeId, t.due_date as dueDate,
+               w.opening_date as openingDate, w.normal_due_date as normalDueDate, w.final_end_at as finalEndAt,
+               w.scoring_mode as scoringMode, w.assessment_phase as assessmentPhase, w.collection_task_id as collectionTaskId,
+               w.source_kind as sourceKind, w.source_id as sourceId, w.initial_rule_json as initialRuleJson,
+               f.freeze_id as freezeId, f.frozen_sub_id as frozenSubId, f.values_snapshot_json as frozenValuesJson,
+               f.frozen_at as frozenAt, f.initial_deduct as initialDeduct, f.initial_detail_json as initialDetailJson,
+               fs.submitted_time as frozenSubmittedTime,
+               s.sub_id as latestSubId, s.status as latestSubStatus, s.values_json as latestValuesJson,
+               s.submitted_time as latestSubmittedTime,
+               r.status as reviewStatus, r.effective_deduct as reviewEffectiveDeduct,
+               v.component_detail_json as reviewComponentDetailJson,
+               rb.expected_reports as rbExpectedReports, rb.quarter_no as rbQuarter
+        from qc_it_workflow_task w
+        join qc_it_task t on t.task_id = w.task_id
+        join qc_it_item i on i.item_id = t.item_id
+        left join qc_it_task_freeze f on f.task_id = t.task_id
+        left join qc_it_submission fs on fs.sub_id = f.frozen_sub_id
+        left join qc_it_submission s on s.sub_id = (
+            select s2.sub_id from qc_it_submission s2 where s2.task_id = t.task_id order by s2.version_no desc limit 1
+        )
+        left join qc_it_sample_review_task r on r.freeze_id = f.freeze_id
+        left join qc_it_sample_verdict v on v.verdict_id = r.effective_verdict_id and v.review_task_id = r.review_task_id
+        left join qc_it_rb_calendar rb on rb.task_id = t.task_id
+        where w.assessment_year = #{year} and t.org_id = #{orgId}
+        order by i.no asc, w.opening_date asc, w.final_end_at asc, t.task_id asc
+    </select>
+
+    <select id="selectSubmissionAttachmentCounts" resultType="map">
+        select sa.sub_id as subId, sa.field_key as fieldKey, count(*) as cnt
+        from qc_it_submission_attachment sa
+        where sa.sub_id in
+        <foreach collection="subIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        group by sa.sub_id, sa.field_key
+    </select>
+
+    <select id="selectFillerAssignedItemCodes" resultType="java.lang.String">
+        select distinct i.code
+        from qc_it_item i
+        where i.status = '0'
+          and (
+              exists (
+                  select 1 from qc_it_assignment a
+                  where a.org_id = #{orgId} and a.item_id = i.item_id and a.assignee_id = #{userId}
+              )
+              or exists (
+                  select 1 from qc_it_task t
+                  join qc_it_workflow_task w on w.task_id = t.task_id
+                  where w.assessment_year = #{year} and t.org_id = #{orgId}
+                    and t.item_id = i.item_id and t.assignee_id = #{userId}
+              )
+          )
+    </select>
+
+    <select id="selectOrgBfStatus" resultType="map">
+        select b.task_id as taskId, b.business_month as businessMonth,
+               w.opening_date as openingDate, w.normal_due_date as normalDueDate, w.final_end_at as finalEndAt,
+               t.status as taskStatus, f.freeze_id as freezeId, f.frozen_sub_id as frozenSubId,
+               f.initial_deduct as initialDeduct, r.status as reviewStatus, r.effective_deduct as reviewEffectiveDeduct,
+               (select m.mail_id from qc_it_bf_message m where m.task_id = b.task_id and m.processing_state = 'APPLIED'
+                order by m.received_at desc, m.mail_uid desc, m.mail_id desc limit 1) as appliedMailId,
+               (select m.received_at from qc_it_bf_message m where m.task_id = b.task_id and m.processing_state = 'APPLIED'
+                order by m.received_at desc, m.mail_uid desc, m.mail_id desc limit 1) as appliedReceivedAt,
+               (select count(*) from qc_it_bf_quarantine q where q.task_id = b.task_id and q.processing_state = 'OVERSIZE'
+                and not exists (
+                    select 1 from qc_it_bf_message m2 where m2.task_id = q.task_id and m2.processing_state = 'APPLIED'
+                    and (m2.received_at &gt; q.received_at or (m2.received_at = q.received_at and m2.uid_validity = q.uid_validity and m2.mail_uid &gt; q.mail_uid))
+                )) as unresolvedQuarantines
+        from qc_it_bf_binding b
+        join qc_it_task t on t.task_id = b.task_id
+        join qc_it_workflow_task w on w.task_id = b.task_id
+        left join qc_it_task_freeze f on f.task_id = b.task_id
+        left join qc_it_sample_review_task r on r.freeze_id = f.freeze_id
+        where w.assessment_year = #{year} and t.org_id = #{orgId}
+        order by b.business_month asc, b.task_id asc
+    </select>
+
+    <select id="countOrgSjxhActiveEvents" resultType="int">
+        select count(distinct e.event_id)
+        from qc_it_sjxh_event e
+        join qc_it_sjxh_month_event me on me.event_id = e.event_id
+        join qc_it_sjxh_month m on m.task_id = me.task_id
+        where e.org_id = #{orgId}
+          and e.withdrawn = 0
+          and (m.assessment_year = #{year}
+               or (me.first_submitted_at &gt;= #{startAt} and me.first_submitted_at &lt; #{endAt}))
+    </select>
+
+    <select id="selectOrgSjxhMonthlyTasks" resultType="map">
+        select m.task_id as taskId, m.submission_month as submissionMonth,
+               m.opening_date as openingDate, m.normal_due_date as normalDueDate, m.final_end_at as finalEndAt,
+               t.status as taskStatus,
+               (select count(*) from qc_it_sjxh_month_event me
+                join qc_it_sjxh_event e on e.event_id = me.event_id
+                where me.task_id = m.task_id and e.withdrawn = 0) as eventCount
+        from qc_it_sjxh_month m
+        join qc_it_task t on t.task_id = m.task_id
+        where m.assessment_year = #{year} and m.org_id = #{orgId}
+        order by m.submission_month asc, m.task_id asc
+    </select>
+
+    <select id="selectReviewerTasks" resultType="map">
+        select r.review_task_id as reviewTaskId, r.batch_id as sampleBatchId,
+               r.status as reviewStatus, r.effective_deduct as effectiveDeduct,
+               r.effective_verdict_id as effectiveVerdictId,
+               r.assigned_at as assignedAt, r.completed_at as completedAt,
+               f.freeze_id as freezeId, f.initial_deduct as initialDeduct, f.frozen_at as frozenAt,
+               w.task_id as taskId, w.scoring_mode as scoringMode, w.assessment_phase as assessmentPhase,
+               w.collection_task_id as collectionTaskId, w.full_score_snapshot as fullScore,
+               w.assessment_year as assessmentYear,
+               t.period_key as periodKey, t.batch, t.due_date as dueDate,
+               o.org_id as orgId, o.org_code as orgCode, o.org_name as orgName,
+               i.code as itemCode, i.name as itemName, i.no as itemNo,
+               v.verdict_id as verdictId, v.previous_verdict_id as previousVerdictId,
+               v.created_at as verdictAt, v.correction_reason as correctionReason
+        from qc_it_sample_review_task r
+        join qc_it_task_freeze f on f.freeze_id = r.freeze_id
+        join qc_it_workflow_task w on w.task_id = f.task_id
+        join qc_it_task t on t.task_id = f.task_id
+        join qc_it_org o on o.org_id = t.org_id
+        join qc_it_item i on i.item_id = t.item_id
+        left join qc_it_sample_verdict v on v.verdict_id = r.effective_verdict_id and v.review_task_id = r.review_task_id
+        where r.reviewer_id = #{reviewerId}
+          and w.assessment_year = #{year}
+          and r.status in ('PENDING', 'COMPLETED')
+          and not exists (
+              select 1 from qc_it_dynamic_obligation d
+              where w.source_kind = 'ZGZL' and d.obligation_id = w.source_id and d.status = 'CANCELLED'
+          )
+        order by case r.status when 'PENDING' then 0 else 1 end,
+                 r.assigned_at asc, r.review_task_id asc
+    </select>
+
+</mapper>

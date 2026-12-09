@@ -55,6 +55,7 @@
 					</div>
 				</form>
                 <p class="text-muted">材料所属期表示材料对应的月份或季度，与实际提交时间不同。</p>
+                <a class="btn btn-primary btn-sm" th:href="@{/qc/dashboard}">质控看板</a>
                 <a class="btn btn-default btn-sm" th:href="@{/qc/schedule/reminders}">查看填报提醒</a>
                 <a class="btn btn-default btn-sm" th:href="@{/qc/sjxh}">销毁事件填报</a>
                 <a class="btn btn-default btn-sm" th:href="@{/qc/score}">得分与进度</a>
@@ -82,6 +83,9 @@
         var levelMap = { 'A': ['qc-b-a', 'A 自动判分'], 'B': ['qc-b-b', 'B 集团抽验'], 'C': ['qc-b-c', 'C 现场检查'] };
 
         $(function() {
+            var sp = new URLSearchParams(window.location.search);
+            if (sp.get('orgId')) { $('#taskOrg').val(sp.get('orgId')); }
+            if (sp.get('itemCode')) { $('#itemCode').val(sp.get('itemCode')); }
             $('#taskOrg').select2({ placeholder: '所有机构', allowClear: true, width: '320px' });
             $('#itemCode').select2({ placeholder: '所有', allowClear: true, width: '200px' });
             $('#task-form').on('reset', function() {

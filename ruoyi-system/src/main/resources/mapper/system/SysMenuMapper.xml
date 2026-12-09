@@ -39,8 +39,8 @@
                 where qur.user_id=#{${qcUserId}} and qr.role_key='qc_admin'
                   and qr.status='0' and qr.del_flag='0'
             )
-            or m.url='/qc/review'
-            or (m.menu_type='M' and m.menu_id in (select parent_id from sys_menu where url='/qc/review'))
+            or m.url in ('/qc/review','/qc/dashboard')
+            or (m.menu_type='M' and m.menu_id in (select parent_id from sys_menu where url in ('/qc/review','/qc/dashboard')))
             or (m.menu_type='F' and m.parent_id in (select menu_id from sys_menu where url='/qc/review')
                 and m.perms like 'qc:review:%')
         )

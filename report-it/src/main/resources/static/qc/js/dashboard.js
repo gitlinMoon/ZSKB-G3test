@@ -11,6 +11,7 @@
         filterCat: 'ALL',
         searchKey: '',
         reviewerBucketFilter: null,
+        masonryCols: 3,
         charts: []
     };
 
@@ -27,6 +28,10 @@
     }
 
     function openPage(title, path) {
+        if (window.QcNav && typeof window.QcNav.open === 'function') {
+            window.QcNav.open(title, path);
+            return;
+        }
         var url = cfg.ctx + String(path || '').replace(/^\/+/, '');
         if (window.$ && $.modal && typeof $.modal.openTab === 'function' && window.top !== window.self) {
             $.modal.openTab(title, url);
@@ -50,9 +55,56 @@
         return chart;
     }
 
+    function calcMasonryCols() {
+        var w = window.innerWidth || document.documentElement.clientWidth || 1200;
+        if (w >= 1120) return 3;
+        if (w >= 720) return 2;
+        return 1;
+    }
+
+    function estimateCardHeight(card) {
+        var blocks = card.blocks || [];
+        var rows = blocks.length >= 6 ? Math.ceil(blocks.length / 3)
+            : blocks.length === 4 ? 2
+            : 1;
+        return 132 + rows * 78 + (card.extra && card.extra.gapText ? 18 : 0);
+    }
+
+    function renderMasonryGrid(filtered, data) {
+        var maxCols = calcMasonryCols();
+        state.masonryCols = maxCols;
+        var colCount = Math.max(1, Math.min(maxCols, filtered.length));
+        var cols = [];
+        var heights = [];
+        for (var i = 0; i < colCount; i++) {
+            cols.push([]);
+            heights.push(0);
+        }
+        for (var k = 0; k < filtered.length; k++) {
+            var card = filtered[k];
+            var bestIdx = 0;
+            for (var c = 1; c < colCount; c++) {
+                if (heights[c] < heights[bestIdx]) { bestIdx = c; }
+            }
+            cols[bestIdx].push(renderSingleItemCard(card, data));
+            heights[bestIdx] += estimateCardHeight(card);
+        }
+        var cls = 'qc-masonry' + (colCount === 1 && filtered.length === 1 ? ' qc-masonry-single' : '');
+        return '<div class="' + cls + '">' + cols.map(function (colCards) {
+            return '<div class="qc-masonry-col">' + colCards.join('') + '</div>';
+        }).join('') + '</div>';
+    }
+
     function resizeCharts() {
         for (var i = 0; i < state.charts.length; i++) {
             try { state.charts[i].resize(); } catch (e) { /* ignore */ }
+        }
+        if (state.data && (state.data.viewMode === 'FILLER' || (state.data.viewMode === 'ORG' && state.orgSubView === 'items'))) {
+            var nextCols = calcMasonryCols();
+            if (nextCols !== state.masonryCols) {
+                if (state.data.viewMode === 'FILLER') { renderFillerView(state.data); }
+                else { renderOrgView(state.data); }
+            }
         }
     }
 
@@ -549,7 +601,7 @@
 
         var filtered = filterItems(items);
         var gridHtml = filtered.length
-            ? '<div class="qc-card-grid">' + filtered.map(function (card) { return renderSingleItemCard(card, data); }).join('') + '</div>'
+            ? renderMasonryGrid(filtered, data)
             : '<div class="qc-panel"><div class="qc-empty">' +
                 (items.length === 0 ? '当前年度暂未分配任何事项' : '当前筛选条件下无匹配事项') +
               '</div></div>';
@@ -591,12 +643,9 @@
         var blocksHtml = blocks.map(function (b) {
             if (b.unopened) {
                 return '<div class="qc-block qc-block-unopened">' +
-                    '<div class="qc-blur-bg"><div class="qc-block-title">' + esc(b.title) + '</div><div class="qc-block-metric">----</div></div>' +
-                    '<div class="qc-unopened-mask">' +
-                        '<div class="qc-unopened-title">' + esc(b.title) + ' · 未开启</div>' +
-                        '<div class="qc-unopened-days">距开启 ' + esc(b.daysUntilOpen) + ' 天</div>' +
-                        (b.openDate ? '<div class="qc-unopened-date">' + esc(b.openDate) + '</div>' : '') +
-                    '</div>' +
+                    '<div class="qc-unopened-title">' + esc(b.title) + ' · 未开启</div>' +
+                    '<div class="qc-unopened-days">距开启 ' + esc(b.daysUntilOpen) + ' 天</div>' +
+                    (b.openDate ? '<div class="qc-unopened-date">' + esc(b.openDate) + '</div>' : '') +
                 '</div>';
             }
             var tCls = b.tone ? (' tone-' + esc(b.tone)) : '';

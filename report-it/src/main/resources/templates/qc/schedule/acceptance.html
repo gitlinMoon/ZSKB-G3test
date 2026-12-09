@@ -6,7 +6,8 @@
 <label>下一阶段日期：<input type="date" id="target-date" min="2025-11-05" max="2026-11-15" th:value="${today}"></label>
 <button class="btn btn-warning" id="advance-date">推进验收日期</button>
 <button class="btn btn-primary" id="run-worker">执行到期冻结、抽样与分派</button>
-<a class="btn btn-default" th:href="@{/qc/schedule}">排程</a><a class="btn btn-default" th:href="@{/qc/task}">填报任务</a>
+<button type="button" class="btn btn-default" onclick="QcNav.back('qc/schedule','上报排程')"><i class="fa fa-arrow-left"></i> 返回</button>
+<a class="btn btn-default" data-qc-tab="上报排程" th:href="@{/qc/schedule}">排程</a> <a class="btn btn-default" data-qc-tab="填报任务" th:href="@{/qc/task}">填报任务</a>
 <ul><li th:each="p:${profiles}" th:text="${p.label + '：' + p.date}"></li></ul>
 <p id="worker-result"></p>
 </div></div></div><th:block th:include="include :: footer" /><script th:src="@{/qc/js/review-feedback.js}"></script><script th:src="@{/qc/js/schedule-view.js}"></script>

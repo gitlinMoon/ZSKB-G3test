@@ -9,7 +9,7 @@
             <li>机构：<select name="orgCode"><option value="">全部</option><option th:each="o:${orgs}" th:value="${o.orgCode}" th:text="${o.orgCode+' '+o.orgName}"></option></select></li>
             <li>状态：<select name="q"><option value="all">全部</option><option value="pending">待复核</option><option value="done">已复核</option></select></li>
             <li>事项：<select name="itemCode"><option value="">全部</option><option th:each="i:${items}" th:value="${i.code}" th:text="${i.code+' '+i.name}"></option></select></li>
-            <li><a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()">搜索</a> <a class="btn btn-warning btn-rounded btn-sm" onclick="$.form.reset()">重置</a> <a class="btn btn-info btn-rounded btn-sm" th:href="@{/qc/dashboard}">质控看板</a></li>
+            <li><a class="btn btn-primary btn-rounded btn-sm" onclick="$.table.search()">搜索</a> <a class="btn btn-warning btn-rounded btn-sm" onclick="$.form.reset()">重置</a> <a class="btn btn-info btn-rounded btn-sm" data-qc-tab="质控看板" th:href="@{/qc/dashboard}">质控看板</a> <a class="btn btn-default btn-rounded btn-sm" href="javascript:void(0)" onclick="QcNav.back('qc/dashboard','质控看板')"><i class="fa fa-arrow-left"></i> 返回</a></li>
         </ul></div></form>
     </div>
     <div class="col-sm-12 select-table table-striped"><table id="bootstrap-table"></table></div>

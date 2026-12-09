@@ -9,7 +9,7 @@
     <p>全年要求 <strong th:text="${data.collection.requiredCount}"></strong> 条真实业务记录；按业务记录累计，重复上传不增加次数。</p>
     <p>请如实提报，会抽查证明材料。已完成阶段复核的记录定档，不能撤回、补传或替换；后续可以新增其他记录。</p>
     <p th:if="${data.canWrite!=true}" th:text="${data.writeUnavailableReason}"></p>
-    <button type="button" class="btn btn-default" onclick="QcReviewFeedback.backToTasks()">返回</button>
+    <button type="button" class="btn btn-default" onclick="QcNav.back('qc/task','填报任务')"><i class="fa fa-arrow-left"></i> 返回</button>
     <button th:if="${data.canWrite}" type="button" class="btn btn-primary" id="annualAdd">新增一条记录</button>
 </div>
 <div class="annual-card" id="annualDeclaration" th:if="${data.task.itemCode=='ZHLC' and (data.declaration!=null or data.declarationSnapshot!=null)}">

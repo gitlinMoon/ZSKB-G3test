@@ -2,7 +2,8 @@
 <style>.score-wrap{max-width:1500px;margin:auto;padding:18px}.score-card{background:white;padding:20px;margin-bottom:20px;border-radius:10px}.score-stats{display:flex;flex-wrap:wrap;gap:22px;margin:18px 0}.score-stats strong{font-size:25px;display:block}.score-stats small{display:block;color:#637384}.score-table{width:100%;border-collapse:collapse}.score-table th,.score-table td{padding:10px;border-bottom:1px solid #e8edf2}.score-table th{background:#f4f7fa}.score-muted{color:#677787}.score-warn{color:#b2600a} .score-scroll{overflow-x:auto} @media(max-width:600px){.score-wrap{padding:8px}.score-card{padding:13px}.score-table{min-width:850px}}</style></head>
 <body class="gray-bg"><main class="score-wrap"><section class="score-card"><h2 th:text="${data.year + '年度质控得分与进度'}"></h2>
 <p th:text="${data.notice}"></p><p class="score-muted">已确认得分只累计该事项全年要求均已完成、无未来必需批次且无待审的事项。未交、未到期、待审核分别显示进度，待审时仍保留冻结初判扣分。</p>
-<a class="btn btn-default" th:href="@{/qc/dashboard}">质控看板</a>
+<button type="button" class="btn btn-default" onclick="QcNav.back('qc/dashboard','质控看板')"><i class="fa fa-arrow-left"></i> 返回</button>
+<a class="btn btn-default" data-qc-tab="质控看板" th:href="@{/qc/dashboard}">质控看板</a>
 <button class="btn btn-default" onclick="window.location.reload()">刷新当前结果</button>
 <a class="btn btn-primary" th:href="${selectedOrgId != null} ? @{/qc/score/progress/export(year=${data.year},orgId=${selectedOrgId})} : @{/qc/score/progress/export(year=${data.year})}">导出当前授权机构</a>
 <p class="score-muted" th:text="${'当前业务日期：' + data.businessDate}"></p></section>
@@ -17,4 +18,4 @@
 <div class="score-scroll"><table class="score-table"><thead><tr><th>事项</th><th>满分</th><th>当前暂计</th><th>有效扣分</th><th>批次完成</th><th>未开放</th><th>已交待冻结</th><th>待复核</th><th>状态</th><th></th></tr></thead>
 <tbody><tr th:each="i:${o.items}"><td th:text="${i.itemCode + ' ' + i.itemName}"></td><td th:text="${#numbers.formatDecimal(i.fullScore,1,2)}"></td><td th:text="${#numbers.formatDecimal(i.currentScore,1,2)}"></td>
 <td th:text="${#numbers.formatDecimal(i.effectiveDeduct,1,2)}"></td><td th:text="${i.completedBatches + ' / ' + i.expectedBatches}"></td><td th:text="${i.unopenedBatches}"></td><td th:text="${i.awaitingFreeze}"></td><td th:text="${i.pendingReviews}"></td><td th:text="${i.status}"></td>
-<td><a th:href="@{/qc/score/progress/item(year=${data.year},orgId=${o.orgId},code=${i.itemCode})}">进度与扣分</a></td></tr></tbody></table></div></section></main><th:block th:include="include :: footer" /></body></html>
+<td><a data-qc-tab="事项进度与扣分" th:href="@{/qc/score/progress/item(year=${data.year},orgId=${o.orgId},code=${i.itemCode})}">进度与扣分</a></td></tr></tbody></table></div></section></main><th:block th:include="include :: footer" /></body></html>

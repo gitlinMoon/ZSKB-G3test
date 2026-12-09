@@ -266,6 +266,39 @@ $(function() {
         }
     });
 
+    function resolveMenuCanonicalTab(url) {
+        var homeId = $('.menuTabs .menuTab:first').data('id') || '/system/main';
+        try {
+            var parsed = new URL(url, window.location.origin);
+            var path = parsed.pathname;
+            if (/\/(qc\/dashboard|system\/main)\/?$/.test(path)) {
+                return { tabId: homeId, isHome: true, targetPathSearch: parsed.pathname + parsed.search };
+            }
+            if (/\/qc\/(task|review|score|corrective|schedule)\/?$/.test(path)) {
+                return { tabId: path.replace(/\/$/, ''), isHome: false, targetPathSearch: parsed.pathname.replace(/\/$/, '') + parsed.search };
+            }
+            return { tabId: url, isHome: false, targetPathSearch: parsed.pathname + parsed.search };
+        } catch (e) {
+            return { tabId: url, isHome: false, targetPathSearch: url };
+        }
+    }
+
+    function iframeHasDrifted(iframeEl, canonical) {
+        try {
+            if (!iframeEl || !iframeEl.contentWindow || !iframeEl.contentWindow.location) return false;
+            var loc = iframeEl.contentWindow.location;
+            if (!loc.href || loc.href === 'about:blank') return false;
+            var actualPath = loc.pathname.replace(/\/$/, '');
+            var actual = actualPath + loc.search;
+            if (canonical.isHome) {
+                return !/\/(qc\/dashboard|system\/main)$/.test(actualPath);
+            }
+            return actual !== canonical.targetPathSearch;
+        } catch (e) {
+            return false;
+        }
+    }
+
     function menuItem() {
         // 获取标识数据
         var dataUrl = $(this).attr('href'),
@@ -287,21 +320,27 @@ $(function() {
         setIframeUrl(dataUrl);
         if (dataUrl == undefined || $.trim(dataUrl).length == 0) return false;
 
+        var canonical = resolveMenuCanonicalTab(dataUrl);
+        var tabId = canonical.tabId;
+
         // 选项卡菜单已存在
         $('.menuTab').each(function() {
-            if ($(this).data('id') == dataUrl) {
+            if ($(this).data('id') == tabId) {
                 if (!$(this).hasClass('active')) {
                     $(this).addClass('active').siblings('.menuTab').removeClass('active');
                     scrollToTab(this);
                     // 显示tab对应的内容区
                     $('.mainContent .RuoYi_iframe').each(function() {
-                        if ($(this).data('id') == dataUrl) {
+                        if ($(this).data('id') == tabId) {
                             openToCurrentTab(this);
                             return false;
                         }
                     });
                 }
-                if (isRefresh) {
+                var targetIframe = $('.mainContent .RuoYi_iframe[data-id="' + tabId + '"]')[0];
+                if (iframeHasDrifted(targetIframe, canonical)) {
+                    $(targetIframe).attr('src', canonical.isHome ? tabId : dataUrl);
+                } else if (isRefresh) {
                     refreshTab();
                 }
                 flag = false;
@@ -310,11 +349,11 @@ $(function() {
         });
         // 选项卡菜单不存在
         if (flag) {
-            var str = '<a href="javascript:;" class="active menuTab" data-id="' + dataUrl + '">' + menuName + ' <i class="fa fa-times-circle"></i></a>';
+            var str = '<a href="javascript:;" class="active menuTab" data-id="' + tabId + '">' + menuName + ' <i class="fa fa-times-circle"></i></a>';
             $('.menuTab').removeClass('active');
 
             // 添加选项卡对应的iframe
-            var str1 = '<iframe class="RuoYi_iframe" name="iframe' + dataIndex + '" width="100%" height="100%" src="' + dataUrl + '" frameborder="0" data-id="' + dataUrl + '" data-refresh="' + isRefresh + '" seamless></iframe>';
+            var str1 = '<iframe class="RuoYi_iframe" name="iframe' + dataIndex + '" width="100%" height="100%" src="' + dataUrl + '" frameborder="0" data-id="' + tabId + '" data-refresh="' + isRefresh + '" seamless></iframe>';
             if (isScrollToTop) {
                 $('.mainContent').find('iframe.RuoYi_iframe').hide();
             } else {

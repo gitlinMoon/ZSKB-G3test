@@ -15,7 +15,7 @@
         rows.forEach(function(item){var row=document.createElement('tr');
             [item.orgName,item.itemName,item.periodLabel,item.remindDate,item.normalDue,item.finalDue,item.taskStatus].forEach(function(value){textCell(row,value);});
             var cell=textCell(row,'');var id=Number(item.taskId);
-            if(Number.isSafeInteger(id)&&id>0){var link=document.createElement('a');link.href=base+'qc/task/fill/'+id;link.textContent='查看任务';cell.appendChild(link);}
+            if(Number.isSafeInteger(id)&&id>0){var link=document.createElement('a');link.href=base+'qc/task/fill/'+id;link.setAttribute('data-qc-tab','质控填报');link.textContent='查看任务';cell.appendChild(link);}
             table.appendChild(row);
         });container.replaceChildren(table);
     }};

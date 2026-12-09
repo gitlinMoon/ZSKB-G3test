@@ -55,10 +55,11 @@
 					</div>
 				</form>
                 <p class="text-muted">材料所属期表示材料对应的月份或季度，与实际提交时间不同。</p>
-                <a class="btn btn-primary btn-sm" th:href="@{/qc/dashboard}">质控看板</a>
-                <a class="btn btn-default btn-sm" th:href="@{/qc/schedule/reminders}">查看填报提醒</a>
-                <a class="btn btn-default btn-sm" th:href="@{/qc/sjxh}">销毁事件填报</a>
-                <a class="btn btn-default btn-sm" th:href="@{/qc/score}">得分与进度</a>
+                <button type="button" class="btn btn-default btn-sm" onclick="QcNav.back('qc/dashboard','质控看板')"><i class="fa fa-arrow-left"></i> 返回</button>
+                <a class="btn btn-primary btn-sm" data-qc-tab="质控看板" th:href="@{/qc/dashboard}">质控看板</a>
+                <a class="btn btn-default btn-sm" data-qc-tab="填报提醒" th:href="@{/qc/schedule/reminders}">查看填报提醒</a>
+                <a class="btn btn-default btn-sm" data-qc-tab="销毁事件填报" th:href="@{/qc/sjxh}">销毁事件填报</a>
+                <a class="btn btn-default btn-sm" data-qc-tab="得分汇总" th:href="@{/qc/score}">得分与进度</a>
 			</div>
 
 	        <div class="col-sm-12 select-table table-striped">

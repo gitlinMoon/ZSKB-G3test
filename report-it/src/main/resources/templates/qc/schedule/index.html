@@ -31,10 +31,10 @@
                     机构范围或已保存配置发生变化，请先核对变更，当前不能继续启用。</p>
                 <button class="btn btn-primary" id="activate-plan" th:disabled="${!preview.canActivate}"
                     th:text="${preview.activated ? '核对已启用排程' : '启用本年度排程'}"></button>
-                <button type="button" class="btn btn-default" onclick="$.modal.openTab('填报任务',ctx+'qc/task')">填报任务</button>
-                <a class="btn btn-default" th:href="@{/qc/channels}">完整年度通道</a>
-                <a class="btn btn-default" th:href="@{/qc/schedule/reminders}">填报提醒</a>
-                <a class="btn btn-warning" th:if="${acceptanceMode}" th:href="@{/qc/acceptance}">本地验收控制</a>
+                <button type="button" class="btn btn-default" onclick="QcNav.open('填报任务',ctx+'qc/task')">填报任务</button>
+                <a class="btn btn-default" data-qc-tab="完整年度通道" th:href="@{/qc/channels}">完整年度通道</a>
+                <a class="btn btn-default" data-qc-tab="填报提醒" th:href="@{/qc/schedule/reminders}">填报提醒</a>
+                <a class="btn btn-warning" th:if="${acceptanceMode}" data-qc-tab="本地验收控制" th:href="@{/qc/acceptance}">本地验收控制</a>
                 <div class="table-responsive" style="margin-top:18px">
                     <table class="table table-bordered">
                         <thead>

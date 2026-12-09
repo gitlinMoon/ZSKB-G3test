@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="zh" xmlns:th="http://www.thymeleaf.org"><head><th:block th:include="include :: header('销毁检查材料')" /></head>
-<body class="gray-bg"><main class="wrapper wrapper-content"><h3>本批销毁事件材料</h3><p>本月材料收口前展示当前有效事件，收口后展示归档的具体版本。系统不自动判断工作日；是否在实际销毁后5个工作日内上报及证明内容，由抽样复核员核验、按规则扣分。</p>
+<body class="gray-bg"><main class="wrapper wrapper-content"><div style="margin-bottom:10px"><button type="button" class="btn btn-default btn-sm" onclick="QcNav.back('qc/sjxh','销毁事件填报')"><i class="fa fa-arrow-left"></i> 返回</button></div><h3>本批销毁事件材料</h3><p>本月材料收口前展示当前有效事件，收口后展示归档的具体版本。系统不自动判断工作日；是否在实际销毁后5个工作日内上报及证明内容，由抽样复核员核验、按规则扣分。</p>
 <p th:if="${#lists.isEmpty(records)}">本检查未关联有效销毁事件，不据此虚构缺报或用户零业务声明。</p>
 <section class="panel panel-default" th:each="r:${records}"><div class="panel-heading" th:text="${'事件 #'+r.eventId+' · 版本 #'+r.versionId}"></div><div class="panel-body">
 <p th:text="${'销毁日期：'+r.values.time+'；方式：'+r.values.way}"></p><p th:text="${'执行人：'+r.values.executor+'；监督人：'+r.values.supervisor}"></p><p th:if="${r.get('firstSubmittedAt')!=null}" th:text="${'首次上报时间：'+r.get('firstSubmittedAt')}"></p><p th:text="${'本版本受理时间：'+r.acceptedAt}"></p>

@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="zh" xmlns:th="http://www.thymeleaf.org"><head><th:block th:include="include :: header('备份邮件填报')"/></head>
 <body class="gray-bg"><main class="wrapper wrapper-content"><div class="ibox"><div class="ibox-content">
-<h3 th:text="${data.task.orgName + ' · HIS核心系统备份'}"></h3>
+<div style="margin-bottom:10px"><button type="button" class="btn btn-default btn-sm" onclick="QcNav.back('qc/task','填报任务')"><i class="fa fa-arrow-left"></i> 返回</button></div><h3 th:text="${data.task.orgName + ' · HIS核心系统备份'}"></h3>
 <p>本事项由系统读取邮箱收报，无需重复上传。请按以下主题发送真实月报：</p><pre th:text="${data.subjectTemplate}"></pre>
 <p>实际收信时间决定是否在填报窗口内；窗口内新的有效邮件形成新版本，原件与历史保留。最终截止后锁定材料，抽样复核内容。</p>
 <p th:if="${data.effective.isEmpty()}">目前没有生效的本月邮件。邮箱故障或读取未完成不会被直接当作缺报判分。</p>

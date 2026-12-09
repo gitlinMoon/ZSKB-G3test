@@ -114,7 +114,7 @@
     if (!history.length) $('<p>').addClass('sample-note').text('暂无此前已冻结的同机构同事项材料。').appendTo('#sampleHistory');
     history.forEach(function (item) {
         var url = '/qc/review/task/' + Number(data.reviewTask.reviewTaskId) + '/history/' + Number(item.freezeId);
-        $('<p>').append(link(url, (item.periodLabel || item.periodKey || '') + ' · ' + (item.batch || '此前批次'))).appendTo('#sampleHistory');
+        $('<p>').append(link(url, (item.periodLabel || item.periodKey || '') + ' · ' + (item.batch || '此前批次')).attr('data-qc-tab', '历史复核材料').removeAttr('target')).appendTo('#sampleHistory');
     });
     var verdicts = data.verdicts || [];
     if (!verdicts.length) $('<p>').addClass('sample-note').text('尚未裁定。').appendTo('#sampleVerdicts');

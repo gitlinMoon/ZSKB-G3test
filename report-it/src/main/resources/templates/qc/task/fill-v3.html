@@ -186,7 +186,10 @@
 
 <body>
 	<div class="qc-wrap">
-        <p th:if="${data['previousTaskId'] != null}"><a class="btn btn-default" target="_blank" rel="noopener" th:href="@{/qc/task/view/{id}(id=${data['previousTaskId']})}">查看上一轮演练材料</a></p>
+        <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-default btn-sm" onclick="QcNav.back('qc/task','填报任务')"><i class="fa fa-arrow-left"></i> 返回</button>
+            <a th:if="${data['previousTaskId'] != null}" class="btn btn-default btn-sm" data-qc-tab="上一轮演练材料" th:href="@{/qc/task/view/{id}(id=${data['previousTaskId']})}">查看上一轮演练材料</a>
+        </div>
         <p th:if="${data['previousTaskUnavailable'] == true}">上一轮材料超出当前账号查看权限。</p>
         <section class="qc-card" th:if="${data['correctiveContext'] != null}"><h3>整改任务来源</h3><p th:text="${data.correctiveContext.source}"></p><p th:text="${data.correctiveContext.problem}"></p><p th:text="${'下发日：'+data.correctiveContext.issuedOn+'；整改期限：'+data.correctiveContext.due}"></p></section>
 		<div class="qc-card qc-head" style="position:relative">

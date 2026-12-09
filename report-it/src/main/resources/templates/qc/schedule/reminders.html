@@ -2,7 +2,8 @@
 <html lang="zh" xmlns:th="http://www.thymeleaf.org"><head><th:block th:include="include :: header('填报提醒')" /></head>
 <body class="gray-bg"><div class="wrapper wrapper-content"><div class="ibox"><div class="ibox-content">
 <h3>填报提醒</h3><p>这里汇总已经到提醒日的年度任务；填写、撤回和材料历史仍从填报任务处理。钉钉推送后续接入。</p>
-<a class="btn btn-default" th:href="@{/qc/task}">进入填报任务</a>
+<button type="button" class="btn btn-default" onclick="QcNav.back('qc/task','填报任务')"><i class="fa fa-arrow-left"></i> 返回</button>
+<a class="btn btn-default" data-qc-tab="填报任务" th:href="@{/qc/task}">进入填报任务</a>
 <div id="reminder-list" class="table-responsive" style="margin-top:18px"></div>
 </div></div></div><th:block th:include="include :: footer" />
 <script th:src="@{/qc/js/schedule-view.js}"></script><script th:inline="javascript">QcScheduleView.reminders(document.getElementById('reminder-list'),[[${reminders}]],ctx);</script>

@@ -84,7 +84,7 @@
 			  <ul class="nav">
 			    <li>
 			      <a class="menuItem" th:href="@{/system/main}">
-			      <i class="fa fa-home"></i> <span class="nav-label">首页</span></a>
+			      <i class="fa fa-home"></i> <span class="nav-label" th:text="${homeTabTitle ?: '首页'}">首页</span></a>
 			    </li>
 			  </ul>
 			</div>
@@ -303,7 +303,7 @@
             </button>
             <nav class="page-tabs menuTabs">
                 <div class="page-tabs-content">
-                    <a href="javascript:;" class="menuTab" th:data-id="@{/system/main}">首页</a>
+                    <a href="javascript:;" class="menuTab" th:data-id="@{/system/main}" th:text="${homeTabTitle ?: '首页'}">首页</a>
                 </div>
             </nav>
             <button class="roll-nav roll-right tabRight">

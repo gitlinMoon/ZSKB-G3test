@@ -176,11 +176,12 @@
 <body>
   <main class="package-wrap">
     <section class="package-card package-head">
+      <div style="margin-bottom:10px"><button type="button" class="btn btn-default btn-sm" onclick="QcNav.back('qc/task','填报任务')"><i class="fa fa-arrow-left"></i> 返回</button></div>
       <h2 id="packageTitle">合并填报</h2>
       <div class="package-meta" id="packageMeta"></div>
       <p class="text-warning" id="packageUnavailable" style="display:none"></p>
       <p>本页合并处理当前填写人负责的同包事项。各事项分别留存材料和评分，任一事项提交失败时，本次全部不提交。</p>
-      <p th:if="${data['linkedSjxhUrl'] != null}"><a
+      <p th:if="${data['linkedSjxhUrl'] != null}"><a data-qc-tab="销毁事件填报"
           th:href="@{${data['linkedSjxhUrl']}}">查看本机构实时销毁上报及月检查</a>：销毁证明从常驻入口逐笔登记，本季度包无需重复上传或独立计分。</p>
     </section>
     <div class="alert alert-warning"><strong>请如实提报，会抽查证明材料。</strong> 选“否”、数量为0或材料缺漏，按对应事项规则处理。部分事项允许0报备</div>

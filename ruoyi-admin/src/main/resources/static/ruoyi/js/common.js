@@ -246,31 +246,84 @@ var closeItem = function(dataId){
     }
 }
 
+function resolveQcCanonicalTab(dataUrl, menuName, topWindow) {
+    var homeId = $('.menuTabs .menuTab:first', topWindow).data('id') || '/system/main';
+    var baseTitles = {
+        '/qc/task': '填报任务',
+        '/qc/review': '复核抽验',
+        '/qc/score': '得分汇总',
+        '/qc/corrective': '整改台账',
+        '/qc/schedule': '上报排程'
+    };
+    try {
+        var parsed = new URL(dataUrl, window.location.origin);
+        var cleanPath = parsed.pathname.replace(/\/$/, '');
+        if (/\/(qc\/dashboard|system\/main)$/.test(cleanPath)) {
+            return { tabId: homeId, title: $('.menuTabs .menuTab:first', topWindow).text() || '质控看板', isHome: true, targetPathSearch: cleanPath + parsed.search };
+        }
+        var m = cleanPath.match(/(\/qc\/(task|review|score|corrective|schedule))$/);
+        if (m) {
+            var key = m[1];
+            return { tabId: cleanPath, title: baseTitles[key] || menuName, isHome: false, targetPathSearch: cleanPath + parsed.search };
+        }
+        return { tabId: dataUrl, title: menuName, isHome: false, targetPathSearch: cleanPath + parsed.search };
+    } catch (e) {
+        return { tabId: dataUrl, title: menuName, isHome: false, targetPathSearch: dataUrl };
+    }
+}
+
 /** 创建选项卡 */
 function createMenuItem(dataUrl, menuName, isRefresh) {
     menuName = $.common.escapeHtml(menuName);
-    var panelUrl = window.frameElement.getAttribute('data-id'),
+    var panelUrl = window.frameElement ? window.frameElement.getAttribute('data-id') : '',
     dataIndex = $.common.random(1, 100),
     flag = true;
     if (dataUrl == undefined || $.trim(dataUrl).length == 0) return false;
     var topWindow = $(window.parent.document);
+    var canonical = resolveQcCanonicalTab(dataUrl, menuName, topWindow);
+    var tabId = canonical.tabId;
+    var displayName = $.common.escapeHtml(canonical.title || menuName);
     // 选项卡菜单已存在
     $('.menuTab', topWindow).each(function() {
-        if ($(this).data('id') == dataUrl) {
+        if ($(this).data('id') == tabId) {
+            if (panelUrl && panelUrl !== tabId && !canonical.isHome) {
+                $(this).attr('data-panel', panelUrl).data('panel', panelUrl);
+            }
             if (!$(this).hasClass('active')) {
                 $(this).addClass('active').siblings('.menuTab').removeClass('active');
                 scrollToTab(this);
-                $('.page-tabs-content').animate({ marginLeft: ""}, "fast");
+                $('.page-tabs-content', topWindow).animate({ marginLeft: ""}, "fast");
                 // 显示tab对应的内容区
                 $('.mainContent .RuoYi_iframe', topWindow).each(function() {
-                    if ($(this).data('id') == dataUrl) {
+                    if ($(this).data('id') == tabId) {
                         openToCurrentTab(this);
                         return false;
                     }
                 });
             }
-            if (isRefresh) {
-                refreshTab();
+            var targetIframe = $('.mainContent .RuoYi_iframe[data-id="' + tabId + '"]', topWindow)[0];
+            if (targetIframe) {
+                if (panelUrl && panelUrl !== tabId && !canonical.isHome) {
+                    $(targetIframe).attr('data-panel', panelUrl);
+                }
+                var needNavigate = false;
+                try {
+                    var loc = targetIframe.contentWindow && targetIframe.contentWindow.location;
+                    if (loc && loc.href && loc.href !== 'about:blank') {
+                        var actualPath = loc.pathname.replace(/\/$/, '');
+                        var actual = actualPath + loc.search;
+                        if (canonical.isHome) {
+                            needNavigate = !/\/(qc\/dashboard|system\/main)$/.test(actualPath);
+                        } else {
+                            needNavigate = actual !== canonical.targetPathSearch;
+                        }
+                    }
+                } catch (e) { needNavigate = false; }
+                if (needNavigate) {
+                    $(targetIframe).attr('src', canonical.isHome ? tabId : dataUrl);
+                } else if (isRefresh) {
+                    refreshTab();
+                }
             }
             flag = false;
             return false;
@@ -278,11 +331,11 @@ function createMenuItem(dataUrl, menuName, isRefresh) {
     });
     // 选项卡菜单不存在
     if (flag) {
-        var str = '<a href="javascript:;" class="active menuTab noactive" data-id="' + dataUrl + '" data-panel="' + panelUrl + '">' + menuName + ' <i class="fa fa-times-circle"></i></a>';
+        var str = '<a href="javascript:;" class="active menuTab noactive" data-id="' + tabId + '" data-panel="' + panelUrl + '">' + displayName + ' <i class="fa fa-times-circle"></i></a>';
         $('.menuTab', topWindow).removeClass('active');
 
         // 添加选项卡对应的iframe
-        var str1 = '<iframe class="RuoYi_iframe" name="iframe' + dataIndex + '" width="100%" height="100%" src="' + dataUrl + '" frameborder="0" data-id="' + dataUrl + '" data-panel="' + panelUrl + '" seamless></iframe>';
+        var str1 = '<iframe class="RuoYi_iframe" name="iframe' + dataIndex + '" width="100%" height="100%" src="' + dataUrl + '" frameborder="0" data-id="' + tabId + '" data-panel="' + panelUrl + '" seamless></iframe>';
         if (isScrollToTop) {
             $('.mainContent', topWindow).find('iframe.RuoYi_iframe').hide();
         } else {

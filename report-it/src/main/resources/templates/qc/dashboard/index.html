@@ -165,10 +165,21 @@
         }
         .qc-search-input:focus { border-color: var(--qc-brand-2); }
 
-        /* 37-Item Real-time Cards */
-        .qc-card-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+        /* 37-Item Real-time Cards (Masonry Waterfall) */
+        .qc-masonry {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            width: 100%;
+        }
+        .qc-masonry-single {
+            max-width: 520px;
+        }
+        .qc-masonry-col {
+            flex: 1 1 0;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
             gap: 14px;
         }
         .qc-item-card {
@@ -220,46 +231,46 @@
         .qc-blocks-1 { grid-template-columns: 1fr; }
         .qc-blocks-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .qc-blocks-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .qc-blocks-many { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+        .qc-blocks-many { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 
         .qc-block {
             position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
             border-radius: 8px;
-            padding: 9px 10px;
+            padding: 10px 8px;
             border: 1px solid #E2ECF3;
             background: #FAFDFE;
-            min-height: 62px;
-            overflow: hidden;
+            min-height: 70px;
         }
-        .qc-blocks-many .qc-block { padding: 6px 7px; min-height: 52px; }
+        .qc-blocks-many .qc-block {
+            padding: 8px 6px;
+            min-height: 68px;
+        }
         .qc-block.tone-ok { background: var(--qc-ok-bg); border-color: var(--qc-ok-bd); }
         .qc-block.tone-warn { background: var(--qc-warn-bg); border-color: var(--qc-warn-bd); }
         .qc-block.tone-danger { background: var(--qc-danger-bg); border-color: var(--qc-danger-bd); }
         .qc-block.tone-info { background: var(--qc-info-bg); border-color: var(--qc-info-bd); }
         .qc-block.tone-muted { background: #F5F8FA; border-color: #E2E8F0; }
 
-        .qc-block-title { font-size: 11px; color: var(--qc-muted); margin-bottom: 3px; font-weight: 600; }
-        .qc-block-metric { font-size: 13px; font-weight: 700; color: var(--qc-text); line-height: 1.3; word-break: break-word; }
+        .qc-block-title { font-size: 11px; color: var(--qc-muted); margin-bottom: 3px; font-weight: 600; line-height: 1.3; }
+        .qc-block-metric { font-size: 13px; font-weight: 700; color: var(--qc-text); line-height: 1.35; word-break: break-word; }
         .qc-block.tone-ok .qc-block-metric { color: var(--qc-ok); }
         .qc-block.tone-warn .qc-block-metric { color: var(--qc-warn); }
         .qc-block.tone-danger .qc-block-metric { color: var(--qc-danger); }
         .qc-block-detail { font-size: 11px; color: #526374; margin-top: 3px; line-height: 1.35; word-break: break-word; }
 
-        /* Unopened Blur Countdown Mask */
-        .qc-block-unopened { background: #F8FAFC; border-style: dashed; border-color: #CBD5E1; }
-        .qc-blur-bg {
-            filter: blur(4px); opacity: 0.35; pointer-events: none; user-select: none;
+        /* Unopened Countdown Block (document-flow, never clips or overflows) */
+        .qc-block-unopened {
+            background: repeating-linear-gradient(-45deg, #F8FAFC, #F8FAFC 6px, #F1F5F9 6px, #F1F5F9 12px);
+            border: 1px dashed #CBD5E1;
         }
-        .qc-unopened-mask {
-            position: absolute; inset: 0;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            text-align: center; padding: 6px;
-            background: rgba(248, 250, 252, 0.72);
-            backdrop-filter: blur(2px);
-        }
-        .qc-unopened-title { font-size: 11px; color: #475569; font-weight: 600; }
-        .qc-unopened-days { font-size: 12px; font-weight: 700; color: var(--qc-brand); margin-top: 1px; }
-        .qc-unopened-date { font-size: 10px; color: #64748B; margin-top: 1px; }
+        .qc-unopened-title { font-size: 11px; color: #475569; font-weight: 600; line-height: 1.35; word-break: break-word; }
+        .qc-unopened-days { font-size: 12px; font-weight: 700; color: var(--qc-brand); margin-top: 2px; line-height: 1.3; white-space: nowrap; }
+        .qc-unopened-date { font-size: 10px; color: #64748B; margin-top: 2px; line-height: 1.25; white-space: nowrap; }
 
         .qc-item-foot {
             display: flex; align-items: center; justify-content: space-between;
@@ -292,9 +303,8 @@
         @media (max-width: 640px) {
             body.qc-dash-body { padding: 10px; }
             .qc-kpi-grid { grid-template-columns: 1fr; }
-            .qc-card-grid { grid-template-columns: 1fr; }
             .qc-blocks-2, .qc-blocks-4 { grid-template-columns: 1fr; }
-            .qc-blocks-many { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .qc-blocks-many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .qc-search-input { width: 100%; }
         }
     </style>
@@ -330,6 +340,6 @@
         selectedOrgId: /*[[${selectedOrgId}]]*/ null
     };
 </script>
-<script th:src="@{/qc/js/dashboard.js}"></script>
+<script th:src="@{/qc/js/dashboard.js?v=20261209}"></script>
 </body>
 </html>

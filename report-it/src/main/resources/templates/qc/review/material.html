@@ -4,6 +4,7 @@
 <style>.sample-card{background:#fff;padding:18px;margin:14px;border-radius:5px}.sample-field{padding:10px 0;border-bottom:1px solid #eee}.sample-value{white-space:pre-wrap;overflow-wrap:anywhere}.sample-table{overflow:auto}.sample-table table{min-width:400px;width:100%}.sample-table td,.sample-table th{padding:6px;border:1px solid #ddd}.sample-proof{display:inline-block;margin:6px 12px 6px 0}.sample-proof img{max-width:180px;max-height:140px}.sample-note{color:#6b7280}.sample-initial{border-left:4px solid #899aaa}.sample-decision-panel{border-left:4px solid #19637a}.qc-verdict-panel{margin-top:10px;padding:12px;border-left:4px solid #19637a;background:#f2f7f8}.deduction-fields{display:grid;grid-template-columns:minmax(100px,1fr) minmax(200px,4fr);gap:12px}.deduction-fields label{display:block}@media(max-width:640px){.deduction-fields{grid-template-columns:1fr}}</style></head>
 <body class="gray-bg">
 <div class="sample-card sample-initial">
+    <div style="margin-bottom:10px"><button type="button" class="btn btn-default btn-sm" onclick="QcNav.back('qc/review','复核抽验')"><i class="fa fa-arrow-left"></i> 返回</button></div>
     <h3 th:text="${data.task.orgName+' · '+data.task.itemName}"></h3>
     <p th:text="${'材料所属期 '+data.periodLabel+'｜批次 '+data.task.batch}"></p>
     <p class="sample-note" th:if="${data.historical}">此前批次材料，仅供关联查看。裁定请回到本次复核任务。</p>
@@ -12,7 +13,7 @@
     <h4>系统初判</h4><div id="initialFacts"></div>
 </div>
 <div class="sample-card"><h4>填报内容</h4><div id="sampleMaterial"></div></div>
-<div class="sample-card" th:if="${data['mailReviewUrl'] != null}"><h4>冻结邮件原件</h4><a th:href="@{${data.mailReviewUrl}}">查看原邮件及其附件</a><p>不执行邮件HTML，不自动判断正文或附件内容。</p></div>
+<div class="sample-card" th:if="${data['mailReviewUrl'] != null}"><h4>冻结邮件原件</h4><a data-qc-tab="冻结邮件原件" th:href="@{${data.mailReviewUrl}}">查看原邮件及其附件</a><p>不执行邮件HTML，不自动判断正文或附件内容。</p></div>
 <div class="sample-card" th:if="${data['sourceRecords'] != null}"><h4>本检查批次关联的销毁事件</h4><p th:if="${#lists.isEmpty(data.sourceRecords)}">没有关联的实际销毁事件。</p>
 <p>系统按主动上报处理；请结合实际销毁日期及首次上报时间，人工核验是否在销毁后5个工作日内上报，并按原条款裁定。</p>
 <div th:each="event:${data.sourceRecords}"><h5 th:text="${'事件 ' + event.eventId}"></h5><p th:text="${'销毁日期：'+event.values.time+'；方式：'+event.values.way}"></p><p th:text="${'执行人：'+event.values.executor+'；监督人：'+event.values.supervisor}"></p><p th:text="${event.values.material_note}"></p><p th:if="${event['firstSubmittedAt'] != null}" th:text="${'首次上报时间：' + event.firstSubmittedAt}"></p><p th:text="${'当前版本受理时间：' + event.acceptedAt}"></p><a class="sample-proof" th:each="a:${event.attachments}" th:href="@{${a.url}}" th:text="${a.fileName}"></a></div></div>

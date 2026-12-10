@@ -1977,7 +1977,7 @@
             "key": "rec",
             "label": "整改证据",
             "type": "file",
-            "required": false
+            "required": true
           },
           {
             "key": "material_note",
@@ -2013,6 +2013,12 @@
             "source": "obligation.owner",
             "editable": false,
             "label": "责任人"
+          },
+          {
+            "key": "issuedOn",
+            "source": "obligation.issuedOn",
+            "editable": false,
+            "label": "下发日期"
           },
           {
             "key": "due",

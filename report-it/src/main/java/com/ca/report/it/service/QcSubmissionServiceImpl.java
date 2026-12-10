@@ -105,7 +105,23 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
             }
         }
         data.put("formJson",schema); data.put("valuesJson",valuesJson);
-        if(workflow!=null && "ZGZL".equals(workflow.getSourceKind()))data.put("correctiveContext",corrective.taskContext(taskId));
+        if(workflow!=null && "ZGZL".equals(workflow.getSourceKind()))
+        {
+            Map<String, Object> ctx = corrective.taskContext(taskId);
+            data.put("correctiveContext", ctx);
+            Map<String, Object> formCtx = new LinkedHashMap<>();
+            formCtx.put("source", ctx.get("source"));
+            formCtx.put("problem", ctx.get("problem"));
+            String ownerName = task.getAssigneeName();
+            if (ownerName == null || ownerName.isBlank())
+            {
+                ownerName = task.getOrgName() != null ? task.getOrgName() + "（本机构负责人）" : "本机构负责人";
+            }
+            formCtx.put("owner", ownerName);
+            formCtx.put("issuedOn", ctx.get("issuedOn"));
+            formCtx.put("due", ctx.get("due"));
+            data.put("formContext", formCtx);
+        }
         data.put("uploadMaxSize",uploadMaxSize);
         data.put("submission",sub); data.put("forceReadOnly",!editing);
         data.put("earliestSubmissionTime",submissionMapper.selectSubmissionHistory(taskId).stream()

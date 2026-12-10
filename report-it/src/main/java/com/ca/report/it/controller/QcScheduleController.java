@@ -18,6 +18,7 @@ import com.ruoyi.common.enums.BusinessType;
 public class QcScheduleController
 {
     @Autowired private QcScheduleService schedules;
+    @Autowired private QcChannelPlanService channels;
     @Autowired private QcConfigService configuration;
     @Autowired private QcScopeService scope;
     @Autowired private QcRuleCatalogService catalog;
@@ -34,6 +35,7 @@ public class QcScheduleController
             "reminders",String.join("、",b.remindDates().stream().map(Object::toString).toList()),"materialStart",b.materialPeriodStart().toString(),"reportThrough",b.reportThrough().toString())).toList());
         model.addAttribute("blockers",plan.blockers());
         model.addAttribute("preview",schedules.preview());
+        model.addAttribute("channelPreview",channels.preview());
         model.addAttribute("acceptanceMode",acceptanceClock!=null);
         return "qc/schedule/index";
     }
@@ -45,7 +47,12 @@ public class QcScheduleController
     {
         if(body==null || body.get("configHash")==null || body.get("orgScopeHash")==null)
             throw new com.ruoyi.common.exception.ServiceException("请先打开年度排程并核对预览");
-        return AjaxResult.success(schedules.persist(body.get("configHash"),body.get("orgScopeHash")));
+        Map<String,Object> ordinary=schedules.persist(body.get("configHash"),body.get("orgScopeHash"));
+        Map<String,Object> channel=channels.activate();
+        Map<String,Object> combined=new LinkedHashMap<>();
+        combined.put("ordinary",ordinary);
+        combined.put("channels",channel);
+        return AjaxResult.success(combined);
     }
     @GetMapping("/reminders")
     public String reminders(ModelMap model)

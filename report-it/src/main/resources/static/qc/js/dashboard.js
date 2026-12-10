@@ -206,6 +206,7 @@
         var total = Number(pb.total || 0);
         var done = Number(pb.completed || 0);
         var flight = Number(pb.inFlight || 0);
+        var overdue = Number(pb.overduePending || 0);
         var fill = Number(pb.pendingFill || 0);
         var unopen = Number(pb.unopened || 0);
         function pct(v) { return total > 0 ? ((v * 100) / total).toFixed(1) : '0.0'; }
@@ -217,12 +218,14 @@
             '<div class="qc-prog-bar">' +
                 '<div class="qc-prog-seg qc-seg-done" style="width:' + pct(done) + '%" title="已完成裁定 ' + done + '"></div>' +
                 '<div class="qc-prog-seg qc-seg-flight" style="width:' + pct(flight) + '%" title="已交待冻结/待复核 ' + flight + '"></div>' +
+                '<div class="qc-prog-seg qc-seg-overdue" style="width:' + pct(overdue) + '%" title="已逾期待冻结 ' + overdue + '"></div>' +
                 '<div class="qc-prog-seg qc-seg-fill" style="width:' + pct(fill) + '%" title="待填报 ' + fill + '"></div>' +
                 '<div class="qc-prog-seg qc-seg-unopen" style="width:' + pct(unopen) + '%" title="未开启 ' + unopen + '"></div>' +
             '</div>' +
             '<div class="qc-prog-legend">' +
                 '<span><i class="qc-dot qc-seg-done"></i>已完成裁定 <b>' + done + '</b> (' + pct(done) + '%)</span>' +
                 '<span><i class="qc-dot qc-seg-flight"></i>已交待冻结/复核 <b>' + flight + '</b> (' + pct(flight) + '%)</span>' +
+                '<span><i class="qc-dot qc-seg-overdue"></i>已逾期待冻结 <b' + (overdue > 0 ? ' style="color:#D9383E;"' : '') + '>' + overdue + '</b> (' + pct(overdue) + '%)</span>' +
                 '<span><i class="qc-dot qc-seg-fill"></i>待填报<small style="color:#64748B;margin-left:2px;">(不含阶段任务和实时任务)</small> <b>' + fill + '</b> (' + pct(fill) + '%)</span>' +
                 '<span><i class="qc-dot qc-seg-unopen"></i>未开启 <b>' + unopen + '</b> (' + pct(unopen) + '%)</span>' +
             '</div>' +
@@ -564,7 +567,8 @@
             kpiCard('当前已开启事项', esc(k.openedItemCount || 0) + ' 项', '未开启事项已按排程开启日倒计时', 'ok') +
             kpiCard('存在异常预警事项', esc(k.alertItemCount || 0) + ' 项', '含临期/超期/缺报/扣分提醒', Number(k.alertItemCount) > 0 ? 'danger' : 'ok') +
             kpiCard('待填报 / 已完成批次', esc(k.pendingBatches || 0) + ' / ' + esc(k.completedBatches || 0),
-                '已交待冻结或复核：' + esc(k.inFlightBatches || 0) + ' 批', Number(k.pendingBatches) > 0 ? 'warn' : 'ok') +
+                '已交待冻结或复核：' + esc(k.inFlightBatches || 0) + ' 批' + (Number(k.overduePendingBatches || 0) > 0 ? (' · 已逾期待冻结：' + esc(k.overduePendingBatches) + ' 批') : ''),
+                Number(k.overduePendingBatches || 0) > 0 ? 'danger' : (Number(k.pendingBatches) > 0 ? 'warn' : 'ok')) +
         '</section>';
 
         html += renderProgressPanel(data.progressBar || {}, '本人负责事项批次执行进度');

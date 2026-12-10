@@ -1,10 +1,238 @@
-<!DOCTYPE html><html lang="zh" xmlns:th="http://www.thymeleaf.org"><head><th:block th:include="include :: header('备份邮件填报')"/></head>
-<body class="gray-bg"><main class="wrapper wrapper-content"><div class="ibox"><div class="ibox-content">
-<div style="margin-bottom:10px"><button type="button" class="btn btn-default btn-sm" onclick="QcNav.back('qc/task','填报任务')"><i class="fa fa-arrow-left"></i> 返回</button></div><h3 th:text="${data.task.orgName + ' · HIS核心系统备份'}"></h3>
-<p>本事项由系统读取邮箱收报，无需重复上传。请按以下主题发送真实月报：</p><pre th:text="${data.subjectTemplate}"></pre>
-<p>实际收信时间决定是否在填报窗口内；窗口内新的有效邮件形成新版本，原件与历史保留。最终截止后锁定材料，抽样复核内容。</p>
-<p th:if="${data.effective.isEmpty()}">目前没有生效的本月邮件。邮箱故障或读取未完成不会被直接当作缺报判分。</p>
-<div class="alert alert-warning" th:if="${data.quarantines != null and !#lists.isEmpty(data.quarantines)}"><strong>超限邮件隔离记录</strong><p>以下只有服务器元数据，未保存原件，不能下载或视为已填报；同任务后续有效及时重发可解除冻结等待，其它机构任务不受影响。</p><ul><li th:each="q:${data.quarantines}" th:text="${q.receivedAt + ' · ' + q.subject + ' · ' + q.declaredSize + '字节：' + q.stateReason}"></li></ul></div>
-<table class="table table-bordered"><thead><tr><th>实际收信时间</th><th>主题</th><th>处理情况</th><th>说明</th><th>原件</th></tr></thead><tbody>
-<tr th:each="m:${data.messages}"><td th:text="${m.receivedAt}"></td><td th:text="${m.subject}"></td><td th:text="${m.stateLabel}"></td><td th:text="${m.stateReason}"></td><td><a th:href="@{/qc/bf/mail/{id}/raw(id=${m.mailId})}">下载原邮件</a><details><summary>正文及附件</summary><pre style="white-space:pre-wrap" th:text="${m.plainText}"></pre><ul><li th:each="p:${m.parts}"><a th:href="@{/qc/bf/part/{id}(id=${p.partId})}" th:text="${p.fileName}"></a></li></ul></details></td></tr>
-</tbody></table></div></div></main><th:block th:include="include :: footer"/></body></html>
+<!DOCTYPE html>
+<html lang="zh" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:include="include :: header('备份邮件填报')" />
+    <style>
+        .bf-wrap { max-width: 1080px; margin: 0 auto; padding: 14px 16px 28px; }
+        .bf-topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+        .bf-card { background: #fff; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px 18px; margin-bottom: 14px; box-shadow: 0 2px 10px rgba(15, 23, 42, .04); }
+        .bf-banner { border-left: 5px solid #0A7C93; }
+        .bf-banner.tone-ok { border-left-color: #0E9E6E; background: linear-gradient(90deg, #F0FDF8 0%, #FFFFFF 35%); }
+        .bf-banner.tone-warn { border-left-color: #E59819; background: linear-gradient(90deg, #FFFBF0 0%, #FFFFFF 35%); }
+        .bf-banner.tone-danger { border-left-color: #D9383E; background: linear-gradient(90deg, #FEF2F2 0%, #FFFFFF 35%); }
+        .bf-banner.tone-muted { border-left-color: #94A3B8; background: linear-gradient(90deg, #F8FAFC 0%, #FFFFFF 35%); }
+        .bf-banner-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+        .bf-title { margin: 0; font-size: 18px; font-weight: 700; color: #1E293B; }
+        .bf-pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+        .bf-pill.tone-ok { background: #DCFCE7; color: #0E7A55; }
+        .bf-pill.tone-warn { background: #FEF3C7; color: #B45309; }
+        .bf-pill.tone-danger { background: #FEE2E2; color: #B91C1C; }
+        .bf-pill.tone-muted { background: #E2E8F0; color: #475569; }
+        .bf-desc { margin: 8px 0 10px; color: #475569; font-size: 13px; line-height: 1.55; }
+        .bf-meta-row { display: flex; flex-wrap: wrap; gap: 10px; }
+        .bf-chip { background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 6px; padding: 4px 10px; font-size: 12px; color: #334155; }
+        .bf-chip b { color: #0F172A; }
+        .bf-sec-title { font-size: 14px; font-weight: 700; color: #0F172A; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .bf-guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 10px; }
+        .bf-copy-box { background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px 12px; }
+        .bf-copy-label { font-size: 12px; color: #64748B; margin-bottom: 6px; }
+        .bf-copy-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .bf-copy-val { font-family: Consolas, Menlo, monospace; font-size: 13px; font-weight: 600; color: #0F172A; word-break: break-all; }
+        .bf-sync-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 14px; font-size: 13px; color: #334155; }
+        .bf-sync-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+        .bf-sync-dot.ok { background: #0E9E6E; }
+        .bf-sync-dot.warn { background: #E59819; }
+        .bf-effective { border: 1px solid #A7F3D0; background: #F0FDF8; }
+        .bf-empty-guide { background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 12px 14px; font-size: 13px; color: #78350F; }
+        .bf-empty-guide ul { margin: 6px 0 0 18px; padding: 0; }
+        .bf-empty-guide li { margin-bottom: 4px; }
+        .bf-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+        .bf-badge-ok { background: #DCFCE7; color: #0E7A55; }
+        .bf-badge-warn { background: #FEF3C7; color: #B45309; }
+        .bf-badge-danger { background: #FEE2E2; color: #B91C1C; }
+        .bf-badge-muted { background: #E2E8F0; color: #475569; }
+        .bf-att-list { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+        .bf-att-list li a { display: inline-block; padding: 3px 9px; background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 5px; font-size: 12px; color: #0A7C93; }
+    </style>
+</head>
+<body class="gray-bg">
+<main class="bf-wrap">
+    <div class="bf-topbar">
+        <div>
+            <button type="button" class="btn btn-default btn-sm" onclick="QcNav.back('qc/task','填报任务')">
+                <i class="fa fa-arrow-left"></i> 返回填报任务
+            </button>
+        </div>
+        <div>
+            <button type="button" class="btn btn-default btn-sm" onclick="window.location.reload()">
+                <i class="fa fa-refresh"></i> 刷新状态
+            </button>
+        </div>
+    </div>
+
+    <section class="bf-card bf-banner" th:classappend="${'tone-' + data.bannerTone}">
+        <div class="bf-banner-head">
+            <h3 class="bf-title" th:text="${data.task.orgName + ' · HIS核心系统备份（' + data.businessMonth + '）'}"></h3>
+            <span class="bf-pill" th:classappend="${'tone-' + data.bannerTone}" th:text="${data.bannerTitle}"></span>
+        </div>
+        <p class="bf-desc" th:text="${data.bannerDesc}"></p>
+        <div class="bf-meta-row">
+            <span class="bf-chip">开放日：<b th:text="${data.openDate != '' ? data.openDate : '--'}"></b></span>
+            <span class="bf-chip">正常截止：<b th:text="${data.normalDue != '' ? data.normalDue : '--'}"></b></span>
+            <span class="bf-chip">最终截止：<b th:text="${data.finalDue != '' ? data.finalDue : '--'}"></b></span>
+            <span class="bf-chip">填报方式：<b>邮箱收报（系统只读自动匹配）</b></span>
+        </div>
+    </section>
+
+    <section class="bf-card">
+        <div class="bf-sec-title">
+            <span>发送指引（请严格按以下邮箱与主题发送）</span>
+            <small class="text-muted">单封上限 20MB · 以服务器实际收信时间判定窗口</small>
+        </div>
+        <div class="bf-guide-grid">
+            <div class="bf-copy-box">
+                <div class="bf-copy-label">收报邮箱地址</div>
+                <div class="bf-copy-row">
+                    <span class="bf-copy-val" id="bf-email-val" th:text="${data.recipientEmail != '' ? data.recipientEmail : '（暂未读取到收报邮箱配置，请联系系统运维）'}"></span>
+                    <button type="button" class="btn btn-xs btn-primary" th:if="${data.recipientEmail != ''}" onclick="copyBfText('bf-email-val','收报邮箱地址')">
+                        <i class="fa fa-copy"></i> 复制
+                    </button>
+                </div>
+            </div>
+            <div class="bf-copy-box">
+                <div class="bf-copy-label">标准邮件主题（须完全一致，不可增删字符）</div>
+                <div class="bf-copy-row">
+                    <span class="bf-copy-val" id="bf-subject-val" th:text="${data.subjectTemplate}"></span>
+                    <button type="button" class="btn btn-xs btn-primary" onclick="copyBfText('bf-subject-val','标准邮件主题')">
+                        <i class="fa fa-copy"></i> 复制
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="bf-sync-bar">
+            <div>
+                <span class="bf-sync-dot" th:classappend="${data.syncHealthy ? 'ok' : 'warn'}"></span>
+                <span>邮箱最近同步时点：<strong th:text="${data.lastSyncTime != '' ? data.lastSyncTime : '尚未完成首次同步'}"></strong></span>
+                <span style="margin-left:10px;" class="bf-badge" th:classappend="${data.syncHealthy ? 'bf-badge-ok' : 'bf-badge-warn'}"
+                      th:text="${data.syncHealthy ? '邮箱同步正常' : '等待同步或需运维核查'}"></span>
+            </div>
+            <span class="text-muted" style="font-size:12px;">系统定时只读同步收件箱；如刚发送邮件，请稍候点击右上角“刷新状态”查看结果。</span>
+        </div>
+    </section>
+
+    <section class="bf-card bf-effective" th:if="${!data.effective.isEmpty()}">
+        <div class="bf-sec-title">
+            <span><i class="fa fa-check-circle" style="color:#0E9E6E;"></i> 当前生效收报邮件</span>
+            <a class="btn btn-xs btn-success" th:href="@{/qc/bf/mail/{id}/raw(id=${data.effective.mailId})}">
+                <i class="fa fa-download"></i> 下载原邮件 (.eml)
+            </a>
+        </div>
+        <div class="bf-meta-row" style="margin-bottom:8px;">
+            <span class="bf-chip">实际收信时间：<b th:text="${data.effective.receivedAtDisplay}"></b></span>
+            <span class="bf-chip">匹配主题：<b th:text="${data.effective.subject}"></b></span>
+            <span class="bf-chip">处理状态：<b th:text="${data.effective.stateLabel}"></b></span>
+        </div>
+        <p style="margin:6px 0 8px;font-size:13px;color:#334155;" th:text="${data.effective.stateReason}"></p>
+        <div th:if="${data.effective.parts != null and !#lists.isEmpty(data.effective.parts)}">
+            <div style="font-size:12px;color:#64748B;">邮件附件：</div>
+            <ul class="bf-att-list">
+                <li th:each="p:${data.effective.parts}">
+                    <a th:href="@{/qc/bf/part/{id}(id=${p.partId})}">
+                        <i class="fa fa-paperclip"></i> <span th:text="${p.fileName}"></span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+        <details style="margin-top:8px;">
+            <summary style="cursor:pointer;font-size:12px;color:#0A7C93;">查看邮件纯文本正文</summary>
+            <pre style="white-space:pre-wrap;margin-top:6px;background:#fff;border:1px solid #D1FAE5;border-radius:6px;padding:10px;font-size:12px;"
+                 th:text="${data.effective.plainText != null and data.effective.plainText != '' ? data.effective.plainText : '（无纯文本正文内容）'}"></pre>
+        </details>
+    </section>
+
+    <section class="bf-card" th:if="${data.effective.isEmpty()}">
+        <div class="bf-empty-guide">
+            <strong><i class="fa fa-info-circle"></i> 当前尚未匹配到本周期生效邮件</strong>
+            <ul>
+                <li>请核对发件目标是否为上方<strong>收报邮箱地址</strong>，且邮件主题与<strong>标准邮件主题</strong>逐字一致（注意中英文符号与月份）。</li>
+                <li>若刚刚发送邮件，系统将在下一次定时只读同步后显示；也可点击右上角<strong>刷新状态</strong>查看最新同步时点。</li>
+                <li>单封原邮件（含附件编码）超过 20MB 会被隔离留存；请压缩或拆分附件后在最终截止前重新发送。邮箱同步故障不会被直接判作缺报。</li>
+            </ul>
+        </div>
+    </section>
+
+    <div class="alert alert-warning" th:if="${data.quarantines != null and !#lists.isEmpty(data.quarantines)}">
+        <strong><i class="fa fa-exclamation-triangle"></i> 超限邮件隔离记录</strong>
+        <p style="margin:4px 0 6px;">以下仅保留服务器元数据，未读取正文或附件，不能视为已填报；请在最终截止前拆分压缩后重发有效邮件，即可解除该任务冻结等待。</p>
+        <ul style="margin-bottom:0;">
+            <li th:each="q:${data.quarantines}" th:text="${q.receivedAtDisplay + ' · ' + q.subject + ' · ' + q.declaredSize + ' 字节：' + q.stateReason}"></li>
+        </ul>
+    </div>
+
+    <section class="bf-card">
+        <div class="bf-sec-title">
+            <span>历史收信匹配记录</span>
+            <small class="text-muted" th:text="${'共 ' + #lists.size(data.messages) + ' 封'}"></small>
+        </div>
+        <div th:if="${#lists.isEmpty(data.messages)}" class="text-muted" style="padding:12px 0;font-size:13px;">
+            暂无匹配本任务的收信记录。
+        </div>
+        <div class="table-responsive" th:if="${!#lists.isEmpty(data.messages)}">
+            <table class="table table-bordered table-hover" style="margin-bottom:0;">
+                <thead>
+                <tr>
+                    <th style="width:165px;">实际收信时间</th>
+                    <th>邮件主题</th>
+                    <th style="width:125px;">处理状态</th>
+                    <th>系统说明</th>
+                    <th style="width:190px;">原件与附件</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="m:${data.messages}">
+                    <td th:text="${m.receivedAtDisplay}"></td>
+                    <td style="word-break:break-all;" th:text="${m.subject}"></td>
+                    <td>
+                        <span class="bf-badge"
+                              th:classappend="${m.processingState == 'APPLIED' ? 'bf-badge-ok' : ((m.processingState == 'MIME_ERROR' or m.processingState == 'IDENTITY_CONFLICT') ? 'bf-badge-danger' : ((m.processingState == 'OUTSIDE_WINDOW' or m.processingState == 'AFTER_FREEZE' or m.processingState == 'FUTURE_RECEIPT') ? 'bf-badge-warn' : 'bf-badge-muted'))}"
+                              th:text="${m.stateLabel}"></span>
+                    </td>
+                    <td th:text="${m.stateReason}"></td>
+                    <td>
+                        <a class="btn btn-xs btn-default" th:href="@{/qc/bf/mail/{id}/raw(id=${m.mailId})}">
+                            <i class="fa fa-download"></i> 原邮件
+                        </a>
+                        <details style="margin-top:5px;">
+                            <summary style="cursor:pointer;font-size:12px;color:#0A7C93;">正文及附件</summary>
+                            <pre style="white-space:pre-wrap;font-size:12px;margin-top:4px;max-height:180px;overflow:auto;"
+                                 th:text="${m.plainText != null and m.plainText != '' ? m.plainText : '（无纯文本正文）'}"></pre>
+                            <ul class="bf-att-list" th:if="${m.parts != null and !#lists.isEmpty(m.parts)}">
+                                <li th:each="p:${m.parts}">
+                                    <a th:href="@{/qc/bf/part/{id}(id=${p.partId})}" th:text="${p.fileName}"></a>
+                                </li>
+                            </ul>
+                        </details>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<th:block th:include="include :: footer" />
+<script>
+    function copyBfText(id, label) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        var text = (el.textContent || '').trim();
+        if (!text) return;
+        function ok() { if (window.$ && $.modal && $.modal.msgSuccess) { $.modal.msgSuccess('已复制' + label); } }
+        function fallback() {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); ok(); } catch (e) {}
+            document.body.removeChild(ta);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(ok, fallback);
+        } else {
+            fallback();
+        }
+    }
+</script>
+</body>
+</html>

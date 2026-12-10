@@ -24,6 +24,7 @@ import com.ruoyi.common.utils.ShiroUtils;
 @Service
 public class QcBfService {
     private static final int BLOB_CHUNK_BYTES=256*1024;
+    private static final java.time.format.DateTimeFormatter DISPLAY_TIME=java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     public static final Pattern TITLE=Pattern.compile("^【顾连IT合规】-([A-Za-z0-9_]{1,64})-BF-(\\d{4}(?:0[1-9]|1[0-2]))-月度$");
     @Autowired private QcBfMapper mail;
     @Autowired private QcTaskMapper tasks;
@@ -201,7 +202,71 @@ public class QcBfService {
     }
     public Map<String,Object> pageData(Long taskId) {
         var task=tasks.selectTaskById(taskId);scope.checkTaskAccess(task);var binding=mail.selectBinding(taskId);if(binding==null)throw invalid("该任务不是邮件填报任务");
-        return Map.of("task",task,"businessMonth",binding.get("businessMonth"),"subjectTemplate","【顾连IT合规】-"+binding.get("orgCode")+"-BF-"+binding.get("businessMonth")+"-月度","messages",mail.selectMessages(taskId).stream().map(this::view).toList(),"quarantines",mail.selectQuarantines(taskId).stream().map(q->{var copy=new HashMap<>(q);copy.put("receivedAt",instant(q.get("receivedAt")).atZone(QcWorkflowWindow.BUSINESS_ZONE).toOffsetDateTime().toString());copy.put("rawAvailable",false);return copy;}).toList(),"effective",Optional.ofNullable(mail.selectEffective(taskId)).map(this::view).orElse(Map.of()));
+        var window=windows.selectWorkflow(taskId);var frozen=windows.selectFreeze(taskId);
+        var mailbox=mail.selectMailbox(String.valueOf(binding.get("mailboxKey")));
+        String recipientEmail="";
+        try{recipientEmail=config().username();}catch(RuntimeException ignored){}
+        var effective=Optional.ofNullable(mail.selectEffective(taskId)).map(this::view).orElse(Map.of());
+        var messages=mail.selectMessages(taskId).stream().map(this::view).toList();
+        var quarantines=mail.selectQuarantines(taskId).stream().map(q->{
+            var copy=new HashMap<>(q);
+            var zoned=instant(q.get("receivedAt")).atZone(QcWorkflowWindow.BUSINESS_ZONE);
+            copy.put("receivedAt",zoned.toOffsetDateTime().toString());
+            copy.put("receivedAtDisplay",zoned.format(DISPLAY_TIME));
+            copy.put("rawAvailable",false);
+            return copy;
+        }).toList();
+        LocalDate openDate=window==null?null:QcWorkflowService.businessDate(window.getOpeningDate());
+        LocalDate normalDue=window==null?null:QcWorkflowService.businessDate(window.getNormalDueDate());
+        QcWorkflowWindow time=window==null?null:QcWorkflowWindow.of(openDate,normalDue,window.getLateEnabled(),window.getGraceDays());
+        LocalDate finalDue=time==null?normalDue:time.getFinalDeadlineDate();
+        QcWorkflowWindow.State windowState=time==null?null:time.stateAt(clock.instant());
+        boolean isFrozen=frozen!=null;
+        boolean hasFrozenSub=isFrozen && frozen.getFrozenSubId()!=null;
+        boolean overdueUnfrozen=!isFrozen && windowState==QcWorkflowWindow.State.CLOSED;
+        String bannerTone,bannerTitle,bannerDesc;
+        if(hasFrozenSub){
+            bannerTone="ok";bannerTitle="已冻结 · 已收报";
+            bannerDesc="本周期备份邮件已按最终截止时点冻结锁档，后续抽样复核将直接核验锁档原件。";
+        }else if(isFrozen){
+            bannerTone="danger";bannerTitle="已冻结 · 缺报";
+            bannerDesc="本周期最终截止前未收到窗口内有效邮件，已按规则冻结为缺报。";
+        }else if(!effective.isEmpty()){
+            bannerTone="ok";bannerTitle="已收报 · 当前生效";
+            bannerDesc="系统已成功接收并关联最新有效备份邮件；窗口截止前如有重发，将以窗口内最新有效邮件覆盖生效并保留全部历史。";
+        }else if(overdueUnfrozen){
+            bannerTone="danger";bannerTitle="已逾期（待冻结）";
+            bannerDesc="已超过最终截止日且未收到窗口内有效邮件，待系统完成邮箱完整性同步与冻结处理。";
+        }else if(windowState==QcWorkflowWindow.State.NOT_OPEN){
+            bannerTone="muted";bannerTitle="未开放";
+            bannerDesc="本周期尚未到达开放日，请于开放日之后发送邮件；提前发送的邮件将标记为窗外留存。";
+        }else{
+            bannerTone="warn";bannerTitle="待收报";
+            bannerDesc="请按下方收报邮箱与标准主题发送真实备份月报邮件，系统定时只读同步收件箱后将自动展示收报结果。";
+        }
+        String lastSyncTime=mailbox==null||mailbox.get("successThrough")==null?"":instant(mailbox.get("successThrough")).atZone(QcWorkflowWindow.BUSINESS_ZONE).format(DISPLAY_TIME);
+        String syncError=mailbox==null?"尚未读取":Objects.toString(mailbox.get("lastError"),"");
+        boolean syncHealthy=mailbox!=null && mailbox.get("successThrough")!=null && syncError.isBlank();
+        var out=new LinkedHashMap<String,Object>();
+        out.put("task",task);
+        out.put("businessMonth",binding.get("businessMonth"));
+        out.put("recipientEmail",recipientEmail);
+        out.put("subjectTemplate","【顾连IT合规】-"+binding.get("orgCode")+"-BF-"+binding.get("businessMonth")+"-月度");
+        out.put("openDate",openDate==null?"":openDate.toString());
+        out.put("normalDue",normalDue==null?"":normalDue.toString());
+        out.put("finalDue",finalDue==null?"":finalDue.toString());
+        out.put("frozen",isFrozen);
+        out.put("overdueUnfrozen",overdueUnfrozen);
+        out.put("bannerTone",bannerTone);
+        out.put("bannerTitle",bannerTitle);
+        out.put("bannerDesc",bannerDesc);
+        out.put("lastSyncTime",lastSyncTime);
+        out.put("syncError",syncError);
+        out.put("syncHealthy",syncHealthy);
+        out.put("messages",messages);
+        out.put("quarantines",quarantines);
+        out.put("effective",effective);
+        return out;
     }
     /** Called after the normal review service has established the owned/current-or-historical freeze. */
     public Map<String,Object> reviewMaterial(Long reviewTaskId,Long freezeId) {
@@ -270,7 +335,10 @@ public class QcBfService {
     private Map<String,Object> requiredMessage(Long id){var row=id==null?null:mail.selectMessage(id);if(row==null)throw invalid("邮件不存在");return row;}
     private Map<String,Object> view(Map<String,Object> row){var result=new LinkedHashMap<String,Object>();for(String key:List.of("mailId","taskId","subject","processingState","stateReason","subId","plainText","rawSha256"))result.put(key,row.get(key));
         result.put("stateLabel",switch(String.valueOf(row.get("processingState"))){case "APPLIED"->"已收报";case "DUPLICATE"->"重复原件";case "MIME_ERROR","IDENTITY_CONFLICT"->"原件需核对";case "FUTURE_RECEIPT"->"待到实际收信日期";case "OUTSIDE_WINDOW"->"不在填报窗口";case "AFTER_FREEZE"->"冻结后留存";case "OLDER_RECEIPT"->"较早历史邮件";default->"已留存";});
-        result.put("receivedAt",instant(row.get("receivedAt")).atZone(QcWorkflowWindow.BUSINESS_ZONE).toOffsetDateTime().toString());result.put("parts",mail.selectParts(n(row.get("mailId"))));return result;}
+        var zoned=instant(row.get("receivedAt")).atZone(QcWorkflowWindow.BUSINESS_ZONE);
+        result.put("receivedAt",zoned.toOffsetDateTime().toString());
+        result.put("receivedAtDisplay",zoned.format(DISPLAY_TIME));
+        result.put("parts",mail.selectParts(n(row.get("mailId"))));return result;}
     public Map<String,Object> status(){if(!scope.isSystemAdmin())throw invalid("仅运维可查看邮箱读取状态");Config c=config();var state=mail.selectMailbox(c.key());return Map.of("configured",true,"mailboxMutated",false,"maxRawBytes",QcBfMailCodec.MAX_RAW_BYTES,"lastError",state==null?"尚未读取":Objects.toString(state.get("lastError"),""),"successThrough",state==null||state.get("successThrough")==null?"":instant(state.get("successThrough")).atZone(QcWorkflowWindow.BUSINESS_ZONE).toOffsetDateTime().toString());}
     public void checkOps(){if(!scope.isSystemAdmin())throw invalid("仅系统运维可触发邮箱读取");}
     private Config config() {

@@ -87,7 +87,7 @@ public class QcScheduleService
         view.put("idempotency", installed == null ? "未启用；仅新增带N05标记的正式任务，历史任务不转换"
             : matches ? "重复执行只核对既有登记，不重复生成任务或提醒" : "已启用排程与机构或配置不一致，须核对后另行变更，不能覆盖");
         view.put("activationNotice", "排程按2026真实日期保存；当前日期已过窗口时不会重开历史窗口。人工测验使用隔离验收时间配置，不修改电脑时间。");
-        view.put("fullYearNotice", "本页只登记33个普通事项；RB、BF、SJXH及ZGZL由完整年度通道接入，年度封分仍须完整清单和全部处理结果齐备。");
+        view.put("fullYearNotice", "启用年度排程将同步登记33个普通事项及4项特殊通道（BF、RB、SJXH、ZGZL）并封存完整年度应报清单。");
         return view;
     }
 

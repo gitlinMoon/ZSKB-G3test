@@ -192,7 +192,6 @@
             <a th:if="${data['previousTaskId'] != null}" class="btn btn-default btn-sm" data-qc-tab="上一轮演练材料" th:href="@{/qc/task/view/{id}(id=${data['previousTaskId']})}">查看上一轮演练材料</a>
         </div>
         <p th:if="${data['previousTaskUnavailable'] == true}">上一轮材料超出当前账号查看权限。</p>
-        <section class="qc-card" th:if="${data['correctiveContext'] != null}"><h3>整改任务来源</h3><p th:text="${data.correctiveContext.source}"></p><p th:text="${data.correctiveContext.problem}"></p><p th:text="${'下发日：'+data.correctiveContext.issuedOn+'；整改期限：'+data.correctiveContext.due}"></p></section>
 		<div class="qc-card qc-head" style="position:relative">
 			<h3 id="taskTitle"></h3>
 			<p class="qc-meta" id="taskSubtitle"></p>
@@ -439,6 +438,8 @@
 			if (fieldByKey('pldc_ledger')) setStar('pldc_ledger', numVal('pldc_cnt') > 0);
 			if (fieldByKey('directory_version')) setStar('directory_version', boolVal('updated') === true);
 			if (fieldByKey('lzd_hr')) setStar('lzd_hr', boolVal('hr_linkage') !== false);
+			if (window._itemCode === 'ZGZL' && fieldByKey('rec')) setStar('rec', true);
+			if (window._itemCode === 'ZGZL' && fieldByKey('closed_at')) setStar('closed_at', boolVal('completed') !== false);
 		}
 
 		function build() {
@@ -448,10 +449,15 @@
             }
             if ((_formJson.contextFields || []).length) {
                 var contextCard = document.createElement('div');contextCard.className = 'qc-card';
+                var ctxTitle = document.createElement('div');ctxTitle.className = 'qc-sec-title';
+                ctxTitle.textContent = window._itemCode === 'ZGZL' ? '整改任务来源' : '任务上下文信息';
+                contextCard.appendChild(ctxTitle);
                 (_formJson.contextFields || []).forEach(function (field) {
                     var value = window._formContext[field.key];
                     if (field.key === 'batch_type' && value == null) value = window._taskBatch;
-                    var row = document.createElement('p');row.textContent = field.label + '：' + (value == null ? '未提供' : String(value));contextCard.appendChild(row);
+                    var row = document.createElement('p');row.style.margin = '4px 0';
+                    row.innerHTML = '<strong>' + esc(field.label) + '：</strong>' + esc(value == null || value === '' ? '未提供' : String(value));
+                    contextCard.appendChild(row);
                 });root.appendChild(contextCard);
             }
 			var groups;
@@ -545,6 +551,8 @@
             if ((Number(values.dwtg_out) > 0 || Number(values.dwtg_auth) > 0) && !(values.dwtg_ledger || []).length) missing.push('有对外提供或委托业务时必须上传台账');
             if (values.updated === true && fieldByKey('directory_version') && !(values.directory_version || []).length) missing.push('已按制度调整目录时必须上传目录更新后的版本');
             if (fieldByKey('lzd_hr') && values.hr_linkage !== false && !(values.lzd_hr || []).length) missing.push('已建立HR联动机制时必须上传证明附件');
+            if (window._itemCode === 'ZGZL' && fieldByKey('rec') && !(values.rec || []).length) missing.push('整改证据');
+            if (window._itemCode === 'ZGZL' && values.completed === true && !values.closed_at) missing.push('实际完成日期');
 			return { values: values, missing: missing };
 		}
 

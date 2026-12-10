@@ -9,32 +9,34 @@
     <div class="wrapper wrapper-content">
         <div class="ibox">
             <div class="ibox-content">
-                <h3>2026年度排程</h3>
-                <p>普通事项的开放日、截止日、补交和提醒已统一。启用后生成全集团本年度任务；未来任务到开放日才可填报。</p>
-                <div class="alert alert-warning">
-                    <strong
-                        th:text="${'本页表格范围：' + preview.ordinaryItemCount + '个普通事项、' + preview.batchCountPerOrg + '批次。'}"></strong>
-                    <span>以下四项通过“完整年度通道”接入；年度封分仍须全部窗口、抽样和复核处理完成。</span>
-                    <ul>
+                <h3>2026完整年度排程（全37项）</h3>
+                <p>普通事项（33项）与特殊通道（BF、RB、SJXH、ZGZL共4项）已统一合并。启用后将一次性为全部启用机构生成本年度任务并登记完整年度应报清单；未来任务到开放日才可填报。</p>
+                <div class="alert alert-info">
+                    <strong th:text="${'全37项年度范围：普通事项 ' + preview.ordinaryItemCount + ' 项（每家 ' + preview.batchCountPerOrg + ' 批次） + 特殊通道 4 项（每家 ' + channelPreview.tasksPerOrg + ' 个固定通道任务 + 动态/事件任务）。'}"></strong>
+                    <p style="margin:6px 0 4px;" th:text="${channelPreview.notice}"></p>
+                    <ul style="margin-bottom:0;">
                         <li th:each="b:${blockers}" th:text="${b.code() + '：' + b.reason()}"></li>
                     </ul>
                 </div>
                 <p>
-                    已启用机构数量：<strong th:text="${preview.orgCount}"></strong>；每家批次数：<strong
-                        th:text="${preview.batchCountPerOrg}"></strong>；
-                    预计任务总数：<strong th:text="${preview.expectedTaskCount}"></strong>；已登记任务数：<strong
-                        th:text="${preview.registeredTaskCount}"></strong>；
-                    本年度排程仍可新增：<strong th:text="${preview.tasksToCreate}"></strong>。
+                    已启用机构数量：<strong th:text="${preview.orgCount}"></strong>；
+                    普通事项预计/已登记：<strong th:text="${preview.expectedTaskCount}"></strong> / <strong th:text="${preview.registeredTaskCount}"></strong>（可新增 <strong th:text="${preview.tasksToCreate}"></strong>）；
+                    特殊通道（BF+RB）预计/已登记：<strong th:text="${channelPreview.expectedTaskCount}"></strong> / <strong th:text="${channelPreview.registeredTaskCount}"></strong>。
                 </p>
-                <p th:text="${preview.activated ? '排程已启用；再次执行只核对登记。' : '排程尚未启用。'}"></p>
+                <p th:text="${(preview.activated and channelPreview.activated) ? '完整年度排程与通道已启用；再次执行仅核对登记与应报清单，不重复生成任务。' : (preview.activated ? '普通事项排程已启用，特殊通道尚未启用；点击下方按钮可一次性补齐并封存完整清单。' : '完整年度排程尚未启用。')}"></p>
                 <p class="text-warning" th:if="${!preview.matchesInstalledConfiguration}">
                     机构范围或已保存配置发生变化，请先核对变更，当前不能继续启用。</p>
-                <button class="btn btn-primary" id="activate-plan" th:disabled="${!preview.canActivate}"
-                    th:text="${preview.activated ? '核对已启用排程' : '启用本年度排程'}"></button>
-                <button type="button" class="btn btn-default" onclick="QcNav.open('填报任务',ctx+'qc/task')">填报任务</button>
-                <a class="btn btn-default" data-qc-tab="完整年度通道" th:href="@{/qc/channels}">完整年度通道</a>
-                <a class="btn btn-default" data-qc-tab="填报提醒" th:href="@{/qc/schedule/reminders}">填报提醒</a>
-                <a class="btn btn-warning" th:if="${acceptanceMode}" data-qc-tab="本地验收控制" th:href="@{/qc/acceptance}">本地验收控制</a>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                    <button class="btn btn-primary" id="activate-plan"
+                        th:disabled="${!(preview.canActivate and channelPreview.canActivate)}"
+                        th:text="${(preview.activated and channelPreview.activated) ? '核对已启用年度排程' : '启用完整年度排程'}"></button>
+                    <a class="btn btn-default" data-qc-tab="备份邮箱收报" th:href="@{/qc/bf}">
+                        <i class="fa fa-envelope-o"></i> 备份邮箱收报
+                    </a>
+                    <a class="btn btn-warning" th:if="${acceptanceMode}" data-qc-tab="本地验收控制" th:href="@{/qc/acceptance}">
+                        <i class="fa fa-sliders"></i> 本地验收控制
+                    </a>
+                </div>
                 <div class="table-responsive" style="margin-top:18px">
                     <table class="table table-bordered">
                         <thead>
@@ -69,13 +71,31 @@
     <th:block th:include="include :: footer" />
     <script th:src="@{/qc/js/review-feedback.js}"></script>
     <script th:inline="javascript">
-        var activation = { configHash: [[${ preview.configHash }]], orgScopeHash: [[${ preview.orgScopeHash }]] }, canActivate = [[${ preview.canActivate }]], activating = false;
+        var activation = { configHash: [[${ preview.configHash }]], orgScopeHash: [[${ preview.orgScopeHash }]] };
+        var canActivate = [[${ preview.canActivate and channelPreview.canActivate }]];
+        var activating = false;
         var activateButton = document.getElementById('activate-plan');
         activateButton.addEventListener('click', function () {
             if (activating || canActivate !== true) return;
-            $.modal.confirm('将按预览为全部启用机构生成年度任务；已有历史任务和材料保留。确认启用？', function () {
-                if (activating || canActivate !== true) return; activating = true; activateButton.disabled = true;
-                $.ajax({ url: ctx + 'qc/schedule/activate', type: 'post', contentType: 'application/json', data: JSON.stringify(activation), dataType: 'json', success: function (result) { QcReviewFeedback.handle(result, function () { window.location.reload(); }); }, error: QcReviewFeedback.handleError, complete: function () { activating = false; activateButton.disabled = canActivate !== true; } });
+            $.modal.confirm('将一次性为全部启用机构启用/核对完整37项年度排程与特殊通道并登记应报清单；已有历史任务和材料保留。确认继续？', function () {
+                if (activating || canActivate !== true) return;
+                activating = true;
+                activateButton.disabled = true;
+                $.ajax({
+                    url: ctx + 'qc/schedule/activate',
+                    type: 'post',
+                    contentType: 'application/json',
+                    data: JSON.stringify(activation),
+                    dataType: 'json',
+                    success: function (result) {
+                        QcReviewFeedback.handle(result, function () { window.location.reload(); });
+                    },
+                    error: QcReviewFeedback.handleError,
+                    complete: function () {
+                        activating = false;
+                        activateButton.disabled = canActivate !== true;
+                    }
+                });
             });
         });
     </script>

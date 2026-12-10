@@ -280,7 +280,7 @@ public class QcDashboardService
         Map<String, CategoryDef> itemCategory = itemCategoryMap();
 
         BigDecimal sumTentative = ZERO, sumConfirmed = ZERO, sumConfirmedFull = ZERO, sumDeduct = ZERO;
-        int totalPendingReviews = 0, segCompleted = 0, segInFlight = 0, segPendingFill = 0, segUnopened = 0;
+        int totalPendingReviews = 0, segCompleted = 0, segInFlight = 0, segOverduePending = 0, segPendingFill = 0, segUnopened = 0;
 
         Map<String, BigDecimal> dimFull = new LinkedHashMap<>(), dimDeduct = new LinkedHashMap<>();
         for (CategoryDef c : CATEGORIES) { dimFull.put(c.id(), ZERO); dimDeduct.put(c.id(), ZERO); }
@@ -300,10 +300,8 @@ public class QcDashboardService
             sumDeduct = sumDeduct.add(deduct);
             totalPendingReviews += num(org.get("pendingReviews"));
 
-            int orgDone = num(org.get("completedBatches"));
-            int orgExpected = num(org.get("expectedBatches"));
             int orgPending = num(org.get("pendingReviews"));
-            int[] orgSegs = new int[4]; // [completed, inFlight, pendingFill, unopened]
+            int[] orgSegs = new int[5]; // [completed, inFlight, overduePending, pendingFill, unopened]
 
             List<Map<String, Object>> items = (List<Map<String, Object>>) org.get("items");
             for (Map<String, Object> item : items)
@@ -317,7 +315,7 @@ public class QcDashboardService
                     dimFull.put(cat.id(), dimFull.get(cat.id()).add(f));
                     dimDeduct.put(cat.id(), dimDeduct.get(cat.id()).add(d));
                 }
-                accumulateProgressBuckets(code, item, orgSegs);
+                accumulateProgressBuckets(code, item, orgSegs, businessDate);
 
                 Map<String, Object> agg = itemRiskAgg.computeIfAbsent(code, k -> {
                     var m = new LinkedHashMap<String, Object>();
@@ -338,8 +336,10 @@ public class QcDashboardService
             }
             segCompleted += orgSegs[0];
             segInFlight += orgSegs[1];
-            segPendingFill += orgSegs[2];
-            segUnopened += orgSegs[3];
+            segOverduePending += orgSegs[2];
+            segPendingFill += orgSegs[3];
+            segUnopened += orgSegs[4];
+            int orgPlannedTotal = orgSegs[0] + orgSegs[1] + orgSegs[2] + orgSegs[3] + orgSegs[4];
 
             var rank = new LinkedHashMap<String, Object>();
             rank.put("orgId", org.get("orgId"));
@@ -349,8 +349,8 @@ public class QcDashboardService
             rank.put("confirmedScore", confirmed);
             rank.put("confirmedFullScore", confirmedFull);
             rank.put("totalDeduct", deduct);
-            rank.put("completedBatches", orgDone);
-            rank.put("expectedBatches", orgExpected);
+            rank.put("completedBatches", orgSegs[0]);
+            rank.put("expectedBatches", orgPlannedTotal);
             rank.put("pendingReviews", orgPending);
             rank.put("status", org.get("status"));
             rankings.add(rank);
@@ -374,9 +374,10 @@ public class QcDashboardService
         var progressBar = new LinkedHashMap<String, Object>();
         progressBar.put("completed", segCompleted);
         progressBar.put("inFlight", segInFlight);
+        progressBar.put("overduePending", segOverduePending);
         progressBar.put("pendingFill", segPendingFill);
         progressBar.put("unopened", segUnopened);
-        progressBar.put("total", segCompleted + segInFlight + segPendingFill + segUnopened);
+        progressBar.put("total", segCompleted + segInFlight + segOverduePending + segPendingFill + segUnopened);
 
         List<Map<String, Object>> dimensions = new ArrayList<>();
         for (CategoryDef c : CATEGORIES)
@@ -485,7 +486,7 @@ public class QcDashboardService
         Map<String, BigDecimal> dimFull = new LinkedHashMap<>(), dimDeduct = new LinkedHashMap<>();
         for (CategoryDef c : CATEGORIES) { dimFull.put(c.id(), ZERO); dimDeduct.put(c.id(), ZERO); }
 
-        int[] orgSegs = new int[4]; // [completed, inFlight, pendingFill, unopened]
+        int[] orgSegs = new int[5]; // [completed, inFlight, overduePending, pendingFill, unopened]
         List<Map<String, Object>> cards = new ArrayList<>();
 
         for (Map<String, Object> item : itemViews)
@@ -503,7 +504,7 @@ public class QcDashboardService
             {
                 continue;
             }
-            accumulateProgressBuckets(code, item, orgSegs);
+            accumulateProgressBuckets(code, item, orgSegs, businessDate);
 
             List<Map<String, Object>> itemTasks = tasksByItem.getOrDefault(code, List.of());
             Map<String, Object> card = buildItemCard(
@@ -511,7 +512,8 @@ public class QcDashboardService
                 bfRows, sjxhActiveCount, sjxhMonths, zgzlObligations);
             cards.add(card);
         }
-        int segCompleted = orgSegs[0], segInFlight = orgSegs[1], segPendingFill = orgSegs[2], segUnopened = orgSegs[3];
+        int segCompleted = orgSegs[0], segInFlight = orgSegs[1], segOverduePending = orgSegs[2], segPendingFill = orgSegs[3], segUnopened = orgSegs[4];
+        int segTotal = segCompleted + segInFlight + segOverduePending + segPendingFill + segUnopened;
 
         List<Map<String, Object>> dimensions = new ArrayList<>();
         if (!"FILLER".equals(role))
@@ -541,8 +543,8 @@ public class QcDashboardService
             kpi.put("confirmedScore", dec(orgSummary.get("confirmedScore")));
             kpi.put("confirmedFullScore", dec(orgSummary.get("confirmedFullScore")));
             kpi.put("totalDeduct", dec(orgSummary.get("totalDeduct")));
-            kpi.put("completedBatches", num(orgSummary.get("completedBatches")));
-            kpi.put("expectedBatches", num(orgSummary.get("expectedBatches")));
+            kpi.put("completedBatches", segCompleted);
+            kpi.put("expectedBatches", segTotal);
             kpi.put("pendingReviews", num(orgSummary.get("pendingReviews")));
             kpi.put("status", orgSummary.get("status"));
             kpi.put("scoreFrozen", summary.get("scoreFrozen"));
@@ -557,6 +559,7 @@ public class QcDashboardService
             kpi.put("alertItemCount", alertCount);
             kpi.put("completedBatches", segCompleted);
             kpi.put("pendingBatches", segPendingFill);
+            kpi.put("overduePendingBatches", segOverduePending);
             kpi.put("inFlightBatches", segInFlight);
             kpi.put("unopenedBatches", segUnopened);
         }
@@ -564,9 +567,10 @@ public class QcDashboardService
         var progressBar = new LinkedHashMap<String, Object>();
         progressBar.put("completed", segCompleted);
         progressBar.put("inFlight", segInFlight);
+        progressBar.put("overduePending", segOverduePending);
         progressBar.put("pendingFill", segPendingFill);
         progressBar.put("unopened", segUnopened);
-        progressBar.put("total", segCompleted + segInFlight + segPendingFill + segUnopened);
+        progressBar.put("total", segTotal);
 
         var out = new LinkedHashMap<String, Object>();
         out.put("role", role);
@@ -1929,7 +1933,7 @@ public class QcDashboardService
 
     // ==================== Helpers ====================
     @SuppressWarnings("unchecked")
-    private static void accumulateProgressBuckets(String itemCode, Map<String, Object> item, int[] segs)
+    private static void accumulateProgressBuckets(String itemCode, Map<String, Object> item, int[] segs, LocalDate businessDate)
     {
         // Exclude real-time dynamic items (SJXH, ZGZL) and STAGE phase tasks from planned execution progress.
         if ("SJXH".equals(itemCode) || "ZGZL".equals(itemCode)) { return; }
@@ -1942,8 +1946,18 @@ public class QcDashboardService
                 String st = Objects.toString(batch.get("status"), "");
                 switch (st)
                 {
-                    case "未开放" -> segs[3]++;
-                    case "待填报" -> segs[2]++;
+                    case "未开放" -> segs[4]++;
+                    case "待填报" -> {
+                        LocalDate finalDue = toLocalDate(batch.get("finalDue"));
+                        if (finalDue != null && businessDate != null && finalDue.isBefore(businessDate))
+                        {
+                            segs[2]++;
+                        }
+                        else
+                        {
+                            segs[3]++;
+                        }
+                    }
                     case "已提交待冻结", "已初判待抽样", "待复核" -> segs[1]++;
                     default -> segs[0]++;
                 }
@@ -1958,8 +1972,8 @@ public class QcDashboardService
         int pf = Math.max(0, cExp - cDone - u - aw - pr);
         segs[0] += cDone;
         segs[1] += aw + pr;
-        segs[2] += pf;
-        segs[3] += u;
+        segs[3] += pf;
+        segs[4] += u;
     }
 
     private static String annualCountdownDetail(Map<String, Object> stageTask, Map<String, Object> finalTask, LocalDate businessDate)

@@ -27,9 +27,15 @@ public class QcWorkflowV2Job
         var result=new LinkedHashMap<String,Integer>();
         run(result,"mailApplied",()->{
             if(channels.countMailBindings()==0)return 0;
-            var scan=bf.scanInbox(500);
-            if(!Boolean.TRUE.equals(scan.get("success")))throw new ServiceException("邮箱读取失败，BF保持未冻结，请核查邮箱状态");
-            return ((Number)scan.get("applied")).intValue();
+            int totalApplied=0;
+            for(int round=0;round<5;round++)
+            {
+                var scan=bf.scanInbox(2000);
+                if(!Boolean.TRUE.equals(scan.get("success")))throw new ServiceException("邮箱读取失败，BF保持未冻结，请核查邮箱状态");
+                totalApplied+=((Number)scan.get("applied")).intValue();
+                if(Boolean.TRUE.equals(scan.get("complete")))break;
+            }
+            return totalApplied;
         });
         run(result,"reminders",()->schedules.remindReady(1000));
         run(result,"frozen",()->workflows.runReady(1000));

@@ -73,7 +73,8 @@ public final class QcScoreComponents
                 Component component = rule.policy().components().get(check.getString("componentId"));
                 JSONObject fact = baseFact(check.getString("componentId"), check.getString("id"),
                         check.getString("id"), check.getString("desc"), check.getString("op"));
-                if (!conditionMatches(check.getJSONObject("when"), values))
+                if (!conditionMatches(check.getJSONObject("when"), values)
+                        || isSkippedByParentFalse(rule.policy(), check, values))
                 {
                     // A non-applicable weighted contribution cannot supply an invented rate denominator.
                     if ("WEIGHTED_RATE".equals(component.aggregation()))
@@ -443,6 +444,23 @@ public final class QcScoreComponents
         try{if(!(value instanceof String text))throw new IllegalArgumentException();return LocalDate.parse(text);}
         catch(RuntimeException e){throw invalid(label+"须为有效ISO自然日期");}
     }
+    private static boolean isSkippedByParentFalse(Policy policy, JSONObject check, JSONObject values)
+    {
+        if (values == null) { return false; }
+        String policyId = policy.json().getString("policyId");
+        String checkId = check.getString("id");
+        if (policyId == null || checkId == null) { return false; }
+        if (policyId.endsWith(".FLFJ") && "false_updated".equals(checkId))
+        { return Boolean.FALSE.equals(values.getBoolean("reviewed")); }
+        if (policyId.endsWith(".NBDB") && "missing_coverage".equals(checkId))
+        { return Boolean.FALSE.equals(values.getBoolean("conducted")); }
+        if (policyId.endsWith(".YJYA") && "false_evaluated".equals(checkId))
+        { return Boolean.FALSE.equals(values.getBoolean("has_plan")); }
+        if (policyId.endsWith(".YL") && !"false_performed".equals(checkId))
+        { return Boolean.FALSE.equals(values.getBoolean("performed")); }
+        return false;
+    }
+
     private static long countPplQuarterReports(JSONObject values)
     {
         var rows = values.getJSONArray("rows");

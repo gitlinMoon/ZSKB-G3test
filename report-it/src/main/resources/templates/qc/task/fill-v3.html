@@ -156,6 +156,152 @@
 			padding: 5px 8px;
 		}
 
+		.qc-table-rows td select {
+			width: 100%;
+			min-width: 106px;
+			border: 1px solid rgba(16, 42, 67, .15);
+			border-radius: 6px;
+			padding: 4px 6px;
+			background: #fff;
+			font-size: 13px;
+		}
+
+		.qc-sys-card {
+			border: 1px solid #D9E5EE;
+			border-radius: 12px;
+			padding: 14px 16px;
+			margin-bottom: 12px;
+			background: #FAFDFE;
+		}
+
+		.qc-sys-head {
+			display: flex;
+			align-items: flex-end;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			margin-bottom: 10px;
+		}
+
+		.qc-sys-head label {
+			margin: 0;
+			font-size: 13px;
+			color: #334155;
+			flex: 1 1 260px;
+		}
+
+		.qc-sys-head input {
+			margin-top: 4px;
+			max-width: 360px;
+		}
+
+		.qc-sys-shots {
+			margin: 8px 0 10px;
+		}
+
+		.qc-sys-shots-title {
+			font-size: 13px;
+			font-weight: 600;
+			color: #334155;
+			margin-bottom: 6px;
+		}
+
+		.qc-sys-details {
+			border: 1px solid #D9E5EE;
+			border-radius: 8px;
+			background: #fff;
+			margin-top: 8px;
+			overflow: hidden;
+		}
+
+		.qc-sys-details summary {
+			padding: 8px 12px;
+			background: #F4F8FB;
+			cursor: pointer;
+			font-size: 13px;
+			font-weight: 600;
+			color: #17354A;
+			user-select: none;
+		}
+
+		.qc-sys-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+			gap: 10px 16px;
+			padding: 12px;
+		}
+
+		.qc-sys-item {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			padding: 6px 10px;
+			background: #F8FBFD;
+			border: 1px solid #E6EFF5;
+			border-radius: 8px;
+			font-size: 13px;
+			color: #1E293B;
+			margin: 0;
+		}
+
+		.qc-sys-item select {
+			width: 92px;
+			flex: 0 0 92px;
+			height: 28px;
+			padding: 2px 6px;
+			font-size: 12px;
+		}
+
+		.qc-nested-upload-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			padding: 4px 10px;
+			border: 1px dashed #12A9C6;
+			border-radius: 6px;
+			color: #0A7C93;
+			background: #F4FAFC;
+			cursor: pointer;
+			font-size: 12px;
+			font-weight: 500;
+			margin: 2px 0;
+			white-space: nowrap;
+		}
+
+		.qc-nested-upload-btn:hover {
+			background: #E6F6FA;
+		}
+
+		.qc-nested-files {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 6px;
+			margin-top: 4px;
+		}
+
+		.qc-nested-chip {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			background: #F1F6FA;
+			border: 1px solid #D9E5EE;
+			border-radius: 6px;
+			padding: 2px 8px;
+			font-size: 12px;
+		}
+
+		.qc-nested-chip a {
+			color: #0A7C93;
+		}
+
+		.qc-field-inline-hint {
+			color: #B45309;
+			font-weight: 400;
+			font-size: 12px;
+			margin-left: 8px;
+		}
+
 		.qc-toolbar {
 			position: fixed;
 			right: 40px;
@@ -283,8 +429,13 @@
 			if (window._itemCode === 'ZHLC' && f.key === 'zhlc_oa') {
 				tipText = (tipText ? tipText + ' ' : '') + '无单据的口头变更会按规则扣分。';
 			}
+			var inlineHint = '';
+			if (window._itemCode === 'PPL' && f.key === 'rows') {
+				inlineHint = '<small class="qc-field-inline-hint">缺一季度扣0.5分（共4季度，每季限填1行）</small>';
+				tipText = '';
+			}
 			var tip = tipText ? '<div class="qc-tip">' + esc(tipText) + '</div>' : '';
-			var html = '<div class="qc-field" data-key="' + f.key + '" data-type="' + f.type + '"><label>' + esc(fieldLabel(f)) + req + '</label>';
+			var html = '<div class="qc-field" data-key="' + f.key + '" data-type="' + f.type + '"><label>' + esc(fieldLabel(f)) + req + inlineHint + '</label>';
 			switch (f.type) {
 				case 'text': case 'number': case 'date':
 					html += '<input type="' + (f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text')
@@ -337,26 +488,29 @@
         ];
         function nestedFiles(el, key, ids, photo) {
             var files = Array.from(ids || [], Number);
-            var list = document.createElement('div'); el.appendChild(list);
+            var list = document.createElement('div'); list.className = 'qc-nested-files';
             function refresh() {
                 list.replaceChildren();
                 files.forEach(function (id) {
                     var meta = (attIdsByField[key] || []).find(function (a) { return Number(a.attId) === id; });
-                    var row = document.createElement('div'), link = document.createElement('a');
+                    var row = document.createElement('span'); row.className = 'qc-nested-chip';
+                    var link = document.createElement('a');
                     link.href = ctx + 'qc/task/att/' + id; link.textContent = meta ? meta.name : '附件';
                     link.target = '_blank'; link.rel = 'noopener noreferrer'; row.appendChild(link);
                     if (photo || (meta && /\.(pdf|png|jpe?g|gif|bmp)$/i.test(meta.name))) {
-                        var preview = link.cloneNode(); preview.href += '/preview'; preview.textContent = ' 预览'; row.appendChild(preview);
+                        var preview = link.cloneNode(); preview.href += '/preview'; preview.textContent = '预览'; row.appendChild(preview);
                     }
                     if (!readOnly) {
-                        var remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn btn-link btn-xs'; remove.textContent = '移除';
+                        var remove = document.createElement('a'); remove.href = 'javascript:void(0)'; remove.style.color = '#E5484D'; remove.textContent = '×';
                         remove.onclick = function () { files.splice(files.indexOf(id), 1); refresh(); }; row.appendChild(remove);
                     }
                     list.appendChild(row);
                 });
             }
             if (!readOnly) {
-                var upload = document.createElement('input'); upload.type = 'file'; upload.multiple = true;
+                var btn = document.createElement('label'); btn.className = 'qc-nested-upload-btn';
+                btn.innerHTML = '<i class="fa fa-upload"></i> ' + (photo ? '上传截图' : '上传报告');
+                var upload = document.createElement('input'); upload.type = 'file'; upload.multiple = true; upload.style.display = 'none';
                 if (photo) upload.accept = '.bmp,.gif,.jpg,.jpeg,.png';
                 upload.setAttribute('aria-label', photo ? '上传该系统密码策略截图' : '上传该季度执行报告');
                 upload.onchange = function () {
@@ -367,31 +521,48 @@
                         });
                     });
                     upload.value = '';
-                }; el.appendChild(upload);
+                };
+                btn.appendChild(upload); el.appendChild(btn);
             }
+            el.appendChild(list);
             refresh(); return files;
         }
         function renderSystemPolicies(el) {
             var list = document.createElement('div'); el.appendChild(list);
             function add(system) {
-                var card = document.createElement('fieldset'); card.className = 'well well-sm'; list.appendChild(card);
-                card.innerHTML = '<label>系统名称 <span class="req">*</span><input class="form-control" maxlength="200"></label>';
-                var name = card.querySelector('input'); name.value = system.name || '';
-                var photos = document.createElement('div'); photos.innerHTML = '<strong>该系统密码策略截图 <span class="req">*</span></strong>'; card.appendChild(photos);
+                var card = document.createElement('div'); card.className = 'qc-sys-card'; list.appendChild(card);
+                var head = document.createElement('div'); head.className = 'qc-sys-head'; card.appendChild(head);
+                var nameWrap = document.createElement('label');
+                nameWrap.innerHTML = '系统名称 <span class="req">*</span><input class="form-control" maxlength="200" placeholder="例如：HIS系统 / EMR系统">';
+                var name = nameWrap.querySelector('input'); name.value = system.name || '';
+                head.appendChild(nameWrap);
+                if (!readOnly) {
+                    var remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn btn-danger btn-outline btn-xs'; remove.textContent = '删除系统';
+                    remove.onclick = function () { if (list.children.length > 1) card.remove(); else $.modal.msgWarning('至少保留一个系统'); };
+                    head.appendChild(remove);
+                }
+                var photos = document.createElement('div'); photos.className = 'qc-sys-shots';
+                photos.innerHTML = '<div class="qc-sys-shots-title">该系统密码策略截图 <span class="req">*</span></div>';
+                card.appendChild(photos);
                 var shots = nestedFiles(photos, 'shots', system.shots || [], true), answers = {};
                 mmsqGroups.forEach(function (group) {
-                    var details = document.createElement('details'), summary = document.createElement('summary');
-                    details.appendChild(summary); card.appendChild(details);
+                    var details = document.createElement('details'); details.className = 'qc-sys-details';
+                    var summary = document.createElement('summary');
+                    var grid = document.createElement('div'); grid.className = 'qc-sys-grid';
+                    details.appendChild(summary); details.appendChild(grid); card.appendChild(details);
                     function refresh() {
                         var met = group[1].filter(function (key) { return answers[key].value === 'true'; }).length;
-                        summary.textContent = group[0] + '（' + group[1].length + '项 · 已满足 ' + met + '/' + group[1].length + '）';
+                        var filled = group[1].filter(function (key) { return answers[key].value !== ''; }).length;
+                        summary.textContent = group[0] + '（' + group[1].length + '项 · 已答 ' + filled + '/' + group[1].length + '，满足 ' + met + '/' + group[1].length + '）';
                     }
                     group[1].forEach(function (key, i) {
-                        var label = document.createElement('label'); label.className = 'form-group'; label.textContent = group[2][i] + ' ';
-                        var select = document.createElement('select'); select.innerHTML = '<option value="">请选择</option><option value="true">是</option><option value="false">否</option>';
+                        var label = document.createElement('label'); label.className = 'qc-sys-item';
+                        var span = document.createElement('span'); span.textContent = group[2][i];
+                        var select = document.createElement('select'); select.className = 'form-control input-sm';
+                        select.innerHTML = '<option value="">请选择</option><option value="true">是</option><option value="false">否</option>';
                         select.value = typeof system[key] === 'boolean' ? String(system[key]) : '';
-                        answers[key] = select; select.onchange = refresh; label.appendChild(select); details.appendChild(label);
-                        details.appendChild(document.createElement('br'));
+                        answers[key] = select; select.onchange = refresh;
+                        label.appendChild(span); label.appendChild(select); grid.appendChild(label);
                     }); refresh();
                 });
                 card.collectSystem = function () {
@@ -399,16 +570,12 @@
                     Object.keys(answers).forEach(function (key) { if (answers[key].value) values[key] = answers[key].value === 'true'; });
                     return values;
                 };
-                if (!readOnly) {
-                    var remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn btn-link'; remove.textContent = '删除系统';
-                    remove.onclick = function () { if (list.children.length > 1) card.remove(); }; card.appendChild(remove);
-                }
             }
             var systems = window._values.system_policies;
             if (!Array.isArray(systems) || !systems.length) systems = [window._values.chk_len !== undefined ? window._values : {}];
             systems.forEach(add);
             if (!readOnly) {
-                var more = document.createElement('button'); more.type = 'button'; more.className = 'btn btn-default btn-sm'; more.textContent = '+ 增加系统';
+                var more = document.createElement('button'); more.type = 'button'; more.className = 'btn btn-primary btn-outline btn-sm'; more.innerHTML = '<i class="fa fa-plus"></i> 增加系统';
                 more.onclick = function () { add({}); }; el.appendChild(more);
             }
             el.collectSystems = function () { return Array.from(list.children, function (card) { return card.collectSystem(); }); };
@@ -709,7 +876,6 @@
 			});
             if (window._itemCode === 'YL') {
                 ['has_scene','has_people','has_problems','has_improvements','signin_notice_complete'].forEach(function (key) { values[key] = true; });
-                if (values.performed === false) values.plan_revised = true;
             }
             if (fieldByKey('qxqd_ledger') && Number(values.qxqd_cnt) > 0 && !(values.qxqd_ledger || []).length) {
                 missing.push('权利请求笔数大于0时必须上传权利请求/答复台账');

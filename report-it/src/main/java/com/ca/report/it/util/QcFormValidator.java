@@ -43,8 +43,7 @@ public final class QcFormValidator
             keys.add(key);
             String label = field.getString("label");
             if (v3 && hiddenV3(key, values, task.getItemCode())) {
-                if ("YL".equals(task.getItemCode()) && "plan_revised".equals(key)) values.put(key, true);
-                else values.remove(key);
+                values.remove(key);
                 continue;
             }
             Object value = values.get(key);

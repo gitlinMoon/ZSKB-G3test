@@ -131,6 +131,8 @@
         .qc-prog-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--qc-muted); }
         .qc-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
         .qc-two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+        .qc-two-col > .qc-panel { margin-bottom: 0; display: flex; flex-direction: column; }
+        .qc-two-col > .qc-panel > .qc-chart-box { flex: 1 1 auto; min-height: 320px; height: auto; }
         .qc-chart-box { width: 100%; height: 320px; }
         .qc-chart-tall { width: 100%; height: 520px; }
 
@@ -341,6 +343,6 @@
         selectedOrgId: /*[[${selectedOrgId}]]*/ null
     };
 </script>
-<script th:src="@{/qc/js/dashboard.js?v=20261210-review-items}"></script>
+<script th:src="@{/qc/js/dashboard.js?v=20261210-chart-fit}"></script>
 </body>
 </html>

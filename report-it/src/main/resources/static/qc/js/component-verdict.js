@@ -111,7 +111,7 @@
         var editable = options.editable === true, entries = [], target = $(container), totalNode = $('<strong>');
         target.addClass('component-verdict');
         scorePolicy.components.forEach(function (component) {
-            var box = $('<div>').addClass('component-verdict-item'), amount = componentAmount(effective, component);
+            var box = $('<div>').addClass('component-verdict-item').attr('data-component-id', component.id), amount = componentAmount(effective, component);
             var title = $('<strong>').addClass('component-verdict-title').text(component.label || component.id).appendTo(box);
             $('<small>').addClass('sample-note').text('分项上限 ' + decimal(cents(component.cap)) + ' 分').appendTo(title);
             if (editable && (!options.excludedComponents || !options.excludedComponents.includes(component.id))) {
@@ -135,6 +135,8 @@
                 });
                 entries.push(entry);
                 input.on('input change', update);
+            } else if (editable && options.excludedComponents && options.excludedComponents.includes(component.id)) {
+                $('<div>').addClass('component-custom-slot').appendTo(box);
             } else {
                 if (component.aggregation === 'WEIGHTED_RATE') {
                     var currentCounts = weightedCounts(effective, component);
@@ -151,6 +153,8 @@
             var sum = 0;
             if (!editable) {
                 scorePolicy.components.forEach(function (component) { sum += componentAmount(effective, component); });
+            } else if (editable && options.excludedComponents && options.excludedComponents.includes(component.id)) {
+                $('<div>').addClass('component-custom-slot').appendTo(box);
             } else {
                 entries.forEach(function (entry) {
                     var value = finalAmount(entry), cap = cents(entry.component.cap);

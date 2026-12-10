@@ -279,6 +279,7 @@
 
         bindGroupCharts(data);
         bindOrgDrillLinks();
+        if (window.requestAnimationFrame) { window.requestAnimationFrame(resizeCharts); }
     }
 
     function renderTopDeductionsHtml(list) {

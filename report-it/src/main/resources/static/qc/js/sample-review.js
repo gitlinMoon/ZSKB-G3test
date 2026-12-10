@@ -11,25 +11,65 @@
     var componentEditor = null, componentError = '';
     var coverages = [];
     var nbdb = data.canDecide && data.task.formId === 'F_V3_2026_NBDB2' && values.conducted === true;
-    if (nbdb) {
-        var prior = JSON.parse(data.effectiveComponentDetailJson || '{}').facts || [];
-        for (var i = 1; i <= 9; i++) {
-            var id = 'coverage:' + i;
-            var selected = prior.find(function(fact) { return fact.factCode === id; });
-            var select = $('<select>').addClass('form-control').attr('aria-label','制度5.10.1第' + i + '项')
-                .append($('<option>').val('').text('未判定'), $('<option>').val('yes').text('已覆盖'), $('<option>').val('no').text('未覆盖'));
-            if (selected) select.val(Number(selected.points) === 0 ? 'yes' : 'no');
-            select.on('change', function () {
-                if (componentEditor && componentEditor.refresh) componentEditor.refresh();
-            });
-            $('<p>').append($('<label>').text('制度5.10.1 第' + i + '项'), select).appendTo('#nbdbCoverage');
-            coverages.push(select);
-        }
+    function nbdbCoverageValue(item) {
+        return item.yes.prop('checked') ? 'yes' : item.no.prop('checked') ? 'no' : '';
     }
     function nbdbCoverageCents() {
         var sum = 0;
-        coverages.forEach(function (select) { if (select.val() === 'no') sum += 25; });
+        coverages.forEach(function (item) { if (nbdbCoverageValue(item) === 'no') sum += 25; });
         return Math.min(sum, 200);
+    }
+    function mountNbdbCoverage() {
+        if (!nbdb) return;
+        var slot = $('#componentDecision .component-verdict-item[data-component-id="coverage"] .component-custom-slot');
+        if (!slot.length) slot = $('#nbdbCoverage');
+        slot.empty();
+        coverages = [];
+        $('<p>').addClass('sample-note').css({margin:'4px 0 8px'}).text('逐项核验制度 5.10.1 九项要求是否覆盖（每缺 1 项扣 0.25 分，分项上限 2.00 分）：').appendTo(slot);
+        var grid = $('<div>').addClass('qc-nbdb-grid').appendTo(slot);
+        var summary = $('<div>').addClass('qc-nbdb-summary').appendTo(slot);
+        var prior = JSON.parse(data.effectiveComponentDetailJson || '{}').facts || [];
+        function refreshSummary() {
+            var missing = [];
+            coverages.forEach(function (item, idx) {
+                var isNo = nbdbCoverageValue(item) === 'no';
+                item.card.toggleClass('is-missing', isNo);
+                if (isNo) missing.push(idx + 1);
+            });
+            var covered = 9 - missing.length;
+            var rawCents = missing.length * 25;
+            var cappedCents = Math.min(rawCents, 200);
+            var detailText;
+            if (!missing.length) {
+                detailText = '已覆盖 9 项，未覆盖 0 项（0 × 0.25 = 0.00 分）';
+            } else if (rawCents > 200) {
+                detailText = '已覆盖 ' + covered + ' 项，未覆盖 ' + missing.length + ' 项（第 ' + missing.join('、') + ' 项）；'
+                    + missing.length + ' × 0.25 = ' + (rawCents / 100).toFixed(2) + ' 分，按分项上限封顶 2.00 分';
+            } else {
+                detailText = '已覆盖 ' + covered + ' 项，未覆盖 ' + missing.length + ' 项（第 ' + missing.join('、') + ' 项）；每缺 1 项扣 0.25 分：'
+                    + missing.length + ' × 0.25 = ' + (cappedCents / 100).toFixed(2) + ' 分';
+            }
+            summary.empty()
+                .append($('<strong>').text('本分项当前扣分：' + (cappedCents / 100).toFixed(2) + ' 分'))
+                .append(document.createTextNode('　｜　计算细节：' + detailText));
+            if (componentEditor && componentEditor.refresh) componentEditor.refresh();
+        }
+        for (var i = 1; i <= 9; i++) {
+            var id = 'coverage:' + i;
+            var selected = prior.find(function (fact) { return fact.factCode === id; });
+            var initVal = selected ? (Number(selected.points) === 0 ? 'yes' : 'no') : 'yes';
+            var card = $('<div>').addClass('qc-nbdb-item').appendTo(grid);
+            $('<span>').addClass('qc-nbdb-name').text('制度5.10.1 第' + i + '项').appendTo(card);
+            var opts = $('<div>').addClass('qc-nbdb-opts').appendTo(card);
+            var yesRadio = $('<input>').attr({type:'radio', name:'qc-nbdb-cov-' + i, 'aria-label':'制度5.10.1第' + i + '项是否覆盖：是'}).prop('checked', initVal === 'yes');
+            var noRadio = $('<input>').attr({type:'radio', name:'qc-nbdb-cov-' + i, 'aria-label':'制度5.10.1第' + i + '项是否覆盖：否'}).prop('checked', initVal === 'no');
+            yesRadio.on('change', refreshSummary);
+            noRadio.on('change', refreshSummary);
+            $('<label>').addClass('qc-quick-chip').append(yesRadio, document.createTextNode('是')).appendTo(opts);
+            $('<label>').addClass('qc-quick-chip').append(noRadio, document.createTextNode('否')).appendTo(opts);
+            coverages.push({card: card, yes: yesRadio, no: noRadio});
+        }
+        refreshSummary();
     }
     function display(value) {
         if (value === true) return '是';
@@ -343,6 +383,7 @@
                     excludedComponents: nbdb ? ['coverage'] : [],
                     extraCents: nbdb ? nbdbCoverageCents : null
                 });
+                mountNbdbCoverage();
                 renderQuickDecisions();
                 if (systemCards.length) renderSystemReview();
             }
@@ -381,12 +422,12 @@
                     var finalComponents = componentEditor.collect();
                     amount = finalComponents.totalDeduct; componentFacts = finalComponents.componentFacts;
                     if (nbdb) {
-                        coverages.forEach(function(select,index) {
-                            if (!select.val()) throw new Error('请判定制度5.10.1第' + (index + 1) + '项');
-                            var id = 'coverage:' + (index + 1), points = select.val() === 'no' ? 0.25 : 0;
+                        coverages.forEach(function (item, index) {
+                            var val = nbdbCoverageValue(item);
+                            if (!val) throw new Error('请判定制度5.10.1第' + (index + 1) + '项');
+                            var id = 'coverage:' + (index + 1), points = val === 'no' ? 0.25 : 0;
                             componentFacts.push({componentId:'coverage', ruleId:id, factCode:id, points:points,
                                 reason:'制度5.10.1第' + (index + 1) + '项' + (points ? '未覆盖' : '已覆盖')});
-                            amount += points;
                         });
                         amount = Math.min(Math.round(amount * 100) / 100, Number(data.workflow.fullScoreSnapshot));
                     }

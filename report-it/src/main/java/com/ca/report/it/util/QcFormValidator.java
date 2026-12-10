@@ -152,6 +152,13 @@ public final class QcFormValidator
             checkCount(values, "ontime_reports", "expected_reports", "按期报送数不能大于应报数");
             checkCount(values, "overdues", "qxqd_cnt", "超期请求数不能大于权利请求笔数");
             checkCount(values, "unexplained_refusals", "qxqd_cnt", "拒绝未说明理由的请求数不能大于权利请求笔数");
+            if (values.get("qxqd_cnt") != null)
+            {
+                long sum = (long) values.getIntValue("qxqd_ok") + values.getIntValue("overdues")
+                        + values.getIntValue("unexplained_refusals");
+                if (sum > values.getIntValue("qxqd_cnt"))
+                    throw new ServiceException("按期答复数、已超期请求数与拒绝未说明理由次数之和不能大于权利请求笔数");
+            }
         }
     }
 
@@ -160,6 +167,7 @@ public final class QcFormValidator
     {
         return "directory_version".equals(key) && Boolean.TRUE.equals(values.getBoolean("updated"))
                 || "pldc_ledger".equals(key) && positive(values.get("pldc_cnt"))
+                || "qxqd_ledger".equals(key) && positive(values.get("qxqd_cnt"))
                 || "dwtg_ledger".equals(key)
                         && (positive(values.get("dwtg_out")) || positive(values.get("dwtg_auth")))
                 || "lzd_hr".equals(key) && !Boolean.FALSE.equals(values.getBoolean("hr_linkage"));

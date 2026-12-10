@@ -75,6 +75,7 @@
         function safeVal(key){if(!controlMap[key])return undefined;try{return controlMap[key].collect();}catch(e){return undefined;}}
         function syncStars(){
             if(stars.dwtg_ledger)stars.dwtg_ledger.style.display=(Number(safeVal('dwtg_out'))>0||Number(safeVal('dwtg_auth'))>0)?'':'none';
+            if (stars.qxqd_ledger) stars.qxqd_ledger.style.display = Number(safeVal('qxqd_cnt')) > 0 ? '' : 'none';
             if(stars.pldc_ledger)stars.pldc_ledger.style.display=(Number(safeVal('pldc_cnt'))>0)?'':'none';
             if(stars.directory_version)stars.directory_version.style.display=(safeVal('updated')===true)?'':'none';
             if(stars.lzd_hr)stars.lzd_hr.style.display=(safeVal('hr_linkage')!==false)?'':'none';
@@ -90,6 +91,13 @@
                 ['pldc_ledger','dwtg_ledger'].forEach(function(key){if(!keys.has(key))return;var required=key==='pldc_ledger'?Number(result.pldc_cnt)>0:Number(result.dwtg_out)>0||Number(result.dwtg_auth)>0;if(required&&(!Array.isArray(result[key])||!result[key].length))throw new Error('业务数量非0时必须上传对应台账');});
                 if(keys.has('directory_version')&&result.updated===true&&(!Array.isArray(result.directory_version)||!result.directory_version.length))throw new Error('已按制度调整目录时必须上传目录更新后的版本');
                 if(keys.has('lzd_hr')&&result.hr_linkage!==false&&(!Array.isArray(result.lzd_hr)||!result.lzd_hr.length))throw new Error('已建立HR联动机制时必须上传本例HR通知及处理时间证明');
+                if (keys.has('qxqd_ledger') && Number(result.qxqd_cnt) > 0 && !(result.qxqd_ledger || []).length) {
+                    throw new Error('权利请求笔数大于0时必须上传权利请求/答复台账');
+                }
+                if (keys.has('qxqd_cnt') && result.qxqd_cnt != null) {
+                    var qxqdSum = (Number(result.qxqd_ok) || 0) + (Number(result.overdues) || 0) + (Number(result.unexplained_refusals) || 0);
+                    if (qxqdSum > Number(result.qxqd_cnt)) throw new Error('按期答复数、已超期请求数与拒绝未说明理由次数之和不能大于权利请求笔数');
+                }
                 return result;
             }
         };

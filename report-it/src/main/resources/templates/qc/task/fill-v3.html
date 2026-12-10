@@ -435,6 +435,7 @@
 				if (star) star.style.display = show ? '' : 'none';
 			}
 			if (fieldByKey('dwtg_ledger')) setStar('dwtg_ledger', numVal('dwtg_out') > 0 || numVal('dwtg_auth') > 0);
+			if (fieldByKey('qxqd_ledger')) setStar('qxqd_ledger', numVal('qxqd_cnt') > 0);
 			if (fieldByKey('pldc_ledger')) setStar('pldc_ledger', numVal('pldc_cnt') > 0);
 			if (fieldByKey('directory_version')) setStar('directory_version', boolVal('updated') === true);
 			if (fieldByKey('lzd_hr')) setStar('lzd_hr', boolVal('hr_linkage') !== false);
@@ -547,6 +548,13 @@
 						break;
 				}
 			});
+            if (fieldByKey('qxqd_ledger') && Number(values.qxqd_cnt) > 0 && !(values.qxqd_ledger || []).length) {
+                missing.push('权利请求笔数大于0时必须上传权利请求/答复台账');
+            }
+            if (fieldByKey('qxqd_cnt') && values.qxqd_cnt != null) {
+                var qxqdSum = (Number(values.qxqd_ok) || 0) + (Number(values.overdues) || 0) + (Number(values.unexplained_refusals) || 0);
+                if (qxqdSum > Number(values.qxqd_cnt)) missing.push('按期答复数、已超期请求数与拒绝未说明理由次数之和不能大于权利请求笔数');
+            }
             if (Number(values.pldc_cnt) > 0 && !(values.pldc_ledger || []).length) missing.push('有导出业务时必须上传批量导出台账');
             if ((Number(values.dwtg_out) > 0 || Number(values.dwtg_auth) > 0) && !(values.dwtg_ledger || []).length) missing.push('有对外提供或委托业务时必须上传台账');
             if (values.updated === true && fieldByKey('directory_version') && !(values.directory_version || []).length) missing.push('已按制度调整目录时必须上传目录更新后的版本');

@@ -133,7 +133,9 @@ public final class QcScoreComponents
                         long actualCount = switch (op)
                         {
                             case "count_lt", "count_gt" -> count(values.get(field), "实际数量");
-                            case "row_count_lt" -> rowCount(values.get(field));
+                            case "row_count_lt" -> "missing_quarter_reports".equals(check.getString("id"))
+                                && "2026.PPL".equals(rule.policy().json().getString("policyId"))
+                                ? countPplQuarterReports(values) : rowCount(values.get(field));
                             case "attachment_count_lt" -> attachmentCount(values, field);
                             default -> throw invalid("不支持的分项检查类型");
                         };
@@ -441,6 +443,15 @@ public final class QcScoreComponents
         try{if(!(value instanceof String text))throw new IllegalArgumentException();return LocalDate.parse(text);}
         catch(RuntimeException e){throw invalid(label+"须为有效ISO自然日期");}
     }
+    private static long countPplQuarterReports(JSONObject values)
+    {
+        var rows = values.getJSONArray("rows");
+        if (rows == null) return 0;
+        // Pending submissions created with the previous five-column form have no quarter attachment references.
+        return rows.stream().filter(raw -> raw instanceof JSONArray row && row.size() == 6
+                && row.get(5) instanceof String ids && !ids.isBlank()).count();
+    }
+
     private static long rowCount(Object value)
     {
         if (!(value instanceof JSONArray rows)) { throw invalid("记录行须为数组，无记录明确提供空数组"); }

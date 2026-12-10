@@ -41,7 +41,8 @@
         return $('<a>').attr({href: ctx.replace(/\/$/, '') + url, target: '_blank', rel: 'noopener noreferrer'}).text(label);
     }
     (schema.fields || []).forEach(function (field) {
-        if (field.serverDerived === true) return;
+        if (field.serverDerived === true && !(data.task.itemCode === 'MMSQ' && !Array.isArray(values.system_policies))) return;
+        if (field.key === 'system_policies') return;
         var block = $('<div>').addClass('sample-field');
         $('<strong>').text(field.label || field.key).appendTo(block);
         var value = values[field.key];
@@ -72,11 +73,15 @@
                 var tr = $('<tr>');
                 (field.columns || []).forEach(function (name, index) {
                     var td = $('<td>');
-                    if (schema.adapterProfile === 'RB_REPORTS' && field.key === 'reports' && index === 2) {
+                    var pplReport = data.task.itemCode === 'PPL' && field.key === 'rows' && index === 5;
+                    if (pplReport || (schema.adapterProfile === 'RB_REPORTS' && field.key === 'reports' && index === 2)) {
                         var ids = String(row[index] || '').split(',');
                         ids.forEach(function (id) {
-                            var file = (data.attachments || []).find(function (a) {return Number(a.attId) === Number(id) && a.fieldKey === 'report_files';});
-                            if(file) td.append(link(file.url,file.fileName || '报告附件')).append(' ');
+                            var file = (data.attachments || []).find(function (a) {return Number(a.attId) === Number(id) && a.fieldKey === (pplReport ? 'sheet' : 'report_files');});
+                            if (file) {
+                                td.append(link(file.url,file.fileName || '报告附件')).append(' ');
+                                if (file.previewUrl) td.append(link(file.previewUrl, '预览')).append(' ');
+                            }
                         });
                         if(!td.children().length)td.text('未提交证明附件');
                     } else td.text(schema.adapterProfile === 'RB_REPORTS' && index === 0 ? (row[index] === 'WEEKLY' ? '周报' : row[index] === 'MONTHLY' ? '月报' : display(row[index])) : display(row[index]));
@@ -91,12 +96,79 @@
         }
         $('#sampleMaterial').append(block);
     });
+    var policyGroups = [
+        ['普通账号密码策略', ['chk_len','chk_case','chk_first','chk_valid','chk_lock','chk_idle','chk_log'], ['长度≥8位','大小写+数字','首登强制改密','有效期90天','3次失败锁定','15分钟空闲登出','失败日志'], 'ordinary', 0.5, 3],
+        ['特权账号密码策略', ['chk_p_len','chk_p_valid','chk_p_hist'], ['特权≥12位','特权有效期60天','特权历史6个'], 'privileged', 0.25, 0.75]
+    ];
+    var systemCards = [];
+    if (data.task.itemCode === 'MMSQ' && Array.isArray(values.system_policies)) {
+        values.system_policies.forEach(function (system) {
+            var card = $('<div>').addClass('qc-verdict-panel').appendTo('#sampleMaterial');
+            $('<h4>').text(system.name).appendTo(card);
+            (system.shots || []).forEach(function (id) {
+                var file = (data.attachments || []).find(function (a) { return Number(a.attId) === Number(id) && a.fieldKey === 'shots'; });
+                if (!file) return;
+                var box = $('<div>').addClass('sample-proof').appendTo(card);
+                if (file.previewUrl) link(file.previewUrl, '').append($('<img>').attr({src:ctx.replace(/\/$/, '') + file.previewUrl, alt:file.fileName})).appendTo(box);
+                box.append(link(file.url, file.fileName || '策略截图'));
+                if (file.previewUrl) box.append(' ').append(link(file.previewUrl, '预览'));
+            });
+            var summary = policyGroups.map(function (group) {
+                return group[0] + '自报达标 ' + group[1].filter(function (key) { return system[key] === true; }).length + '/' + group[1].length;
+            });
+            $('<p>').text(summary.join(' · ')).appendTo(card);
+            systemCards.push({system:system, card:card, checks:{}});
+        });
+    }
     var details = JSON.parse(data.initialDetailJson || '{}');
     (!componentMode ? (details.entries || details.facts || []) : []).forEach(function (entry) {
         if (Number(entry.points) > 0) $('<p>').text((entry.reason || '初判规则') + '：扣 ' + entry.points + ' 分').appendTo('#initialFacts');
     });
+    function checklist(parent, title, labels, defaults, update) {
+        var group = $('<fieldset>').addClass('form-group').appendTo(parent);
+        $('<legend>').addClass('h5').text(title).appendTo(group);
+        return labels.map(function (label, index) {
+            var box = $('<input>').attr('type','checkbox').prop('checked', defaults[index]);
+            box.on('change', update);
+            $('<label>').addClass('checkbox-inline').append(box, document.createTextNode(label)).appendTo(group);
+            return box;
+        });
+    }
+    function renderSystemReview() {
+        function update() {
+            policyGroups.forEach(function (group) {
+                var missing = new Set(), reasons = [];
+                systemCards.forEach(function (entry) {
+                    var bad = [];
+                    group[1].forEach(function (key, i) {
+                        if (!entry.checks[key].prop('checked')) { missing.add(key); bad.push(group[2][i]); }
+                    });
+                    if (bad.length) reasons.push(entry.system.name + '未达标：' + bad.join('、'));
+                });
+                componentEditor.setComponent(group[3], Math.min(group[5], missing.size * group[4]), reasons.join('；').slice(0,1000));
+            });
+        }
+        systemCards.forEach(function (entry) {
+            policyGroups.forEach(function (group) {
+                var details = $('<details>').appendTo(entry.card), summary = $('<summary>').appendTo(details);
+                function refresh() {
+                    var count = group[1].filter(function (key) { return entry.checks[key].prop('checked'); }).length;
+                    summary.text(group[0] + '核验（属实 ' + count + '/' + group[1].length + '）');
+                }
+                var boxes = checklist(details, '核验是否属实达标', group[2], group[1].map(function (key) { return entry.system[key] === true; }), function () { refresh(); update(); });
+                group[1].forEach(function (key, i) { entry.checks[key] = boxes[i]; });
+                refresh();
+            });
+        });
+    }
     function renderQuickDecisions() {
         var rules = {
+            YL: [
+                ['plan_revision', '是否认定按演练结果修订预案', 0.5, '经复核未认定按演练结果修订预案'],
+                ['signin_notification', '是否认定签到与通知完整', 0.5, '经复核未认定签到与通知完整']
+            ],
+            PZBG: [['ledger', '配置变更台账是否齐全', 1, '配置变更台账缺失或不齐全']],
+            PPL: [['table7', '是否认定表7批处理登记清单合格', 1, '表7清单未交或内容不足认定未交']],
             FLFJ: [
                 ['review', '是否认定为已开展年度复审', 2, '经复核未认定开展年度分类分级复审'],
                 ['adjustment', '是否认定按最新制度调整目录', 1, '经复核未认定按最新制度调整分类分级目录']
@@ -114,6 +186,46 @@
         var detail = JSON.parse(data.effectiveComponentDetailJson || data.initialComponentDetailJson || data.initialDetailJson || '{}');
         var panel = $('<div>').addClass('qc-verdict-panel').insertBefore('#componentDecision');
         $('<strong>').text('评分标准快捷裁定').appendTo(panel);
+        function hasComponent(id) { return (detail.componentTotals || []).some(function (c) { return c.componentId === id; }); }
+        if (data.task.itemCode === 'YL' && hasComponent('report_elements')) {
+            var names = ['场景','参与人员','问题','改进措施'];
+            var performed = $('<select>').addClass('form-control').attr('aria-label', '是否认定实际开展演练')
+                .append($('<option>').val('1').text('是'), $('<option>').val('0').text('否')).val(values.performed === true ? '1' : '0');
+            $('<label>').text('是否认定实际开展演练').append(performed).appendTo(panel);
+            var boxes = checklist(panel, '报告四要素', names.map(function (name) { return '报告包含' + name; }),
+                ['has_scene','has_people','has_problems','has_improvements'].map(function (key) { return values[key] !== false; }), updateDrill);
+            function updateDrill() {
+                var conducted = performed.val() === '1';
+                boxes.forEach(function (box) { box.prop('disabled', !conducted); });
+                var missing = names.filter(function (_, i) { return !boxes[i].prop('checked'); });
+                componentEditor.setComponent('report_elements', conducted ? missing.length * 0.75 : 3,
+                    conducted ? (missing.length ? '演练报告缺少：' + missing.join('、') : '') : '经复核未认定实际开展演练');
+            }
+            performed.on('change', updateDrill);
+            boxes.forEach(function (box) { box.prop('disabled', performed.val() !== '1'); });
+        }
+        if (data.task.itemCode === 'PZBG' && hasComponent('sample_links')) {
+            var links = ['备份','回退','测试','验证'];
+            var samples = [1,2,3].map(function (n) { return checklist(panel, '样本例 ' + n, links, [true,true,true,true], updateSamples); });
+            function updateSamples() {
+                var count = 0, reasons = [];
+                samples.forEach(function (row,i) {
+                    var missing = links.filter(function (_,j) { return !row[j].prop('checked'); });
+                    count += missing.length;
+                    if (missing.length) reasons.push('例' + (i+1) + '缺' + missing.join('、'));
+                });
+                componentEditor.setComponent('sample_links', Math.min(count * 40, 200) / 100, reasons.join('；'));
+            }
+        }
+        if (data.task.itemCode === 'PPL' && !hasComponent('content') && hasComponent('table8')) {
+            var quarters = ['第一季度','第二季度','第三季度','第四季度'];
+            var reports = Array.isArray(values.rows) ? values.rows : [];
+            var quarterBoxes = checklist(panel, '表8季度执行报告', quarters.map(function (q) { return q + '达标'; }),
+                quarters.map(function (q) { return reports.some(function (row) { return row[0] === q && !!row[5]; }); }), function () {
+                    var missing = quarters.filter(function (_,i) { return !quarterBoxes[i].prop('checked'); });
+                    componentEditor.setComponent('table8', missing.length * 0.5, missing.length ? '缺失或不达标：' + missing.join('、') : '');
+                });
+        }
         rules.forEach(function (rule) {
             var current = (detail.componentTotals || []).find(function (item) { return item.componentId === rule[0]; });
             var group = $('<fieldset>').addClass('form-group').appendTo(panel);
@@ -138,6 +250,7 @@
                     extraCents: nbdb ? nbdbCoverageCents : null
                 });
                 renderQuickDecisions();
+                if (systemCards.length) renderSystemReview();
             }
             catch (e) { componentError = e.message;$('<p>').addClass('text-warning').text(componentError).appendTo('#componentDecision'); }
         }

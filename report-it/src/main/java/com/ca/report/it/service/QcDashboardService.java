@@ -1239,12 +1239,18 @@ public class QcDashboardService
                         boolean has7 = attCount(attCounts, sid, "register") > 0;
                         boolean has8 = attCount(attCounts, sid, "sheet") > 0;
                         JSONObject vals = effectiveValues(t);
-                        int rowCnt = vals != null && vals.getJSONArray("rows") != null ? vals.getJSONArray("rows").size() : 0;
-                        b.put("metric", "表7" + (has7 ? "已传" : "缺失") + " · 表8" + (has8 ? "已传" : "缺失"));
-                        b.put("detail", "提交日 " + effectiveSubmittedDate(t) + (rowCnt > 0 ? " · 明细 " + rowCnt + " 行" : ""));
-                        b.put("tone", has7 && has8 ? "ok" : "danger");
+                        var rows = vals == null ? null : vals.getJSONArray("rows");
+                        int rowCnt = rows == null ? 0 : rows.size();
+                        long quarters = rows == null ? 0 : rows.stream()
+                            .filter(raw -> raw instanceof JSONArray row && row.size() == 6 && row.get(5) instanceof String ids && !ids.isBlank())
+                            .count();
+                        boolean quarterly = rowCnt > 0 && quarters > 0;
+                        boolean complete = has7 && has8 && (!quarterly || quarters == 4);
+                        b.put("metric", "表7" + (has7 ? "已传" : "缺失") + " · 表8" + (quarterly ? quarters + " / 4 季" : has8 ? "已传" : "缺失"));
+                        b.put("detail", "提交日 " + effectiveSubmittedDate(t) + (!quarterly && rowCnt > 0 ? " · 明细 " + rowCnt + " 行" : ""));
+                        b.put("tone", complete ? "ok" : "danger");
                         headline = String.valueOf(b.get("metric"));
-                        if (!has7 || !has8) { hasAlert = true; tone = "danger"; } else if (!hasDeduct) { tone = "ok"; }
+                        if (!complete) { hasAlert = true; tone = "danger"; } else if (!hasDeduct) { tone = "ok"; }
                     }
                     else { fillEmptyState(b, t, businessDate, false); headline = String.valueOf(b.get("stateLabel")); if ("danger".equals(b.get("tone"))) { hasAlert = true; tone = "danger"; } }
                 }

@@ -312,7 +312,8 @@
 					html += '<div class="qc-filelist" data-role="list"></div>' + tip;
 					return html + '</div>';
 				case 'file':
-					html += '<input type="file" multiple data-role="file" ' + (readOnly ? 'disabled' : '') + '>';
+					var single = window._itemCode === 'PPL' && f.key === 'register';
+					html += '<input type="file" ' + (single ? '' : 'multiple ') + 'data-role="file" ' + (readOnly ? 'disabled' : '') + '>';
 					html += '<div class="qc-tip">支持常用图片、Word、Excel、PPT、PDF、TXT、压缩包及 MP4/AVI/RMVB；单个文件不超过 ' + esc(window._uploadMaxSize || '10MB') + '。</div>';
 					html += '<div class="qc-filelist" data-role="list"></div>' + tip;
 					return html + '</div>';
@@ -329,9 +330,102 @@
 			return html;
 		}
 
+        var quarters = ['第一季度', '第二季度', '第三季度', '第四季度'];
+        var mmsqGroups = [
+            ['普通账号密码策略', ['chk_len','chk_case','chk_first','chk_valid','chk_lock','chk_idle','chk_log'], ['长度≥8位','大小写+数字','首登强制改密','有效期90天','3次失败锁定','15分钟空闲登出','失败日志']],
+            ['特权账号密码策略', ['chk_p_len','chk_p_valid','chk_p_hist'], ['特权≥12位','特权有效期60天','特权历史6个']]
+        ];
+        function nestedFiles(el, key, ids, photo) {
+            var files = Array.from(ids || [], Number);
+            var list = document.createElement('div'); el.appendChild(list);
+            function refresh() {
+                list.replaceChildren();
+                files.forEach(function (id) {
+                    var meta = (attIdsByField[key] || []).find(function (a) { return Number(a.attId) === id; });
+                    var row = document.createElement('div'), link = document.createElement('a');
+                    link.href = ctx + 'qc/task/att/' + id; link.textContent = meta ? meta.name : '附件';
+                    link.target = '_blank'; link.rel = 'noopener noreferrer'; row.appendChild(link);
+                    if (photo || (meta && /\.(pdf|png|jpe?g|gif|bmp)$/i.test(meta.name))) {
+                        var preview = link.cloneNode(); preview.href += '/preview'; preview.textContent = ' 预览'; row.appendChild(preview);
+                    }
+                    if (!readOnly) {
+                        var remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn btn-link btn-xs'; remove.textContent = '移除';
+                        remove.onclick = function () { files.splice(files.indexOf(id), 1); refresh(); }; row.appendChild(remove);
+                    }
+                    list.appendChild(row);
+                });
+            }
+            if (!readOnly) {
+                var upload = document.createElement('input'); upload.type = 'file'; upload.multiple = true;
+                if (photo) upload.accept = '.bmp,.gif,.jpg,.jpeg,.png';
+                upload.setAttribute('aria-label', photo ? '上传该系统密码策略截图' : '上传该季度执行报告');
+                upload.onchange = function () {
+                    Array.from(upload.files).forEach(function (file) {
+                        uploadOne(file, {key:key}, el, function (id, name) {
+                            if (!attIdsByField[key]) attIdsByField[key] = [];
+                            attIdsByField[key].push({attId:id, name:name}); files.push(id); refresh();
+                        });
+                    });
+                    upload.value = '';
+                }; el.appendChild(upload);
+            }
+            refresh(); return files;
+        }
+        function renderSystemPolicies(el) {
+            var list = document.createElement('div'); el.appendChild(list);
+            function add(system) {
+                var card = document.createElement('fieldset'); card.className = 'well well-sm'; list.appendChild(card);
+                card.innerHTML = '<label>系统名称 <span class="req">*</span><input class="form-control" maxlength="200"></label>';
+                var name = card.querySelector('input'); name.value = system.name || '';
+                var photos = document.createElement('div'); photos.innerHTML = '<strong>该系统密码策略截图 <span class="req">*</span></strong>'; card.appendChild(photos);
+                var shots = nestedFiles(photos, 'shots', system.shots || [], true), answers = {};
+                mmsqGroups.forEach(function (group) {
+                    var details = document.createElement('details'), summary = document.createElement('summary');
+                    details.appendChild(summary); card.appendChild(details);
+                    function refresh() {
+                        var met = group[1].filter(function (key) { return answers[key].value === 'true'; }).length;
+                        summary.textContent = group[0] + '（' + group[1].length + '项 · 已满足 ' + met + '/' + group[1].length + '）';
+                    }
+                    group[1].forEach(function (key, i) {
+                        var label = document.createElement('label'); label.className = 'form-group'; label.textContent = group[2][i] + ' ';
+                        var select = document.createElement('select'); select.innerHTML = '<option value="">请选择</option><option value="true">是</option><option value="false">否</option>';
+                        select.value = typeof system[key] === 'boolean' ? String(system[key]) : '';
+                        answers[key] = select; select.onchange = refresh; label.appendChild(select); details.appendChild(label);
+                        details.appendChild(document.createElement('br'));
+                    }); refresh();
+                });
+                card.collectSystem = function () {
+                    var values = {name:name.value.trim(), shots:shots.slice()};
+                    Object.keys(answers).forEach(function (key) { if (answers[key].value) values[key] = answers[key].value === 'true'; });
+                    return values;
+                };
+                if (!readOnly) {
+                    var remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn btn-link'; remove.textContent = '删除系统';
+                    remove.onclick = function () { if (list.children.length > 1) card.remove(); }; card.appendChild(remove);
+                }
+            }
+            var systems = window._values.system_policies;
+            if (!Array.isArray(systems) || !systems.length) systems = [window._values.chk_len !== undefined ? window._values : {}];
+            systems.forEach(add);
+            if (!readOnly) {
+                var more = document.createElement('button'); more.type = 'button'; more.className = 'btn btn-default btn-sm'; more.textContent = '+ 增加系统';
+                more.onclick = function () { add({}); }; el.appendChild(more);
+            }
+            el.collectSystems = function () { return Array.from(list.children, function (card) { return card.collectSystem(); }); };
+        }
+
+        function isQuarterTable(f) { return window._itemCode === 'PPL' && f.key === 'rows' && f.columns.length === 6; }
 		function appendTableRow(tbody, f, cells) {
 			var tr = document.createElement('tr');
 			(f.columns || []).forEach(function (column, index) {
+                if (isQuarterTable(f) && index === 0) {
+                    var select = document.createElement('select'); select.setAttribute('aria-label', '季度');
+                    ['', ...quarters].forEach(function (quarter) { select.add(new Option(quarter || '请选择季度', quarter)); });
+                    select.value = cells[0] || ''; tr.insertCell(-1).appendChild(select); return;
+                }
+                if (isQuarterTable(f) && index === 5) {
+                    tr.quarterFiles = nestedFiles(tr.insertCell(-1), 'sheet', String(cells[5] || '').split(',').filter(Boolean), false); return;
+                }
 				var type = f.column_types && f.column_types[index] === 'date' ? 'date' : 'text';
 				var maxAttr = type === 'date' && businessDate ? ' max="' + esc(businessDate) + '"' : '';
 				tr.insertCell(-1).innerHTML = '<input type="' + type + '"' + maxAttr + ' value="' + esc(cells[index]) + '">';
@@ -344,14 +438,18 @@
 			if (readOnly) return;
 			var field = a.closest('.qc-field');
 			var f = fieldByKey(field.getAttribute('data-key'));
-			if (f) appendTableRow(field.querySelector('tbody'), f, []);
+            var tbody = field.querySelector('tbody');
+            if (f && (!isQuarterTable(f) || tbody.rows.length < 4)) appendTableRow(tbody, f, []);
 		};
 
 		function tableToRows(el) {
 			var rows = [];
 			el.querySelectorAll('tr').forEach(function (tr) {
 				var cells = [];
-				tr.querySelectorAll('input').forEach(function (inp) { cells.push(inp.value.trim()); });
+				if (tr.quarterFiles) {
+                    Array.from(tr.cells).slice(0, 5).forEach(function (cell) { cells.push(cell.firstElementChild.value.trim()); });
+                    cells.push(tr.quarterFiles.join(','));
+                } else tr.querySelectorAll('input').forEach(function (inp) { cells.push(inp.value.trim()); });
 				var allEmpty = cells.every(function (c) { return !c; });
 				if (!allEmpty) rows.push(cells);
 			});
@@ -394,7 +492,7 @@
 			});
 		}
 
-		function uploadOne(file, f, el) {
+		function uploadOne(file, f, el, receive) {
 			pendingUploads++;
 			var fd = new FormData();
 			fd.append('file', file);
@@ -405,6 +503,7 @@
 				success: function (r) {
 					QcReviewFeedback.handle(r, function () {
 						if (!r.attId || !r.url) { QcReviewFeedback.handleError(null); return; }
+                        if (receive) { receive(Number(r.attId), r.fileName || file.name); return; }
 						if (!attIdsByField[f.key]) attIdsByField[f.key] = [];
 						attIdsByField[f.key].push({ attId: r.attId, url: r.url, link: ctx.replace(/\/$/, '') + r.url, name: r.fileName });
 						renderFiles(el, f);
@@ -416,6 +515,7 @@
 		}
 
 		function itemSectionHint() {
+			if (window._itemCode === 'PZBG') return '须上传3例配置变更记录（每例核验备份/回退/测试/验证，每缺1项扣0.4分）';
 			if (window._itemCode === 'FJBS') return '至少1张，每缺1系统扣0.7分';
 			if (window._itemCode === 'ZCMX') return '缺1类扣0.5分；无核对记录扣1分';
 			if (window._itemCode === 'AQSB') return '缺更新或留痕各扣0.5分';
@@ -438,6 +538,11 @@
     }
 
         function conditionalFor(key) {
+            if (window._itemCode === 'YL' && ['scene','date','attend','plan','report','photos','signin','notice','plan_revised','plan_revision'].includes(key)) {
+                var performed = document.querySelector('[data-key="performed"]');
+                var revised = document.querySelector('[data-key="plan_revised"]');
+                return !!performed && booleanValue(performed) === true && (key !== 'plan_revision' || !!revised && booleanValue(revised) === true);
+            }
             return conditionalField(key, fieldByKey, function (parent) {
                 var el = document.querySelector('[data-key="' + parent + '"]');
                 return !!el && booleanValue(el) === true;
@@ -500,11 +605,15 @@
 				var card = document.createElement('div');
 				card.className = 'qc-card';
 				card.innerHTML = '<div class="qc-sec-title">填报内容' + (gIdx === 0 && hint ? '<small>' + esc(hint) + '</small>' : '') + '</div>';
-				g.fields.forEach(function (f) {
+                    g.fields.forEach(function (f) {
+                        if (f.serverDerived && !(readOnly && window._itemCode === 'MMSQ' && !Array.isArray(window._values.system_policies))) return;
+                        if (f.key === 'system_policies' && readOnly && !Array.isArray(window._values.system_policies)) return;
 					card.insertAdjacentHTML('beforeend', control(f));
 					var el = card.querySelector('[data-key="' + f.key + '"]');
-					if (f.type === 'table') {
-						var rows = (window._values[f.key] || []);
+                    if (f.key === 'system_policies') renderSystemPolicies(el);
+                    if (f.type === 'table') {
+						var rows = (window._values[f.key] || []).slice();
+                        if (isQuarterTable(f)) rows = rows.filter(function (row) { return row.length === 6; });
 						var tbody = el.querySelector('[data-role=tbody]');
 						if (!rows.length) rows.push((f.columns || []).map(function () { return ''; }));
 						rows.forEach(function (cells) { appendTableRow(tbody, f, cells); });
@@ -540,6 +649,15 @@
                 if (condition === false) return;
                 var required = f.required || condition === true;
 				switch (f.type) {
+                    case 'json':
+                        var systems = el.collectSystems();
+                        var keys = mmsqGroups[0][1].concat(mmsqGroups[1][1]);
+                        if (systems.some(function (system) { return !system.name || !system.shots.length || keys.some(function (key) { return typeof system[key] !== 'boolean'; }); }))
+                            missing.push('每个系统须填写名称、上传截图并回答十项策略');
+                        values.system_policies = systems;
+                        values.shots = systems.flatMap(function (system) { return system.shots; });
+                        keys.forEach(function (key) { values[key] = systems.every(function (system) { return system[key] === true; }); });
+                        break;
 					case 'text': case 'number': case 'date': case 'select':
 						var inp = el.querySelector('[data-role=v]');
 						var val = inp.value.trim();
@@ -567,10 +685,20 @@
 						var ids = [];
 						el.querySelectorAll('.qf-item').forEach(function (it) { ids.push(parseInt(it.getAttribute('data-att'))); });
 						values[f.key] = ids;
+                        if (window._itemCode === 'PPL' && f.key === 'register' && ids.length > 1) missing.push('表7登记清单请合并为一份文件');
 						if (required && !ids.length) { missing.push(fieldLabel(f)); }
 						break;
 					case 'table':
 						var rows = tableToRows(el.querySelector('[data-role=tbody]'));
+                        if (isQuarterTable(f)) {
+                            var selected = new Set();
+                            values.sheet = [];
+                            rows.forEach(function (row) {
+                                if (!quarters.includes(row[0]) || selected.has(row[0]) || !row[5]) missing.push('表8：每季度限一行，须选择季度并上传报告');
+                                selected.add(row[0]);
+                                if (row[5]) values.sheet.push.apply(values.sheet, row[5].split(',').map(Number));
+                            });
+                        }
 						values[f.key] = rows;
 						if (required && !rows.length) { missing.push(fieldLabel(f)); }
 						if (window._itemCode === 'MM' && f.key === 'system_changes' && rows.some(function (row) { return row.length !== 2 || !row[0] || !row[1]; })) {
@@ -579,6 +707,10 @@
 						break;
 				}
 			});
+            if (window._itemCode === 'YL') {
+                ['has_scene','has_people','has_problems','has_improvements','signin_notice_complete'].forEach(function (key) { values[key] = true; });
+                if (values.performed === false) values.plan_revised = true;
+            }
             if (fieldByKey('qxqd_ledger') && Number(values.qxqd_cnt) > 0 && !(values.qxqd_ledger || []).length) {
                 missing.push('权利请求笔数大于0时必须上传权利请求/答复台账');
             }

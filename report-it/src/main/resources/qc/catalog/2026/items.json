@@ -1684,7 +1684,7 @@
             "version": 3,
             "scorePolicy": {
               "policyId": "2026.PPL",
-              "revision": 1,
+              "revision": 2,
               "itemCap": 3.0,
               "components": [
                 {
@@ -1695,14 +1695,8 @@
                 },
                 {
                   "id": "table8",
-                  "label": "执行报告表8",
-                  "cap": 1,
-                  "aggregation": "SUM"
-                },
-                {
-                  "id": "content",
-                  "label": "已交内容质量",
-                  "cap": 1,
+                  "label": "批处理执行报告表8",
+                  "cap": 2,
                   "aggregation": "SUM"
                 }
               ]
@@ -1720,15 +1714,8 @@
                   "componentId": "table8",
                   "ruleId": "missing_table8",
                   "factCode": "missing_table8",
-                  "points": 1,
+                  "points": 2,
                   "reason": "整批未报缺表8"
-                },
-                {
-                  "componentId": "content",
-                  "ruleId": "missing_content",
-                  "factCode": "missing_content",
-                  "points": 1,
-                  "reason": "用户确认两表全无得0的专项缺报分配"
                 }
               ]
             },
@@ -1743,31 +1730,20 @@
                 "expected": 1
               },
               {
-                "id": "missing_sheet",
+                "id": "missing_quarter_reports",
                 "componentId": "table8",
-                "op": "attachment_count_lt",
-                "desc": "缺表8执行报告",
-                "field": "sheet",
-                "per": 1,
-                "expected": 1
-              },
-              {
-                "id": "both_tables_absent",
-                "componentId": "content",
-                "op": "all_attachments_missing",
-                "desc": "两表全无按已确认0分，第三分只在全无时补足，不伪造内容问题",
-                "fields": [
-                  "register",
-                  "sheet"
-                ],
-                "points": 1
+                "op": "row_count_lt",
+                "field": "rows",
+                "expected": 4,
+                "per": 0.5,
+                "desc": "缺季度批处理执行报告表8，每缺1季度扣0.5分"
               }
             ]
           }
         }
       ],
       "manualRules": [
-        "已交材料内容有问题，质量合计最多扣1，不按表张数/月数反复叠扣。"
+        "表7清单1分（内容不足由复核认定为未交扣1分）；表8执行报告2分（按第一至第四季度共4份，缺一季度或内容不达标扣0.5分）。"
       ],
       "schedule": {
         "frequencyText": "每季度：1/4/7/10月10日前（报近3个月月报）",

@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -33,6 +34,7 @@ public final class QcFormValidator
         boolean v3 = "V3".equals(profile);
         JSONArray fields = form.getJSONArray("fields");
         if (fields == null) { throw new ServiceException("表单字段配置不完整，请联系管理员"); }
+        if (v3) normalizeSpecialForms(form, values, task);
         Set<String> keys = new HashSet<>();
         for (Object raw : fields)
         {
@@ -40,15 +42,16 @@ public final class QcFormValidator
             String key = field.getString("key");
             keys.add(key);
             String label = field.getString("label");
-            if (v3 && hiddenV3(key, values, task)) {
-                values.remove(key);
+            if (v3 && hiddenV3(key, values, task.getItemCode())) {
+                if ("YL".equals(task.getItemCode()) && "plan_revised".equals(key)) values.put(key, true);
+                else values.remove(key);
                 continue;
             }
             Object value = values.get(key);
             // V3 distinguishes structural answers from missing evidence that is itself scored.
             // Legacy task snapshots keep their original conditional-required behavior.
             boolean required = Boolean.TRUE.equals(field.getBoolean("required"))
-                    || (v3 ? conditionalRequiredV3(key, values) : conditionalRequired(key, values, task));
+                    || (v3 ? conditionalRequiredV3(key, values, task.getItemCode()) : conditionalRequired(key, values, task));
             boolean empty = value == null || value instanceof String && ((String) value).isBlank()
                     || value instanceof JSONArray && ((JSONArray) value).isEmpty();
             if (empty)
@@ -63,6 +66,10 @@ public final class QcFormValidator
                     break;
                 case "boolean":
                     if (!(value instanceof Boolean)) { throw invalid(label, "必须选择是或否"); }
+                    break;
+                case "json":
+                    if (!"MMSQ".equals(task.getItemCode()) || !"system_policies".equals(key))
+                        throw invalid(label, "不支持该结构字段");
                     break;
                 case "number":
                     // 当前表单的number均为人数、笔数、次数或留存天数，不接受负数/小数。
@@ -166,9 +173,97 @@ public final class QcFormValidator
         }
     }
 
-    private static boolean hiddenV3(String key, JSONObject values, QcTask task)
+    private static final Set<String> YL_FIELDS = Set.of("scene", "date", "attend", "plan", "report", "photos", "signin", "notice", "plan_revised", "plan_revision");
+    private static final List<String> MMSQ_CHECKS = List.of("chk_len", "chk_case", "chk_first", "chk_valid", "chk_lock", "chk_idle", "chk_log",
+            "chk_p_len", "chk_p_valid", "chk_p_hist");
+    private static final List<String> QUARTERS = List.of("第一季度", "第二季度", "第三季度", "第四季度");
+
+    private static void normalizeSpecialForms(JSONObject form, JSONObject values, QcTask task)
     {
-        return switch (task.getItemCode() == null ? "" : task.getItemCode()) {
+        String code = task.getItemCode();
+        if ("YL".equals(code)) {
+            for (String key : List.of("has_scene", "has_people", "has_problems", "has_improvements", "signin_notice_complete"))
+                values.put(key, true);
+        }
+        if ("MMSQ".equals(code) && hasField(form, "system_policies")) normalizeSystemPolicies(values);
+        if ("PPL".equals(code) && form.getJSONArray("fields").stream().anyMatch(raw -> raw instanceof JSONObject field
+                && "sheet".equals(field.getString("key")) && Boolean.TRUE.equals(field.getBoolean("serverDerived")))) normalizePpl(values);
+    }
+
+    private static boolean hasField(JSONObject form, String key)
+    {
+        return form.getJSONArray("fields").stream().anyMatch(raw -> raw instanceof JSONObject field && key.equals(field.getString("key")));
+    }
+
+    private static void normalizeSystemPolicies(JSONObject values)
+    {
+        if (!(values.get("system_policies") instanceof JSONArray systems) || systems.isEmpty() || systems.size() > 100)
+            throw invalid("逐系统密码策略", "请填写 1 至 100 个系统");
+        var images = new java.util.LinkedHashSet<Long>();
+        var normalized = new JSONArray();
+        for (String key : MMSQ_CHECKS) values.put(key, true);
+        for (Object entry : systems) {
+            if (!(entry instanceof JSONObject system) || !(system.get("name") instanceof String name)
+                    || name.isBlank() || name.trim().length() > 200)
+                throw invalid("系统名称", "请填写 1 至 200 个字符");
+            if (!(system.get("shots") instanceof JSONArray shots) || shots.isEmpty())
+                throw invalid("系统截图", "每个系统至少上传一张截图");
+            var shotIds = new JSONArray();
+            for (Object raw : shots) {
+                if (!(raw instanceof Number number)) throw invalid("系统截图", "附件编号无效");
+                long id;
+                try { id = new BigDecimal(number.toString()).longValueExact(); }
+                catch (RuntimeException e) { throw invalid("系统截图", "附件编号无效"); }
+                if (id <= 0 || !images.add(id)) throw invalid("系统截图", "附件无效或被重复引用");
+                shotIds.add(id);
+            }
+            var copy = JSONObject.of("name", name.trim(), "shots", shotIds);
+            for (String key : MMSQ_CHECKS) {
+                if (!(system.get(key) instanceof Boolean answer)) throw invalid("密码策略", "每个系统的十项策略均须回答是或否");
+                copy.put(key, answer);
+                if (!answer) values.put(key, false);
+            }
+            normalized.add(copy);
+        }
+        values.put("system_policies", normalized);
+        values.put("shots", new JSONArray(images));
+    }
+
+    private static void normalizePpl(JSONObject values)
+    {
+        if (values.get("register") instanceof JSONArray register && register.size() > 1)
+            throw invalid("表7登记清单", "请合并为一份文件上传");
+        Object rawRows = values.get("rows");
+        if (rawRows != null && !(rawRows instanceof JSONArray)) throw invalid("表8季度报告", "应为季度表格");
+        var quarters = new HashSet<String>();
+        var files = new java.util.LinkedHashSet<Long>();
+        if (rawRows instanceof JSONArray rows) for (Object raw : rows) {
+            if (!(raw instanceof JSONArray row) || row.size() != 6 || !(row.get(0) instanceof String quarter)
+                    || !QUARTERS.contains(quarter) || !quarters.add(quarter))
+                throw invalid("表8季度报告", "请按第一至第四季度填写，每季度限一行");
+            if (!(row.get(5) instanceof String csv) || !csv.matches("[1-9][0-9]*(,[1-9][0-9]*)*"))
+                throw invalid("表8季度报告", quarter + "至少上传一份有效附件");
+            for (String token : csv.split(",")) {
+                long id;
+                try { id = Long.parseLong(token); }
+                catch (NumberFormatException e) { throw invalid("表8季度报告", "附件编号无效"); }
+                if (!files.add(id)) throw invalid("表8季度报告", "同一附件不能重复引用");
+            }
+        }
+        var derived = new JSONArray(files);
+        if (values.containsKey("sheet") && !derived.equals(values.get("sheet"))) {
+            Object posted = values.get("sheet");
+            if (!(posted instanceof JSONArray ids) || !ids.toJSONString().equals(derived.toJSONString()))
+                throw invalid("表8季度报告", "季度附件与表8汇总不一致");
+        }
+        values.put("sheet", derived);
+    }
+
+    private static boolean hiddenV3(String key, JSONObject values, String itemCode)
+    {
+        return switch (itemCode == null ? "" : itemCode) {
+            case "YL" -> YL_FIELDS.contains(key) && (!yes(values, "performed")
+                || ("plan_revision".equals(key) && !yes(values, "plan_revised")));
             case "FLFJ" -> (Set.of("flfj_rec", "updated").contains(key) && !yes(values, "reviewed"))
                     || ("directory_version".equals(key) && !(yes(values, "reviewed") && yes(values, "updated")));
             case "LXRQD" -> ("lxr_list".equals(key) && !yes(values, "updated"))
@@ -186,8 +281,9 @@ public final class QcFormValidator
     }
 
     /** Explicit business requirements retained for V3; other evidence may be missing and scored as declared. */
-    private static boolean conditionalRequiredV3(String key, JSONObject values)
+    private static boolean conditionalRequiredV3(String key, JSONObject values, String itemCode)
     {
+        if ("YL".equals(itemCode) && YL_FIELDS.contains(key)) return !hiddenV3(key, values, itemCode);
         if (("flfj_rec".equals(key) || "updated".equals(key)) && values.containsKey("reviewed"))
             return Boolean.TRUE.equals(values.getBoolean("reviewed"));
         return "directory_version".equals(key) && yes(values, "reviewed") && yes(values, "updated")

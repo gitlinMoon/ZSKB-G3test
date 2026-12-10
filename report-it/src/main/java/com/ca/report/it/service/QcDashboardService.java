@@ -775,8 +775,9 @@ public class QcDashboardService
         );
 
         List<Map<String, Object>> itemChart = itemStats.values().stream()
-            .sorted(Comparator.comparing((Map<String, Object> m) ->
-                ((Integer) m.get("pending")) + ((Integer) m.get("passZero")) + ((Integer) m.get("withDeduct"))).reversed()
+            .sorted(Comparator.comparingInt((Map<String, Object> m) -> (Integer) m.get("pending")).reversed()
+                .thenComparing(Comparator.comparingInt((Map<String, Object> m) ->
+                    (Integer) m.get("pending") + (Integer) m.get("passZero") + (Integer) m.get("withDeduct")).reversed())
                 .thenComparing(m -> String.valueOf(m.get("itemCode"))))
             .toList();
 

@@ -758,7 +758,7 @@
             '<section class="qc-panel">' +
                 '<div class="qc-panel-head">' +
                     '<h2 class="qc-panel-title">本人涉及事项复核分布</h2>' +
-                    '<span class="qc-panel-sub">点击事项条跳转复核列表</span>' +
+                    '<span class="qc-panel-sub">优先展示待复核事项，点击柱体筛选该事项</span>' +
                 '</div>' +
                 '<div id="chart-rev-items" class="qc-chart-box"></div>' +
             '</section>' +
@@ -904,11 +904,18 @@
             }
         }
 
-        var items = (data.itemDistribution || []).slice(0, 12).reverse();
+        var distribution = data.itemDistribution || [];
+        var pendingItemCount = distribution.filter(function (item) { return Number(item.pending || 0) > 0; }).length;
+        var limit = Math.max(12, pendingItemCount);
+        var items = distribution.slice(0, limit).reverse();
+        var chartEl = document.getElementById('chart-rev-items');
+        if (chartEl) {
+            chartEl.style.height = items.length > 12 ? Math.max(320, items.length * 28 + 64) + 'px' : '';
+        }
         var bar = makeChart('chart-rev-items');
         if (bar) {
             if (!items.length) {
-                document.getElementById('chart-rev-items').innerHTML = '<div class="qc-empty" style="padding-top:120px;">本年度暂无分派事项数据</div>';
+                chartEl.innerHTML = '<div class="qc-empty" style="padding-top:120px;">本年度暂无分派事项数据</div>';
             } else {
                 bar.setOption({
                     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },

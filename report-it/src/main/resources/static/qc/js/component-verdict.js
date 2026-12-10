@@ -153,8 +153,6 @@
             var sum = 0;
             if (!editable) {
                 scorePolicy.components.forEach(function (component) { sum += componentAmount(effective, component); });
-            } else if (editable && options.excludedComponents && options.excludedComponents.includes(component.id)) {
-                $('<div>').addClass('component-custom-slot').appendTo(box);
             } else {
                 entries.forEach(function (entry) {
                     var value = finalAmount(entry), cap = cents(entry.component.cap);

@@ -26,8 +26,12 @@ $(function(){
     {field:'reviewTaskId',title:'复核任务'},
     {field:'orgName',title:'机构',formatter:function(v,r){return reviewText(r.orgCode+' '+v);}},
     {field:'itemName',title:'事项',formatter:function(v,r){return reviewText(r.itemCode+' '+v);}},
-    {field:'periodLabel',title:'材料所属期',formatter:reviewText},
-    {field:'batch',title:'批次',formatter:reviewText},
+    {field:'periodLabel',title:'材料所属期 / 批次',formatter:function(v,r){
+        var p = v == null ? '' : String(v).trim();
+        var b = r.batch == null ? '' : String(r.batch).trim();
+        if (!b || b === p) return reviewText(p || b);
+        return reviewText(p ? (p + ' · ' + b) : b);
+    }},
     {field:'initialDeduct',title:'初判扣分'},
     {field:'effectiveDeduct',title:'当前有效扣分',formatter:function(v){return v==null?'待复核':reviewText(v);}},
     {field:'statusLabel',title:'状态',formatter:reviewText},

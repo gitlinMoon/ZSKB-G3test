@@ -6,7 +6,7 @@
 <div class="sample-card sample-initial">
     <div style="margin-bottom:10px"><button type="button" class="btn btn-default btn-sm" onclick="QcNav.back('qc/review','复核抽验')"><i class="fa fa-arrow-left"></i> 返回</button></div>
     <h3 th:text="${data.task.orgName+' · '+data.task.itemName}"></h3>
-    <p th:text="${'材料所属期 '+data.periodLabel+'｜批次 '+data.task.batch}"></p>
+    <p th:text="${!#strings.isEmpty(data.task.batch) and data.task.batch != data.periodLabel ? ('材料所属期 ' + data.periodLabel + '｜批次 ' + data.task.batch) : ('材料所属期 ' + data.periodLabel)}"></p>
     <p class="sample-note" th:if="${data.historical}">此前批次材料，仅供关联查看。裁定请回到本次复核任务。</p>
     <p class="sample-note">材料已冻结，不能打回或修改。附件的真实性和质量由本次抽验核对。</p>
     <p>初判扣分：<strong th:text="${data.freeze.initialDeduct}"></strong>；事项满分：<strong th:text="${data.workflow.fullScoreSnapshot}"></strong></p>
@@ -61,6 +61,6 @@
 <script th:inline="javascript">window.sampleReviewData=[[${data}]];</script>
 <script th:src="@{/qc/js/review-feedback.js}"></script>
 <script th:src="@{/qc/js/component-verdict.js(v=20261210-nbdb-fix2)}"></script>
-<script th:src="@{/qc/js/sample-review.js(v=20261210-nbdb-fix)}"></script>
+<script th:src="@{/qc/js/sample-review.js(v=20261210-dedup)}"></script>
 <script th:if="${data.annual==true}" th:src="@{/qc/js/annual-review.js}"></script>
 </body></html>

@@ -1241,16 +1241,29 @@ public class QcDashboardService
                         JSONObject vals = effectiveValues(t);
                         var rows = vals == null ? null : vals.getJSONArray("rows");
                         int rowCnt = rows == null ? 0 : rows.size();
+                        boolean legacyFiveCol = rowCnt > 0 && rows.stream()
+                            .allMatch(raw -> raw instanceof JSONArray row && row.size() == 5);
                         long quarters = rows == null ? 0 : rows.stream()
                             .filter(raw -> raw instanceof JSONArray row && row.size() == 6 && row.get(5) instanceof String ids && !ids.isBlank())
                             .count();
-                        boolean quarterly = rowCnt > 0 && quarters > 0;
-                        boolean complete = has7 && has8 && (!quarterly || quarters == 4);
-                        b.put("metric", "表7" + (has7 ? "已传" : "缺失") + " · 表8" + (quarterly ? quarters + " / 4 季" : has8 ? "已传" : "缺失"));
-                        b.put("detail", "提交日 " + effectiveSubmittedDate(t) + (!quarterly && rowCnt > 0 ? " · 明细 " + rowCnt + " 行" : ""));
-                        b.put("tone", complete ? "ok" : "danger");
-                        headline = String.valueOf(b.get("metric"));
-                        if (!complete) { hasAlert = true; tone = "danger"; } else if (!hasDeduct) { tone = "ok"; }
+                        if (legacyFiveCol)
+                        {
+                            boolean complete = has7 && has8 && !hasDeduct;
+                            b.put("metric", "表7" + (has7 ? "已传" : "缺失") + " · 表8" + (has8 ? "已传（旧版 " + rowCnt + " 行）" : "缺失"));
+                            b.put("detail", "提交日 " + effectiveSubmittedDate(t));
+                            b.put("tone", complete ? "ok" : "danger");
+                            headline = String.valueOf(b.get("metric"));
+                            if (!complete) { hasAlert = true; tone = "danger"; } else { tone = "ok"; }
+                        }
+                        else
+                        {
+                            boolean complete = has7 && has8 && quarters >= 4 && !hasDeduct;
+                            b.put("metric", "表7" + (has7 ? "已传" : "缺失") + " · 表8已传 " + quarters + " / 4 季");
+                            b.put("detail", "提交日 " + effectiveSubmittedDate(t));
+                            b.put("tone", complete ? "ok" : "danger");
+                            headline = String.valueOf(b.get("metric"));
+                            if (!complete) { hasAlert = true; tone = "danger"; } else { tone = "ok"; }
+                        }
                     }
                     else { fillEmptyState(b, t, businessDate, false); headline = String.valueOf(b.get("stateLabel")); if ("danger".equals(b.get("tone"))) { hasAlert = true; tone = "danger"; } }
                 }
@@ -1383,11 +1396,24 @@ public class QcDashboardService
                         boolean rev = Boolean.TRUE.equals(vals.getBoolean("reviewed"));
                         boolean upd = Boolean.TRUE.equals(vals.getBoolean("updated"));
                         boolean hasDir = attCount(attCounts, sid, "directory_version") > 0;
-                        b.put("metric", rev ? "复审提交 " + effectiveSubmittedDate(t) : "未开展复审");
-                        b.put("detail", (upd ? "已按制度调整" + (hasDir ? "（目录已传）" : "（缺更新目录）") : "未按制度调整"));
-                        b.put("tone", rev && upd ? "ok" : "danger");
-                        headline = String.valueOf(b.get("metric"));
-                        if (!rev || !upd) { hasAlert = true; tone = "danger"; } else if (!hasDeduct) { tone = "ok"; }
+                        if (!rev)
+                        {
+                            b.put("metric", "未开展复审");
+                            b.put("detail", "提交日 " + effectiveSubmittedDate(t));
+                            b.put("tone", "danger");
+                            headline = "未开展复审";
+                            hasAlert = true;
+                            tone = "danger";
+                        }
+                        else
+                        {
+                            boolean ok = upd && hasDir && !hasDeduct;
+                            b.put("metric", "复审提交 " + effectiveSubmittedDate(t));
+                            b.put("detail", upd ? ("已按制度调整" + (hasDir ? "（目录已传）" : "（缺更新目录）")) : "未按制度调整");
+                            b.put("tone", ok ? "ok" : "danger");
+                            headline = String.valueOf(b.get("metric"));
+                            if (!ok) { hasAlert = true; tone = "danger"; } else { tone = "ok"; }
+                        }
                     }
                     else { fillEmptyState(b, t, businessDate, false); headline = String.valueOf(b.get("stateLabel")); if ("danger".equals(b.get("tone"))) { hasAlert = true; tone = "danger"; } }
                 }

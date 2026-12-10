@@ -3629,6 +3629,14 @@
             },
             "checks": [
               {
+                "id": "false_publicized",
+                "componentId": "publicity",
+                "op": "bool_false",
+                "desc": "未完成应急联系人全员公示",
+                "field": "publicized",
+                "per": 0.5
+              },
+              {
                 "id": "missing_lxr_shot",
                 "componentId": "publicity",
                 "op": "attachment_count_lt",

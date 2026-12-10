@@ -70,14 +70,36 @@
                 collect=function(){return files.map(function(file){return file.attId;});};
             }else throw error(label,'暂不支持该字段类型，请联系管理员');
             if(field.tip){var tip=node('p',field.tip);tip.className='package-tip';wrap.appendChild(tip);}
-            var ctrl={field:field,label:label,collect:collect};controls.push(ctrl);controlMap[field.key]=ctrl;
+            var ctrl={field:field,label:label,collect:collect,wrap:wrap};controls.push(ctrl);controlMap[field.key]=ctrl;
         });
         function safeVal(key){if(!controlMap[key])return undefined;try{return controlMap[key].collect();}catch(e){return undefined;}}
+    function conditionalField(key, has, yes) {
+        if (has('reviewed')) {
+            if (key === 'flfj_rec' || key === 'updated') return yes('reviewed');
+            if (key === 'directory_version') return yes('reviewed') && yes('updated');
+        }
+        if (has('publicized')) {
+            if (key === 'lxr_list') return yes('updated');
+            if (key === 'lxr_shot') return yes('publicized');
+        }
+        if (key === 'nbdb_report' || key === 'coverage_count') return yes('conducted');
+        if (key === 'yjya_plan' || key === 'evaluated') return yes('has_plan');
+        if (key === 'yjya_eval') return yes('has_plan') && yes('evaluated');
+        return null;
+    }
+        function conditionFor(key) {
+            return conditionalField(key, function (parent) { return keys.has(parent); }, function (parent) { return safeVal(parent) === true; });
+        }
         function syncStars(){
             if(stars.dwtg_ledger)stars.dwtg_ledger.style.display=(Number(safeVal('dwtg_out'))>0||Number(safeVal('dwtg_auth'))>0)?'':'none';
             if (stars.qxqd_ledger) stars.qxqd_ledger.style.display = Number(safeVal('qxqd_cnt')) > 0 ? '' : 'none';
             if(stars.pldc_ledger)stars.pldc_ledger.style.display=(Number(safeVal('pldc_cnt'))>0)?'':'none';
-            if(stars.directory_version)stars.directory_version.style.display=(safeVal('updated')===true)?'':'none';
+            controls.forEach(function (control) {
+                var key = control.field.key, condition = conditionFor(key);
+                if (condition === null) return;
+                control.wrap.hidden = !condition;
+                stars[key].style.display = condition ? '' : 'none';
+            });
             if(stars.lzd_hr)stars.lzd_hr.style.display=(safeVal('hr_linkage')!==false)?'':'none';
         }
         container.addEventListener('input',syncStars);container.addEventListener('change',syncStars);syncStars();
@@ -85,11 +107,13 @@
             taskId:taskId,
             pending:function(){return pending;},
             collect:function(){if(readOnly)throw new Error('当前合并材料仅供查看');if(pending)throw new Error('附件仍在上传，请等待全部上传完成');var result=Object.create(null);
-                controls.forEach(function(control){var value=control.collect();var required=control.field.required===true;
+                controls.forEach(function(control){
+                    var condition = conditionFor(control.field.key);
+                    if (condition === false) return;
+                    var value=control.collect();var required=control.field.required===true || condition === true;
                     if(required&&(value===undefined||Array.isArray(value)&&value.length===0))throw error(control.label,'请完成必填内容');
                     if(value!==undefined)result[control.field.key]=value;});
                 ['pldc_ledger','dwtg_ledger'].forEach(function(key){if(!keys.has(key))return;var required=key==='pldc_ledger'?Number(result.pldc_cnt)>0:Number(result.dwtg_out)>0||Number(result.dwtg_auth)>0;if(required&&(!Array.isArray(result[key])||!result[key].length))throw new Error('业务数量非0时必须上传对应台账');});
-                if(keys.has('directory_version')&&result.updated===true&&(!Array.isArray(result.directory_version)||!result.directory_version.length))throw new Error('已按制度调整目录时必须上传目录更新后的版本');
                 if(keys.has('lzd_hr')&&result.hr_linkage!==false&&(!Array.isArray(result.lzd_hr)||!result.lzd_hr.length))throw new Error('已建立HR联动机制时必须上传本例HR通知及处理时间证明');
                 if (keys.has('qxqd_ledger') && Number(result.qxqd_cnt) > 0 && !(result.qxqd_ledger || []).length) {
                     throw new Error('权利请求笔数大于0时必须上传权利请求/答复台账');

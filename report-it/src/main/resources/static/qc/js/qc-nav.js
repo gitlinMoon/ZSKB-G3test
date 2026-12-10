@@ -89,6 +89,14 @@
         open(el.getAttribute('data-qc-tab') || (el.textContent || '').trim(), href, el.getAttribute('data-qc-refresh') === 'true');
     });
 
+    if (root.top === root.self) {
+        var hideFrameBack = function () {
+            document.querySelectorAll('[data-qc-back-in-frame]').forEach(function (button) { button.hidden = true; });
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hideFrameBack);
+        else hideFrameBack();
+    }
+
     root.QcNav = {
         open: open,
         back: back

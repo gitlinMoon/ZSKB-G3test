@@ -95,6 +95,36 @@
     (!componentMode ? (details.entries || details.facts || []) : []).forEach(function (entry) {
         if (Number(entry.points) > 0) $('<p>').text((entry.reason || '初判规则') + '：扣 ' + entry.points + ' 分').appendTo('#initialFacts');
     });
+    function renderQuickDecisions() {
+        var rules = {
+            FLFJ: [
+                ['review', '是否认定为已开展年度复审', 2, '经复核未认定开展年度分类分级复审'],
+                ['adjustment', '是否认定按最新制度调整目录', 1, '经复核未认定按最新制度调整分类分级目录']
+            ],
+            LXRQD: [
+                ['update', '是否认定清单及时更新', 0.5, '经复核未认定应急联系人清单及时更新'],
+                ['publicity', '是否认定完成全员公示', 0.5, '经复核未认定完成应急联系人全员公示']
+            ],
+            YJYA: [
+                ['plan', '是否认定具备有效机构应急预案', 2, '经复核未认定具备有效机构应急预案'],
+                ['assessment', '是否认定已完成预案年度评估修订', 1, '经复核未认定完成预案年度评估修订']
+            ]
+        }[data.task.itemCode];
+        if (!rules) return;
+        var detail = JSON.parse(data.effectiveComponentDetailJson || data.initialComponentDetailJson || data.initialDetailJson || '{}');
+        var panel = $('<div>').addClass('qc-verdict-panel').insertBefore('#componentDecision');
+        $('<strong>').text('评分标准快捷裁定').appendTo(panel);
+        rules.forEach(function (rule) {
+            var current = (detail.componentTotals || []).find(function (item) { return item.componentId === rule[0]; });
+            var group = $('<fieldset>').addClass('form-group').appendTo(panel);
+            $('<legend>').addClass('h5').text(rule[1]).appendTo(group);
+            [true, false].forEach(function (yes) {
+                var input = $('<input>').attr({type:'radio', name:'qc-quick-' + rule[0]}).prop('checked', !!current && (Number(current.deductAmount) === 0) === yes);
+                input.on('change', function () { componentEditor.setComponent(rule[0], yes ? 0 : rule[2], yes ? '' : rule[3]); });
+                $('<label>').addClass('radio-inline').append(input, document.createTextNode(yes ? '是' : '否')).appendTo(group);
+            });
+        });
+    }
     if (componentMode) {
         if (componentApi) componentApi.renderDetail('#initialFacts', data.initialComponentDetailJson || data.initialDetailJson);
         if (data.canDecide) {
@@ -106,7 +136,9 @@
                     editable: true,
                     excludedComponents: nbdb ? ['coverage'] : [],
                     extraCents: nbdb ? nbdbCoverageCents : null
-                }); }
+                });
+                renderQuickDecisions();
+            }
             catch (e) { componentError = e.message;$('<p>').addClass('text-warning').text(componentError).appendTo('#componentDecision'); }
         }
     }

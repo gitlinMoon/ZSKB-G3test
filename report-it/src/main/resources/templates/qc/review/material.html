@@ -60,7 +60,7 @@
 <th:block th:include="include :: footer" />
 <script th:inline="javascript">window.sampleReviewData=[[${data}]];</script>
 <script th:src="@{/qc/js/review-feedback.js}"></script>
-<script th:src="@{/qc/js/component-verdict.js}"></script>
-<script th:src="@{/qc/js/sample-review.js}"></script>
+<script th:src="@{/qc/js/component-verdict.js(v=20261210-wave-a)}"></script>
+<script th:src="@{/qc/js/sample-review.js(v=20261210-wave-a)}"></script>
 <script th:if="${data.annual==true}" th:src="@{/qc/js/annual-review.js}"></script>
 </body></html>

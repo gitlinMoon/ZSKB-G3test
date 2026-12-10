@@ -939,7 +939,7 @@
             "key": "updated",
             "label": "是否按最新制度调整分类分级目录",
             "type": "boolean",
-            "required": true
+            "required": false
           },
           {
             "key": "directory_version",
@@ -1361,7 +1361,7 @@
             "key": "coverage_count",
             "label": "报告覆盖数量（共9项）",
             "type": "number",
-            "required": true,
+            "required": false,
             "tip": "填0至9项，抽中后复核员逐项核定。"
           },
           {
@@ -1398,15 +1398,15 @@
             "required": true
           },
           {
-            "key": "evaluated",
-            "label": "本考核期是否已完成预案年度评估修订",
-            "type": "boolean",
-            "required": true
-          },
-          {
             "key": "yjya_plan",
             "label": "机构应急预案",
             "type": "file",
+            "required": false
+          },
+          {
+            "key": "evaluated",
+            "label": "本考核期是否已完成预案年度评估修订",
+            "type": "boolean",
             "required": false
           },
           {
@@ -1443,22 +1443,28 @@
         "validationProfile": "V3",
         "fields": [
           {
+            "key": "updated",
+            "label": "应急联系人清单是否及时更新",
+            "type": "boolean",
+            "required": true
+          },
+          {
             "key": "lxr_list",
             "label": "应急联系人清单（表1）",
             "type": "file",
             "required": false
           },
           {
+            "key": "publicized",
+            "label": "应急联系人清单是否已完成全员公示",
+            "type": "boolean",
+            "required": true
+          },
+          {
             "key": "lxr_shot",
             "label": "全员公示截图（不含家庭住址）",
             "type": "photo",
             "required": false
-          },
-          {
-            "key": "updated",
-            "label": "应急联系人清单是否及时更新",
-            "type": "boolean",
-            "required": true
           },
           {
             "key": "material_note",

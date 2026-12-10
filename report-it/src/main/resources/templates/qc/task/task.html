@@ -11,7 +11,8 @@
 		.qc-b-ok{background:#E6F7EE;color:#0E9E6E}
 		.qc-b-warn{background:#FDECEC;color:#E5484D}
 		.qc-b-wait{background:#FFF7E8;color:#C98A00}
-	</style>
+	.qc-b-cancel { background: #F1F5F9; color: #64748B; border: 1px solid #E2E8F0; }
+    </style>
 </head>
 <body class="gray-bg">
     <div class="container-div">
@@ -79,7 +80,7 @@
         function taskText(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
         var statusMap = {
-            '已撤销': ['label-default', '已撤销'],
+            '已撤销': ['qc-b-cancel', '已撤销'],
             '待填报': ['qc-b-wait', '待填报'], '补交期未交': ['qc-b-b', '补交期未交'],
             '已逾期（待冻结）': ['qc-b-warn', '已逾期（待冻结）'], '已提交': ['qc-b-a', '已提交'],
             '待复核': ['qc-b-warn', '待复核'], '已计分': ['qc-b-ok', '已计分'], '已逾期': ['qc-b-warn', '已逾期'],

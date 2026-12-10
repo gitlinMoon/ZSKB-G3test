@@ -175,6 +175,16 @@
         update();
         return {
             refresh: update,
+            setComponent: function (componentId, amount, reason) {
+                var entry = entries.find(function (candidate) { return candidate.component.id === componentId; });
+                if (!editable || !entry || entry.component.aggregation === 'WEIGHTED_RATE') return false;
+                var value = cents(amount);
+                if (value > cents(entry.component.cap)) return false;
+                entry.input.val(decimal(value));
+                entry.reason.val(reason || '');
+                update();
+                return true;
+            },
             changed: function () {
                 return entries.some(function(entry) {
                     return [entry.input, entry.reason, entry.numerator, entry.denominator].some(function(field, index) {

@@ -416,11 +416,33 @@
 		}
 
 		function itemSectionHint() {
+			if (window._itemCode === 'FJBS') return '至少1张，每缺1系统扣0.7分';
 			if (window._itemCode === 'ZCMX') return '缺1类扣0.5分；无核对记录扣1分';
 			if (window._itemCode === 'AQSB') return '缺更新或留痕各扣0.5分';
 			return '';
 		}
 
+    function conditionalField(key, has, yes) {
+        if (has('reviewed')) {
+            if (key === 'flfj_rec' || key === 'updated') return yes('reviewed');
+            if (key === 'directory_version') return yes('reviewed') && yes('updated');
+        }
+        if (has('publicized')) {
+            if (key === 'lxr_list') return yes('updated');
+            if (key === 'lxr_shot') return yes('publicized');
+        }
+        if (key === 'nbdb_report' || key === 'coverage_count') return yes('conducted');
+        if (key === 'yjya_plan' || key === 'evaluated') return yes('has_plan');
+        if (key === 'yjya_eval') return yes('has_plan') && yes('evaluated');
+        return null;
+    }
+
+        function conditionalFor(key) {
+            return conditionalField(key, fieldByKey, function (parent) {
+                var el = document.querySelector('[data-key="' + parent + '"]');
+                return !!el && booleanValue(el) === true;
+            });
+        }
 		function syncConditionalStars() {
 			function numVal(key) {
 				var inp = document.querySelector('[data-key="' + key + '"] [data-role=v]');
@@ -437,7 +459,13 @@
 			if (fieldByKey('dwtg_ledger')) setStar('dwtg_ledger', numVal('dwtg_out') > 0 || numVal('dwtg_auth') > 0);
 			if (fieldByKey('qxqd_ledger')) setStar('qxqd_ledger', numVal('qxqd_cnt') > 0);
 			if (fieldByKey('pldc_ledger')) setStar('pldc_ledger', numVal('pldc_cnt') > 0);
-			if (fieldByKey('directory_version')) setStar('directory_version', boolVal('updated') === true);
+            fields.forEach(function (field) {
+                var condition = conditionalFor(field.key);
+                if (condition === null) return;
+                var el = document.querySelector('[data-key="' + field.key + '"]');
+                if (el) el.hidden = !condition;
+                setStar(field.key, condition);
+            });
 			if (fieldByKey('lzd_hr')) setStar('lzd_hr', boolVal('hr_linkage') !== false);
 			if (window._itemCode === 'ZGZL' && fieldByKey('rec')) setStar('rec', true);
 			if (window._itemCode === 'ZGZL' && fieldByKey('closed_at')) setStar('closed_at', boolVal('completed') !== false);
@@ -508,40 +536,43 @@
 			fields.forEach(function (f) {
 				var el = document.querySelector('[data-key="' + f.key + '"]');
 				if (!el) return;
+                var condition = conditionalFor(f.key);
+                if (condition === false) return;
+                var required = f.required || condition === true;
 				switch (f.type) {
 					case 'text': case 'number': case 'date': case 'select':
 						var inp = el.querySelector('[data-role=v]');
 						var val = inp.value.trim();
 						if (val !== '') values[f.key] = val;
-						if (f.required && val === '') { inp.classList.add('qc-err'); missing.push(fieldLabel(f)); }
+						if (required && val === '') { inp.classList.add('qc-err'); missing.push(fieldLabel(f)); }
 						break;
 					case 'datetime':
 						var dtInp = el.querySelector('[data-role=v]');
 						var dtVal = dtInp.value.trim().replace('T', ' ').slice(0, 16);
 						if (dtVal !== '') values[f.key] = dtVal;
-						if (f.required && dtVal === '') { dtInp.classList.add('qc-err'); missing.push(fieldLabel(f)); }
+						if (required && dtVal === '') { dtInp.classList.add('qc-err'); missing.push(fieldLabel(f)); }
 						break;
 					case 'textarea':
 						var ta = el.querySelector('[data-role=v]');
 						var tv = ta.value.trim();
 						if (tv !== '') values[f.key] = tv;
-						if (f.required && tv === '') { ta.classList.add('qc-err'); missing.push(fieldLabel(f)); }
+						if (required && tv === '') { ta.classList.add('qc-err'); missing.push(fieldLabel(f)); }
 						break;
 					case 'boolean':
 						var answer = booleanValue(el);
 						if (answer !== null) values[f.key] = answer;
-						if (f.required && answer === null) missing.push(fieldLabel(f));
+						if (required && answer === null) missing.push(fieldLabel(f));
 						break;
 					case 'photo': case 'file':
 						var ids = [];
 						el.querySelectorAll('.qf-item').forEach(function (it) { ids.push(parseInt(it.getAttribute('data-att'))); });
 						values[f.key] = ids;
-						if (f.required && !ids.length) { missing.push(fieldLabel(f)); }
+						if (required && !ids.length) { missing.push(fieldLabel(f)); }
 						break;
 					case 'table':
 						var rows = tableToRows(el.querySelector('[data-role=tbody]'));
 						values[f.key] = rows;
-						if (f.required && !rows.length) { missing.push(fieldLabel(f)); }
+						if (required && !rows.length) { missing.push(fieldLabel(f)); }
 						if (window._itemCode === 'MM' && f.key === 'system_changes' && rows.some(function (row) { return row.length !== 2 || !row[0] || !row[1]; })) {
 							missing.push('系统更换记录：请补全每行的系统名称和密码更换日期');
 						}
@@ -557,7 +588,6 @@
             }
             if (Number(values.pldc_cnt) > 0 && !(values.pldc_ledger || []).length) missing.push('有导出业务时必须上传批量导出台账');
             if ((Number(values.dwtg_out) > 0 || Number(values.dwtg_auth) > 0) && !(values.dwtg_ledger || []).length) missing.push('有对外提供或委托业务时必须上传台账');
-            if (values.updated === true && fieldByKey('directory_version') && !(values.directory_version || []).length) missing.push('已按制度调整目录时必须上传目录更新后的版本');
             if (fieldByKey('lzd_hr') && values.hr_linkage !== false && !(values.lzd_hr || []).length) missing.push('已建立HR联动机制时必须上传证明附件');
             if (window._itemCode === 'ZGZL' && fieldByKey('rec') && !(values.rec || []).length) missing.push('整改证据');
             if (window._itemCode === 'ZGZL' && values.completed === true && !values.closed_at) missing.push('实际完成日期');

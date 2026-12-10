@@ -114,7 +114,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <update id="updateAssignee">
         update qc_it_task set assignee_id = #{assigneeId}, row_revision=row_revision+1
-        where org_id = #{orgId} and item_id = #{itemId} and status in ('待填报', '已逾期', '待重报')
+        where org_id = #{orgId} and item_id = #{itemId}
+          and (status in ('待填报', '已逾期', '待重报')
+            or (status = '已提交' and exists (
+              select 1 from qc_it_workflow_task aw where aw.task_id=qc_it_task.task_id and aw.scoring_mode='ANNUAL_COUNT'
+                and not exists (select 1 from qc_it_task_freeze af where af.task_id=aw.task_id)
+            )))
           and not exists (select 1 from qc_it_workflow_task w join qc_it_sjxh_month m on m.task_id=w.task_id
                           where w.task_id=qc_it_task.task_id and w.source_kind='EVENT')
     </update>

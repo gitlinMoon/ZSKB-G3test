@@ -40,6 +40,10 @@ public final class QcFormValidator
             String key = field.getString("key");
             keys.add(key);
             String label = field.getString("label");
+            if (v3 && hiddenV3(key, values, task)) {
+                values.remove(key);
+                continue;
+            }
             Object value = values.get(key);
             // V3 distinguishes structural answers from missing evidence that is itself scored.
             // Legacy task snapshots keep their original conditional-required behavior.
@@ -162,10 +166,36 @@ public final class QcFormValidator
         }
     }
 
+    private static boolean hiddenV3(String key, JSONObject values, QcTask task)
+    {
+        return switch (task.getItemCode() == null ? "" : task.getItemCode()) {
+            case "FLFJ" -> (Set.of("flfj_rec", "updated").contains(key) && !yes(values, "reviewed"))
+                    || ("directory_version".equals(key) && !(yes(values, "reviewed") && yes(values, "updated")));
+            case "LXRQD" -> ("lxr_list".equals(key) && !yes(values, "updated"))
+                    || ("lxr_shot".equals(key) && !yes(values, "publicized"));
+            case "NBDB" -> Set.of("nbdb_report", "coverage_count").contains(key) && !yes(values, "conducted");
+            case "YJYA" -> (Set.of("yjya_plan", "evaluated").contains(key) && !yes(values, "has_plan"))
+                    || ("yjya_eval".equals(key) && !(yes(values, "has_plan") && yes(values, "evaluated")));
+            default -> false;
+        };
+    }
+
+    private static boolean yes(JSONObject values, String key)
+    {
+        return Boolean.TRUE.equals(values.get(key));
+    }
+
     /** Explicit business requirements retained for V3; other evidence may be missing and scored as declared. */
     private static boolean conditionalRequiredV3(String key, JSONObject values)
     {
-        return "directory_version".equals(key) && Boolean.TRUE.equals(values.getBoolean("updated"))
+        if (("flfj_rec".equals(key) || "updated".equals(key)) && values.containsKey("reviewed"))
+            return Boolean.TRUE.equals(values.getBoolean("reviewed"));
+        return "directory_version".equals(key) && yes(values, "reviewed") && yes(values, "updated")
+                || "lxr_list".equals(key) && yes(values, "updated")
+                || "lxr_shot".equals(key) && yes(values, "publicized")
+                || ("nbdb_report".equals(key) || "coverage_count".equals(key)) && yes(values, "conducted")
+                || ("yjya_plan".equals(key) || "evaluated".equals(key)) && yes(values, "has_plan")
+                || "yjya_eval".equals(key) && yes(values, "has_plan") && yes(values, "evaluated")
                 || "pldc_ledger".equals(key) && positive(values.get("pldc_cnt"))
                 || "qxqd_ledger".equals(key) && positive(values.get("qxqd_cnt"))
                 || "dwtg_ledger".equals(key)

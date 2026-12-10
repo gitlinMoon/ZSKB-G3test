@@ -43,6 +43,7 @@
 									<option value="">所有</option>
 									<option value="未开启">未开启</option>
 									<option value="待填报">待填报</option>
+                                    <option value="已撤销">已撤销</option>
 									<option value="补交期未交">补交期未交</option>
 									<option value="已逾期（待冻结）">已逾期（待冻结）</option>
 									<option value="已提交">已提交</option>
@@ -78,6 +79,7 @@
         function taskText(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
         var statusMap = {
+            '已撤销': ['label-default', '已撤销'],
             '待填报': ['qc-b-wait', '待填报'], '补交期未交': ['qc-b-b', '补交期未交'],
             '已逾期（待冻结）': ['qc-b-warn', '已逾期（待冻结）'], '已提交': ['qc-b-a', '已提交'],
             '待复核': ['qc-b-warn', '待复核'], '已计分': ['qc-b-ok', '已计分'], '已逾期': ['qc-b-warn', '已逾期'],

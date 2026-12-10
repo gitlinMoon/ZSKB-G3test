@@ -591,10 +591,13 @@
         var alertCnt = items.filter(function (it) { return !!it.hasAlert; }).length;
         var openedCnt = items.filter(function (it) { return !it.allUnopened; }).length;
 
+        var pendingCnt = items.filter(function (it) { return !!it.hasPendingFill; }).length;
+
         var modePills =
             pillBtn('all', '全部 (' + items.length + ')', state.filterMode === 'all', 'data-fmode') +
             pillBtn('alert', '仅看异常预警 (' + alertCnt + ')', state.filterMode === 'alert', 'data-fmode') +
-            pillBtn('opened', '仅看已开启 (' + openedCnt + ')', state.filterMode === 'opened', 'data-fmode');
+            pillBtn('opened', '仅看已开启 (' + openedCnt + ')', state.filterMode === 'opened', 'data-fmode') +
+            pillBtn('pending', '仅看待填报 (' + pendingCnt + ')', state.filterMode === 'pending', 'data-fmode');
 
         var catPills = pillBtn('ALL', '全部分类', state.filterCat === 'ALL', 'data-fcat');
         for (var c = 0; c < cats.length; c++) {
@@ -623,6 +626,7 @@
         var kw = (state.searchKey || '').trim().toLowerCase();
         return items.filter(function (it) {
             if (state.filterMode === 'alert' && !it.hasAlert) return false;
+            if (state.filterMode === 'pending' && !it.hasPendingFill) return false;
             if (state.filterMode === 'opened' && it.allUnopened) return false;
             if (state.filterCat !== 'ALL' && it.categoryId !== state.filterCat) return false;
             if (kw) {

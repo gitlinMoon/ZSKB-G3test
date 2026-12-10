@@ -43,20 +43,27 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <choose>
                 <when test="status == '未开启'">
                     and t.status = '待填报' and window_data.opening_date &gt; #{params.businessDate}
+                    and not exists (select 1 from qc_it_dynamic_obligation dob where dob.task_id = t.task_id and dob.status = 'CANCELLED')
                 </when>
                 <when test="status == '待填报'">
                     and t.status = '待填报'
                     and (window_data.opening_date is null or window_data.opening_date &lt;= #{params.businessDate})
                     and (window_data.final_end_at is null or window_data.final_end_at &gt; #{params.businessDayStart})
+                    and not exists (select 1 from qc_it_dynamic_obligation dob where dob.task_id = t.task_id and dob.status = 'CANCELLED')
                 </when>
                 <when test="status == '补交期未交'">
                     and t.status = '待填报'
                     and window_data.normal_due_date &lt; #{params.businessDate}
                     and window_data.final_end_at &gt; #{params.businessDayStart}
+                    and not exists (select 1 from qc_it_dynamic_obligation dob where dob.task_id = t.task_id and dob.status = 'CANCELLED')
                 </when>
                 <when test="status == '已逾期（待冻结）'">
                     and t.status = '待填报'
                     and window_data.final_end_at &lt;= #{params.businessDayStart}
+                    and not exists (select 1 from qc_it_dynamic_obligation dob where dob.task_id = t.task_id and dob.status = 'CANCELLED')
+                </when>
+                <when test="status == '已撤销'">
+                    and exists (select 1 from qc_it_dynamic_obligation dob where dob.task_id = t.task_id and dob.status = 'CANCELLED')
                 </when>
                 <when test="status == '已冻结'">and t.status in ('已冻结','已冻结缺报','已冻结无事件')</when>
                 <when test="status != null and status != ''">and t.status = #{status}</when>

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh" xmlns:th="http://www.thymeleaf.org">
 <head><th:block th:include="include :: header('抽样材料与裁定')" />
-<style>.sample-card{background:#fff;padding:18px;margin:14px;border-radius:5px}.sample-field{padding:10px 0;border-bottom:1px solid #eee}.sample-value{white-space:pre-wrap;overflow-wrap:anywhere}.sample-table{overflow:auto}.sample-table table{min-width:400px;width:100%}.sample-table td,.sample-table th{padding:6px;border:1px solid #ddd}.sample-proof{display:inline-block;margin:6px 12px 6px 0}.sample-proof img{max-width:180px;max-height:140px}.sample-note{color:#6b7280}.sample-initial{border-left:4px solid #899aaa}.sample-decision-panel{border-left:4px solid #19637a}.qc-verdict-panel{margin-top:10px;padding:12px;border-left:4px solid #19637a;background:#f2f7f8}.deduction-fields{display:grid;grid-template-columns:minmax(100px,1fr) minmax(200px,4fr);gap:12px}.deduction-fields label{display:block}@media(max-width:640px){.deduction-fields{grid-template-columns:1fr}}</style></head>
+<style>.sample-card{background:#fff;padding:18px;margin:14px;border-radius:5px}.sample-field{padding:10px 0;border-bottom:1px solid #eee}.sample-value{white-space:pre-wrap;overflow-wrap:anywhere}.sample-table{overflow:auto}.sample-table table{min-width:400px;width:100%}.sample-table td,.sample-table th{padding:6px;border:1px solid #ddd}.sample-proof{display:inline-block;margin:6px 12px 6px 0}.sample-proof img{max-width:180px;max-height:140px}.sample-note{color:#6b7280}.sample-initial{border-left:4px solid #899aaa}.sample-decision-panel{border-left:4px solid #19637a}.qc-verdict-panel{margin-top:10px;padding:12px;border-left:4px solid #19637a;background:#f2f7f8}.deduction-fields{display:grid;grid-template-columns:minmax(100px,1fr) minmax(200px,4fr);gap:12px}.deduction-fields label{display:block}@media(max-width:640px){.deduction-fields{grid-template-columns:1fr}}.sample-decision-heading{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}.component-verdict-item{border:1px solid #d5e2ec;border-left:4px solid #19637a;border-radius:6px;background:#f8fbfd;padding:12px 14px;margin-bottom:12px}.component-verdict-title{font-size:14px;font-weight:700;color:#1b2b3a;margin-bottom:6px;display:block}.component-verdict-title small{font-weight:400;margin-left:6px}</style></head>
 <body class="gray-bg">
 <div class="sample-card sample-initial">
     <div style="margin-bottom:10px"><button type="button" class="btn btn-default btn-sm" onclick="QcNav.back('qc/review','复核抽验')"><i class="fa fa-arrow-left"></i> 返回</button></div>
@@ -27,19 +27,24 @@
     <p th:text="${'声明版本 '+data.declarationSnapshot.revision+'；冻结快照仅供查看。'}"></p>
 </div>
 <div class="sample-card" th:if="${data.annual==true}">
-    <h4 th:text="${data.annualPhase=='STAGE'?'本阶段材料暂评':'年度累计材料收口'}"></h4>
+    <div class="sample-decision-heading"><h4 th:text="${data.annualPhase=='STAGE'?'本阶段材料暂评':'年度累计材料收口'}"></h4>
+        <small class="sample-note" th:if="${!#strings.isEmpty(data['scoringRulesHint'])}" th:text="${'扣分细则：' + data['scoringRulesHint']}"></small>
+    </div>
     <p th:if="${data.annualPhase=='STAGE'}">本阶段不处罚全年尚未完成的次数。已复核记录材料定档，收口时直接引用结论。</p>
     <p>当前有效扣分：<strong th:text="${data.annualResult.effectiveDeduct}"></strong>；其中收口缺量扣分：<strong th:text="${data.annualResult.countMissingDeduct}"></strong></p>
     <div id="annualRecordReview"></div>
     <div th:if="${data.canDecide}">
         <label>更正原因（修改已完成裁定或降低记录初判扣分时必填）</label><textarea id="annualCorrectionReason" class="form-control" maxlength="1000"></textarea>
         <label>本轮备注</label><textarea id="annualReviewComment" class="form-control" maxlength="1000"></textarea>
-        <button type="button" class="btn btn-primary annual-decision" onclick="decideAnnualRecords()">复核完成</button>
+        <button type="button" class="btn btn-primary annual-decision" onclick="decideAnnualRecords()" th:text="${data.reviewTask.status == 'COMPLETED' ? '更正复核结果' : '复核完成'}"></button>
+        <button type="button" class="btn btn-info" th:if="${data.reviewTask.status == 'COMPLETED'}" onclick="goPendingReviewList()"><i class="fa fa-list"></i> 返回并刷新待复核清单</button>
     </div>
 </div>
 <div class="sample-card" th:if="${!data.historical}"><h4>此前同机构、同事项材料</h4><div id="sampleHistory"></div></div>
 <div class="sample-card sample-decision-panel" th:if="${data.canDecide and data.annual!=true}">
-    <h4 th:text="${data.reviewTask.status=='COMPLETED'?'更正本轮裁定':'本轮裁定'}"></h4>
+    <div class="sample-decision-heading"><h4 th:text="${data.reviewTask.status=='COMPLETED'?'更正本轮裁定':'本轮裁定'}"></h4>
+        <small class="sample-note" th:if="${!#strings.isEmpty(data['scoringRulesHint'])}" th:text="${'扣分细则：' + data['scoringRulesHint']}"></small>
+    </div>
     <p id="legacyDecisionInstructions">通过保留初判扣分。调整时填写<strong>本轮最终总扣分</strong>，不会与初判再次相加；请勿重复扣同一问题。</p>
     <p id="componentDecisionInstructions" style="display:none">通过保留原初判。需要调整时逐分项填写本轮最终扣分及原因；系统按分项和事项上限计算总额，不再叠加初判。</p>
     <div id="nbdbCoverage"></div><div id="componentDecision"></div>
@@ -47,7 +52,8 @@
     <div class="form-group" id="legacyReasonGroup"><label>调整理由（调整总扣分时必填）</label><textarea id="deductReason" class="form-control" rows="2" maxlength="1000"></textarea></div>
     <div class="form-group"><label>更正原因（降低初判扣分，或修改已完成裁定时必填）</label><textarea id="correctionReason" class="form-control" rows="2" maxlength="1000"></textarea></div>
     <div class="form-group"><label>备注</label><textarea id="reviewComment" class="form-control" rows="2" maxlength="1000"></textarea></div>
-    <button class="btn btn-primary sample-decision" onclick="sampleDecide()">复核完成</button>
+    <button class="btn btn-primary sample-decision" onclick="sampleDecide()" th:text="${data.reviewTask.status == 'COMPLETED' ? '更正复核结果' : '复核完成'}"></button>
+        <button type="button" class="btn btn-info" th:if="${data.reviewTask.status == 'COMPLETED'}" onclick="goPendingReviewList()"><i class="fa fa-list"></i> 返回并刷新待复核清单</button>
 </div>
 <div class="sample-card" th:if="${data.scoreFrozen}"><p>本年度分数已冻结，裁定仅供查看。</p></div>
 <div class="sample-card" th:if="${!data.historical}"><h4>裁定历史</h4><div id="sampleVerdicts"></div></div>

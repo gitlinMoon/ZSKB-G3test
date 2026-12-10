@@ -111,8 +111,9 @@
         var editable = options.editable === true, entries = [], target = $(container), totalNode = $('<strong>');
         target.addClass('component-verdict');
         scorePolicy.components.forEach(function (component) {
-            var box = $('<div>').addClass('sample-field'), amount = componentAmount(effective, component);
-            $('<label>').text((component.label || component.id) + '（分项上限 ' + decimal(cents(component.cap)) + ' 分）').appendTo(box);
+            var box = $('<div>').addClass('component-verdict-item'), amount = componentAmount(effective, component);
+            var title = $('<strong>').addClass('component-verdict-title').text(component.label || component.id).appendTo(box);
+            $('<small>').addClass('sample-note').text('分项上限 ' + decimal(cents(component.cap)) + ' 分').appendTo(title);
             if (editable && (!options.excludedComponents || !options.excludedComponents.includes(component.id))) {
                 var input = $('<input>').attr({type: 'number', min: 0, max: component.cap, step: '0.01'}).addClass('form-control').val(decimal(amount));
                 var reason = $('<textarea>').attr({rows: 2, maxlength: 1000}).addClass('form-control').val(reasons(effective, component));

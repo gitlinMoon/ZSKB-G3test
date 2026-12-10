@@ -22,10 +22,22 @@
     });}
     function render(){clear(nodes.reports);rows.forEach(function(row,index){var card=text('article','');card.className='rb-report';var heading=text('div','');heading.className='rb-report-heading';heading.appendChild(text('strong','第 '+(index+1)+' 件'));
         var type=doc.createElement('select');type.className='form-control';type.setAttribute('aria-label','报告类型');option(type,'','请选择报告类型');option(type,'WEEKLY','周报');option(type,'MONTHLY','月报');type.value=row.type;
-        var end=doc.createElement('select');end.className='form-control';end.setAttribute('aria-label','报告所属期');option(end,'','请选择报告所属期');available(row.type).forEach(function(period){option(end,period.periodEnd,period.label);});end.value=row.periodEnd;
-        type.disabled=!editable||busy||pending>0||row.files.length>0;end.disabled=!editable||busy||pending>0||!row.type||row.files.length>0;
+        var periods = available(row.type);
+        var emptyPeriods = !!row.type && periods.length === 0;
+        var reportType = row.type === 'WEEKLY' ? '周报' : '月报';
+        var end=doc.createElement('select');end.className='form-control';end.setAttribute('aria-label','报告所属期');
+        option(end, '', emptyPeriods ? '当前业务日尚无已结束的' + reportType + '期' : '请选择报告所属期');
+        periods.forEach(function(period){option(end,period.periodEnd,period.label);});end.value=row.periodEnd;
+        type.disabled=!editable||busy||pending>0||row.files.length>0;end.disabled=!editable||busy||pending>0||!row.type||emptyPeriods||row.files.length>0;
         type.addEventListener('change',function(){if(type.disabled)return;row.type=type.value;row.periodEnd='';render();});end.addEventListener('change',function(){if(end.disabled)return;row.periodEnd=end.value;});heading.appendChild(type);heading.appendChild(end);
         if(editable){var remove=text('button','删除此件');remove.type='button';remove.className='btn btn-link';remove.disabled=busy||pending>0;remove.addEventListener('click',function(){if(busy||pending)return;rows.splice(index,1);render();});heading.appendChild(remove);}card.appendChild(heading);
+        if (emptyPeriods) {
+            var firstPeriod = (calendar.periods || []).find(function(period) { return period.type === row.type; });
+            var hint = text('p', '当前业务日（' + data.businessDate + '）尚无已结束的' + reportType + '期。' +
+                (firstPeriod ? '最早可选期将于 ' + firstPeriod.periodEnd + ' 结束后开放（未结束报告期不可提前填报）。' : '本季没有安排此类报告期。'));
+            hint.className = 'help-block rb-meta';
+            card.appendChild(hint);
+        }
         var list=text('div','');list.className='rb-files';fileList(list,row.files,function(i){row.files.splice(i,1);render();});card.appendChild(list);
         if(editable){var input=doc.createElement('input');input.type='file';input.multiple=true;input.disabled=busy||pending>0;input.setAttribute('aria-label','上传本期报告证明材料');input.addEventListener('change',function(){if(!row.type||!row.periodEnd){error('请先选择本件报告类型和所属期，再上传证明材料');input.value='';return;}upload(input,'report_files',row.files,render);});card.appendChild(input);}nodes.reports.appendChild(card);
     });fileList(nodes['major-files'],majorFiles,function(index){majorFiles.splice(index,1);render();});refreshProgress();}

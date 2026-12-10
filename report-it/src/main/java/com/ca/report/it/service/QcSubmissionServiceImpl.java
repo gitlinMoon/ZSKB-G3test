@@ -109,6 +109,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         {
             Map<String, Object> ctx = corrective.taskContext(taskId);
             data.put("correctiveContext", ctx);
+            if ("CANCELLED".equals(ctx.get("status"))) info.put("status", "已撤销");
             Map<String, Object> formCtx = new LinkedHashMap<>();
             formCtx.put("source", ctx.get("source"));
             formCtx.put("problem", ctx.get("problem"));

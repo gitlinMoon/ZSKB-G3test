@@ -815,6 +815,9 @@ public class QcDashboardService
 
         boolean hasDeduct = dec(itemSummary.get("effectiveDeduct")).signum() > 0;
         boolean hasAlert = hasDeduct;
+        boolean hasPendingFill = !Set.of("SJXH", "ZGZL", "PX", "ZHLC", "LZDG").contains(code)
+            && tasks.stream().anyMatch(t -> !"STAGE".equals(t.get("assessmentPhase"))
+                && isOpenAndUnfrozen(t, businessDate) && effectiveSubId(t) == null);
         boolean allUnopened = false;
         String headline = "";
         String tone = hasDeduct ? "danger" : "neutral";
@@ -887,6 +890,7 @@ public class QcDashboardService
                     List<Map<String, Object>> recs = annualMaterials.selectRecords(lng(finalTask.get("taskId")));
                     List<Map<String, Object>> active = recs.stream().filter(r -> !truth(r.get("withdrawn"))).toList();
                     int cnt = active.size();
+                    hasPendingFill = isOpenAndUnfrozen(finalTask, businessDate) && cnt < 5;
                     b.put("metric", cnt + " / 5 例");
                     b.put("detail", annualCountdownDetail(stageTask, finalTask, businessDate));
                     b.put("tone", cnt >= 5 && !hasDeduct ? "ok" : hasDeduct ? "danger" : "info");
@@ -1586,6 +1590,7 @@ public class QcDashboardService
                 {
                     List<Map<String, Object>> recs = annualMaterials.selectRecords(lng(finalTask.get("taskId")));
                     List<Map<String, Object>> active = recs.stream().filter(r -> !truth(r.get("withdrawn"))).toList();
+                    hasPendingFill = isOpenAndUnfrozen(finalTask, businessDate) && active.isEmpty();
                     for (int i = 0; i < 2; i++)
                     {
                         var b = new LinkedHashMap<String, Object>();
@@ -1866,6 +1871,8 @@ public class QcDashboardService
                     if ("DEFERRED".equals(obStatus)) { deferredCount++; continue; }
                     Long tid = ob.get("taskId") == null ? null : lng(ob.get("taskId"));
                     Map<String, Object> t = tid == null ? null : taskById.get(tid);
+                    if ("ACTIVE".equals(obStatus) && t != null && t.get("freezeId") == null && effectiveSubId(t) == null)
+                        hasPendingFill = true;
                     LocalDate due = toLocalDate(ob.get("dueDate"));
                     String tStatus = t == null ? Objects.toString(ob.get("taskStatus"), "待填报") : String.valueOf(t.get("taskStatus"));
                     if ("待填报".equals(tStatus))
@@ -1925,6 +1932,7 @@ public class QcDashboardService
         card.put("headline", headline);
         card.put("tone", tone);
         card.put("hasAlert", hasAlert);
+        card.put("hasPendingFill", hasPendingFill);
         card.put("allUnopened", allUnopened);
         card.put("blocks", blocks);
         if (!extra.isEmpty()) { card.put("extra", extra); }
@@ -2165,6 +2173,12 @@ public class QcDashboardService
             b.put("detail", normalDue == null ? "" : "截止 " + normalDue);
             b.put("tone", "info");
         }
+    }
+
+    private boolean isOpenAndUnfrozen(Map<String, Object> task, LocalDate businessDate)
+    {
+        LocalDate opening = toLocalDate(task.get("openingDate"));
+        return opening != null && !opening.isAfter(businessDate) && task.get("freezeId") == null;
     }
 
     private boolean isUnopened(Map<String, Object> task, LocalDate businessDate)

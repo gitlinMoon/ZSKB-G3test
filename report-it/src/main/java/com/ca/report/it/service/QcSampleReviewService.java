@@ -27,6 +27,7 @@ public class QcSampleReviewService
     @Autowired private QcScopeService scope;
     @Autowired private QcSamplingMapper sampling;
     @Autowired private QcSampleVerdictMapper verdicts;
+    @Autowired private QcRuleCatalogService catalog;
     @Autowired private QcWorkflowMapper workflows;
     @Autowired private QcTaskMapper tasks;
     @Autowired private QcItemMapper itemMapper;
@@ -169,6 +170,10 @@ public class QcSampleReviewService
         boolean scoreFrozen=year!=null && year.get("scoreFrozenAt")!=null;
         Map<String,Object> data=new HashMap<>();
         data.put("reviewTask",review);data.put("freeze",frozen);data.put("workflow",workflow);data.put("task",task);
+        var itemRules = catalog.item(task.getItemCode());
+        var rules = itemRules.getList("manualRules", String.class);
+        if (rules == null || rules.isEmpty()) rules = itemRules.getList("ruleNotes", String.class);
+        data.put("scoringRulesHint", rules == null ? "" : String.join("；", rules));
         data.put("formJson",frozen.getFormSnapshotJson());
         data.put("valuesJson",frozen.getValuesSnapshotJson()==null?"{}":frozen.getValuesSnapshotJson());
         data.put("initialDetailJson",frozen.getInitialDetailJson());

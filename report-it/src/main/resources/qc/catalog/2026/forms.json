@@ -486,7 +486,7 @@
             "key": "report",
             "label": "汇总报告",
             "type": "file",
-            "required": false
+            "required": true
           },
           {
             "key": "material_note",
@@ -737,8 +737,8 @@
             "key": "confirm",
             "label": "业务与IT双方验证记录",
             "type": "file",
-            "required": false,
-            "tip": "缺少验证记录仍可如实提交，由规则处理扣分。"
+            "required": true,
+            "tip": "请上传业务与IT双方验证记录。"
           },
           {
             "key": "material_note",

@@ -23,6 +23,7 @@ public class QcTaskServiceImpl implements IQcTaskService
     @Autowired private QcScheduleService schedules;
     @Autowired private com.ca.report.it.mapper.QcProgressScoreMapper scoreMapper;
     @Autowired private QcAnnualResultResolver annualResults;
+    @Autowired private QcYearService yearService;
     @Autowired(required = false) private java.time.Clock clock = java.time.Clock.systemUTC();
 
     private java.time.LocalDate businessDate()
@@ -62,6 +63,13 @@ public class QcTaskServiceImpl implements IQcTaskService
                 task.getParams().put("workflowVersion",workflow.getWorkflowVersion());
                 task.getParams().put("assessmentPhase",workflow.getAssessmentPhase());
                 task.getParams().put("sourceKind",workflow.getSourceKind());
+                if ("ZGZL".equals(workflow.getSourceKind()) && yearService.isDynamicTaskCancelled(task.getTaskId()))
+                {
+                    task.setStatus("已撤销");
+                    task.setCanSubmit(false);
+                    task.setCanWithdraw(false);
+                    continue;
+                }
                 var opens = QcWorkflowService.businessDate(workflow.getOpeningDate());
                 var normalDue = QcWorkflowService.businessDate(workflow.getNormalDueDate());
                 var finalDue = workflows.timeWindow(workflow).getFinalEndExclusive()

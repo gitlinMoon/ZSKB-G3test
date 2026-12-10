@@ -178,3 +178,15 @@
         });
     };
 }());
+
+window.goPendingReviewList = function () {
+    var target = ctx + 'qc/review?q=pending';
+    var frame = window.frameElement;
+    var currentId = frame && frame.getAttribute('data-id');
+    if (currentId && frame.classList.contains('RuoYi_iframe') && window.QcNav && $.modal) {
+        QcNav.open('复核抽验', target, true);
+        $.modal.closeTab(currentId);
+        return;
+    }
+    window.location.assign(target);
+};

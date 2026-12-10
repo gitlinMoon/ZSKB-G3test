@@ -302,6 +302,89 @@
 			margin-left: 8px;
 		}
 
+		.qc-yl-main {
+			margin: 14px 0 18px;
+			padding: 16px 18px;
+			background: #F8FBFD;
+			border: 1px solid #D7E6EF;
+			border-radius: 12px;
+		}
+
+		.qc-yl-block-title {
+			font-size: 14px;
+			font-weight: 600;
+			color: #0A7C93;
+			margin: 0 0 12px;
+		}
+
+		.qc-yl-sub-title {
+			font-size: 13px;
+			font-weight: 600;
+			color: #3B5468;
+			margin: 4px 0 10px;
+			padding-top: 10px;
+			border-top: 1px dashed #D7E6EF;
+		}
+
+		.qc-yl-basics {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 12px 16px;
+			margin-bottom: 6px;
+		}
+
+		.qc-yl-basics .qc-field {
+			margin-bottom: 6px;
+		}
+
+		.qc-yl-basics .form-control {
+			max-width: 100% !important;
+		}
+
+		.qc-yl-uploads {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 12px;
+			margin-bottom: 14px;
+		}
+
+		.qc-yl-uploads .qc-field {
+			background: #fff;
+			border: 1px solid #E1ECF2;
+			border-radius: 10px;
+			padding: 12px 14px;
+			margin-bottom: 0;
+		}
+
+		.qc-yl-uploads input[type=file] {
+			max-width: 100%;
+		}
+
+		.qc-yl-revision {
+			margin-top: 14px;
+			padding: 14px 16px;
+			background: #fff;
+			border: 1px solid #C8E1EC;
+			border-left: 4px solid #12A9C6;
+			border-radius: 10px;
+		}
+
+		.qc-yl-revision .qc-yl-block-title {
+			margin-bottom: 10px;
+			color: #0B5F73;
+		}
+
+		.qc-yl-revision .qc-field:last-child {
+			margin-bottom: 0;
+		}
+
+		@media (max-width: 760px) {
+			.qc-yl-basics,
+			.qc-yl-uploads {
+				grid-template-columns: 1fr;
+			}
+		}
+
 		.qc-toolbar {
 			position: fixed;
 			right: 40px;
@@ -735,9 +818,18 @@
                 var condition = conditionalFor(field.key);
                 if (condition === null) return;
                 var el = document.querySelector('[data-key="' + field.key + '"]');
-                if (el) el.hidden = !condition;
+                if (el) {
+                    el.hidden = !condition;
+                    el.style.display = condition ? '' : 'none';
+                }
                 setStar(field.key, condition);
             });
+            var ylMain = document.getElementById('ylMainBlock');
+            if (ylMain) {
+                var showYlMain = boolVal('performed') === true;
+                ylMain.hidden = !showYlMain;
+                ylMain.style.display = showYlMain ? '' : 'none';
+            }
 			if (fieldByKey('lzd_hr')) setStar('lzd_hr', boolVal('hr_linkage') !== false);
 			if (window._itemCode === 'ZGZL' && fieldByKey('rec')) setStar('rec', true);
 			if (window._itemCode === 'ZGZL' && fieldByKey('closed_at')) setStar('closed_at', boolVal('completed') !== false);
@@ -768,26 +860,76 @@
 				groups = [{ sec: null, fields: fields }];
 			}
 			var hint = itemSectionHint();
+			function appendFieldControl(container, f) {
+				if (f.serverDerived && !(readOnly && window._itemCode === 'MMSQ' && !Array.isArray(window._values.system_policies))) return;
+				if (f.key === 'system_policies' && readOnly && !Array.isArray(window._values.system_policies)) return;
+				container.insertAdjacentHTML('beforeend', control(f));
+				var el = container.querySelector('[data-key="' + f.key + '"]');
+				if (f.key === 'system_policies') renderSystemPolicies(el);
+				if (f.type === 'table') {
+					var rows = (window._values[f.key] || []).slice();
+					if (isQuarterTable(f)) rows = rows.filter(function (row) { return row.length === 6; });
+					var tbody = el.querySelector('[data-role=tbody]');
+					if (!rows.length) rows.push((f.columns || []).map(function () { return ''; }));
+					rows.forEach(function (cells) { appendTableRow(tbody, f, cells); });
+				}
+				if (f.type === 'photo' || f.type === 'file') renderFiles(el, f);
+				bindUpload(el, f);
+			}
 			groups.forEach(function (g, gIdx) {
 				var card = document.createElement('div');
 				card.className = 'qc-card';
 				card.innerHTML = '<div class="qc-sec-title">填报内容' + (gIdx === 0 && hint ? '<small>' + esc(hint) + '</small>' : '') + '</div>';
-                    g.fields.forEach(function (f) {
-                        if (f.serverDerived && !(readOnly && window._itemCode === 'MMSQ' && !Array.isArray(window._values.system_policies))) return;
-                        if (f.key === 'system_policies' && readOnly && !Array.isArray(window._values.system_policies)) return;
-					card.insertAdjacentHTML('beforeend', control(f));
-					var el = card.querySelector('[data-key="' + f.key + '"]');
-                    if (f.key === 'system_policies') renderSystemPolicies(el);
-                    if (f.type === 'table') {
-						var rows = (window._values[f.key] || []).slice();
-                        if (isQuarterTable(f)) rows = rows.filter(function (row) { return row.length === 6; });
-						var tbody = el.querySelector('[data-role=tbody]');
-						if (!rows.length) rows.push((f.columns || []).map(function () { return ''; }));
-						rows.forEach(function (cells) { appendTableRow(tbody, f, cells); });
-					}
-					if (f.type === 'photo' || f.type === 'file') renderFiles(el, f);
-					bindUpload(el, f);
-				});
+				if (window._itemCode === 'YL' && gIdx === 0 && fieldByKey('performed')) {
+					var ylBasicsKeys = ['scene', 'date', 'attend'];
+					var ylUploadKeys = ['plan', 'report', 'photos', 'signin', 'notice'];
+					var ylRevisionKeys = ['plan_revised', 'plan_revision'];
+					var renderedKeys = new Set();
+					appendFieldControl(card, fieldByKey('performed'));
+					renderedKeys.add('performed');
+
+					var ylMain = document.createElement('div');
+					ylMain.className = 'qc-yl-main';
+					ylMain.id = 'ylMainBlock';
+					ylMain.innerHTML = '<div class="qc-yl-block-title">演练开展信息与证明材料</div>';
+
+					var basicsWrap = document.createElement('div');
+					basicsWrap.className = 'qc-yl-basics';
+					ylBasicsKeys.forEach(function (k) {
+						var f = fieldByKey(k);
+						if (f) { appendFieldControl(basicsWrap, f); renderedKeys.add(k); }
+					});
+					ylMain.appendChild(basicsWrap);
+
+					var uploadTitle = document.createElement('div');
+					uploadTitle.className = 'qc-yl-sub-title';
+					uploadTitle.textContent = '演练证明材料上传';
+					ylMain.appendChild(uploadTitle);
+
+					var uploadsWrap = document.createElement('div');
+					uploadsWrap.className = 'qc-yl-uploads';
+					ylUploadKeys.forEach(function (k) {
+						var f = fieldByKey(k);
+						if (f) { appendFieldControl(uploadsWrap, f); renderedKeys.add(k); }
+					});
+					ylMain.appendChild(uploadsWrap);
+
+					var revisionBox = document.createElement('div');
+					revisionBox.className = 'qc-yl-revision';
+					revisionBox.innerHTML = '<div class="qc-yl-block-title">预案修订情况</div>';
+					ylRevisionKeys.forEach(function (k) {
+						var f = fieldByKey(k);
+						if (f) { appendFieldControl(revisionBox, f); renderedKeys.add(k); }
+					});
+					ylMain.appendChild(revisionBox);
+
+					card.appendChild(ylMain);
+					g.fields.forEach(function (f) {
+						if (!renderedKeys.has(f.key)) appendFieldControl(card, f);
+					});
+				} else {
+					g.fields.forEach(function (f) { appendFieldControl(card, f); });
+				}
 				root.appendChild(card);
 			});
 			root.addEventListener('input', syncConditionalStars);

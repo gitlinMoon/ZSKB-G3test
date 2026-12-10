@@ -47,8 +47,12 @@
             if(!member.canWrite&&member.writeUnavailableReason)card.appendChild(text('p',member.writeUnavailableReason));
             if(task.itemCode==='ZHLC'){var declaration=member.declaration,notice=text('p','全年未发生的操作类型需另作年度声明，不计入案例数量。');notice.className='package-declaration';
                 if(declaration&&Array.isArray(declaration.types))notice.textContent+=' 当前已声明：'+(declaration.types.length?declaration.types.join('、'):'无')+'。';card.appendChild(notice);}
-            var link=text('a',task.itemCode==='ZHLC'?'查看记录、单例撤回及年度声明':'查看全部记录及单例撤回');link.href=endpoint('qc/annual/collection/'+id);link.target='_blank';link.rel='noopener noreferrer';link.className='package-collection-link';card.appendChild(link);
-            if(writable(group))card.appendChild(button('为本事项新增一例',function(){add(group);}));card.appendChild(records);el('annualPackageMembers').appendChild(card);
+            var memberActions=text('div','');memberActions.className='package-member-actions';
+            if(writable(group)){var addBtn=button('为本事项新增一例',function(){add(group);});addBtn.className='btn btn-primary btn-sm';memberActions.appendChild(addBtn);}
+            var link=document.createElement('a'),icon=document.createElement('i');icon.className='fa fa-external-link';
+            link.href=endpoint('qc/annual/collection/'+id);link.target='_blank';link.rel='noopener noreferrer';link.className='package-collection-link';
+            link.appendChild(icon);link.appendChild(document.createTextNode(task.itemCode==='ZHLC'?'查看记录、单例撤回及年度声明':'查看全部记录及单例撤回'));
+            memberActions.appendChild(link);card.appendChild(memberActions);card.appendChild(records);el('annualPackageMembers').appendChild(card);
             var recordIds=new Set();member.records.forEach(function(record,index){var recordId=Number(record.recordId);if(!Number.isSafeInteger(recordId)||recordId<=0||recordIds.has(recordId))throw new Error('年度案例重复或无效，请刷新页面');recordIds.add(recordId);renderExisting(group,record,index);});
             if(!member.records.length)records.appendChild(text('p','尚无登记案例；有真实业务时可按例新增。'));
         });updateCount();

@@ -172,7 +172,7 @@ public final class QcFormValidator
         }
     }
 
-    private static final Set<String> YL_FIELDS = Set.of("scene", "date", "attend", "plan", "report", "photos", "signin", "notice", "plan_revised", "plan_revision");
+    private static final Set<String> YL_FIELDS = Set.of("scene", "date", "attend", "plan", "report", "photos", "signin", "plan_revised", "plan_revision");
     private static final List<String> MMSQ_CHECKS = List.of("chk_len", "chk_case", "chk_first", "chk_valid", "chk_lock", "chk_idle", "chk_log",
             "chk_p_len", "chk_p_valid", "chk_p_hist");
     private static final List<String> QUARTERS = List.of("第一季度", "第二季度", "第三季度", "第四季度");

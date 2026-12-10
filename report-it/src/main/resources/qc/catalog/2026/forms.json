@@ -1586,15 +1586,10 @@
           },
           {
             "key": "signin",
-            "label": "签到",
-            "type": "photo",
-            "required": false
-          },
-          {
-            "key": "notice",
-            "label": "演练通知",
+            "label": "签到与演练通知",
             "type": "file",
-            "required": false
+            "required": false,
+            "tip": "请一并上传演练签到表与演练通知材料，支持多文件上传。"
           },
           {
             "key": "signin_notice_complete",
@@ -1604,17 +1599,17 @@
             "serverDerived": true
           },
           {
+            "key": "plan_revised",
+            "label": "是否按演练结果修订预案",
+            "type": "boolean",
+            "required": false
+          },
+          {
             "key": "plan_revision",
             "label": "演练后预案修订证明",
             "type": "file",
             "required": false,
             "tip": "选择已修订时须上传修订证明。"
-          },
-          {
-            "key": "plan_revised",
-            "label": "是否按演练结果修订预案",
-            "type": "boolean",
-            "required": false
           },
           {
             "key": "material_note",

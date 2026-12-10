@@ -91,7 +91,10 @@
 
     if (root.top === root.self) {
         var hideFrameBack = function () {
-            document.querySelectorAll('[data-qc-back-in-frame]').forEach(function (button) { button.hidden = true; });
+            document.querySelectorAll('[data-qc-back-in-frame]').forEach(function (button) {
+                button.hidden = true;
+                button.style.display = 'none';
+            });
         };
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hideFrameBack);
         else hideFrameBack();

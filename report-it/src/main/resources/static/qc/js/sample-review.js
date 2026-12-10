@@ -200,6 +200,14 @@
                 ['signin_notification', '是否认定签到与通知完整', 0.5, '经复核未认定签到与通知完整']
             ],
             PZBG: [['ledger', '配置变更台账是否齐全', 1, '配置变更台账缺失或不齐全']],
+            CXBG: [
+                ['annual_list', '年度变更登记清单是否齐全', 1, '年度变更登记清单缺失或不齐全'],
+                ['direct_production', '是否存在未经审批直连生产情况', 1, '存在未经审批直连生产情况', '无（0分）', '存在（扣1分）']
+            ],
+            YSXM: [
+                ['project_progress', '是否包含项目进展情况', 1, '经复核本轮缺项目进展情况'],
+                ['budget_execution', '是否包含预算执行情况', 1, '经复核本轮缺预算执行情况']
+            ],
             PPL: [['table7', '是否认定表7批处理登记清单合格', 1, '表7清单未交或内容不足认定未交']],
             FLFJ: [
                 ['review', '是否认定为已开展年度复审', 2, '经复核未认定开展年度分类分级复审'],
@@ -274,6 +282,27 @@
                 componentEditor.setComponent('sample_links', Math.min(count * 40, 200) / 100, reasons.join('；'));
             }
         }
+        if (data.task.itemCode === 'CXBG' && hasComponent('sample_links')) {
+            var cxbgLinks = ['申请','测试','双签','备份回退','上线','验证'];
+            var savedCxbg = savedReasonText('sample_links');
+            var cxbgSamples = [1,2,3].map(function (n) {
+                var defaults = cxbgLinks.map(function (linkName) {
+                    if (!savedEffective || !savedCxbg) return true;
+                    var seg = savedCxbg.split('；').find(function (s) { return s.indexOf('例' + n + '缺') === 0; });
+                    return !seg || seg.indexOf(linkName) < 0;
+                });
+                return checklistRow(panel, '变更样本例 ' + n + '（每缺1环节扣0.5分）', cxbgLinks, defaults, updateCxbgSamples);
+            });
+            function updateCxbgSamples() {
+                var count = 0, reasons = [];
+                cxbgSamples.forEach(function (row, i) {
+                    var missing = cxbgLinks.filter(function (_, j) { return !row[j].prop('checked'); });
+                    count += missing.length;
+                    if (missing.length) reasons.push('例' + (i + 1) + '缺' + missing.join('、'));
+                });
+                componentEditor.setComponent('sample_links', Math.min(count * 50, 300) / 100, reasons.join('；'));
+            }
+        }
         if (data.task.itemCode === 'PPL' && !hasComponent('content') && hasComponent('table8')) {
             var quarters = ['第一季度','第二季度','第三季度','第四季度'];
             var reports = Array.isArray(values.rows) ? values.rows : [];
@@ -293,10 +322,12 @@
             var row = $('<div>').addClass('qc-quick-row').appendTo(panel);
             $('<span>').addClass('qc-quick-label').text(rule[1]).appendTo(row);
             var opts = $('<div>').addClass('qc-quick-opts').appendTo(row);
+            var yesText = rule[4] || '是（0分）';
+            var noText = rule[5] || ('否（扣' + rule[2] + '分）');
             [true, false].forEach(function (yes) {
                 var input = $('<input>').attr({type:'radio', name:'qc-quick-' + rule[0]}).prop('checked', !!current && (Number(current.deductAmount) === 0) === yes);
                 input.on('change', function () { componentEditor.setComponent(rule[0], yes ? 0 : rule[2], yes ? '' : rule[3]); });
-                $('<label>').addClass('qc-quick-chip').append(input, document.createTextNode(yes ? '是（0分）' : '否（扣' + rule[2] + '分）')).appendTo(opts);
+                $('<label>').addClass('qc-quick-chip').append(input, document.createTextNode(yes ? yesText : noText)).appendTo(opts);
             });
         });
     }

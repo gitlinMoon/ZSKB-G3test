@@ -536,20 +536,14 @@
             "key": "list",
             "label": "年度变更登记清单",
             "type": "file",
-            "required": false
+            "required": true
           },
           {
             "key": "samples",
             "label": "3例完整样本",
             "type": "file",
-            "required": false,
-            "tip": "每例含申请/测试/双签/备份回退/上线记录/验证"
-          },
-          {
-            "key": "direct",
-            "label": "有无未经审批直连生产情况",
-            "type": "textarea",
-            "required": true
+            "required": true,
+            "tip": "须上传3例完整样本，每例含申请/测试/双签/备份回退/上线记录/验证"
           },
           {
             "key": "material_note",
@@ -1942,13 +1936,15 @@
             "key": "has_progress",
             "label": "是否包含项目进展情况",
             "type": "boolean",
-            "required": true
+            "required": false,
+            "serverDerived": true
           },
           {
             "key": "has_budget_execution",
             "label": "是否包含预算执行情况",
             "type": "boolean",
-            "required": true
+            "required": false,
+            "serverDerived": true
           },
           {
             "key": "material_note",

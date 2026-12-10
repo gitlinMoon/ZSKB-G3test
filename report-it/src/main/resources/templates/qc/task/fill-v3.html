@@ -765,6 +765,7 @@
 		}
 
 		function itemSectionHint() {
+			if (window._itemCode === 'CXBG') return '须上传清单及3例完整样本（每例核验申请/测试/双签/备份回退/上线/验证，每缺1环节扣0.5分，最多扣3分）';
 			if (window._itemCode === 'PZBG') return '须上传3例配置变更记录（每例核验备份/回退/测试/验证，每缺1项扣0.4分）';
 			if (window._itemCode === 'FJBS') return '至少1张，每缺1系统扣0.7分';
 			if (window._itemCode === 'ZCMX') return '缺1类扣0.5分；无核对记录扣1分';
@@ -1018,6 +1019,10 @@
 			});
             if (window._itemCode === 'YL') {
                 ['has_scene','has_people','has_problems','has_improvements','signin_notice_complete'].forEach(function (key) { values[key] = true; });
+            }
+            if (window._itemCode === 'YSXM') {
+                values.has_progress = true;
+                values.has_budget_execution = true;
             }
             if (fieldByKey('qxqd_ledger') && Number(values.qxqd_cnt) > 0 && !(values.qxqd_ledger || []).length) {
                 missing.push('权利请求笔数大于0时必须上传权利请求/答复台账');

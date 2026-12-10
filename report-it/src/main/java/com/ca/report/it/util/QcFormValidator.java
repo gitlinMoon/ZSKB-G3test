@@ -184,6 +184,10 @@ public final class QcFormValidator
             for (String key : List.of("has_scene", "has_people", "has_problems", "has_improvements", "signin_notice_complete"))
                 values.put(key, true);
         }
+        if ("YSXM".equals(code)) {
+            values.put("has_progress", true);
+            values.put("has_budget_execution", true);
+        }
         if ("MMSQ".equals(code) && hasField(form, "system_policies")) normalizeSystemPolicies(values);
         if ("PPL".equals(code) && form.getJSONArray("fields").stream().anyMatch(raw -> raw instanceof JSONObject field
                 && "sheet".equals(field.getString("key")) && Boolean.TRUE.equals(field.getBoolean("serverDerived")))) normalizePpl(values);

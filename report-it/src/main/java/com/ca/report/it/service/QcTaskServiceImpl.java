@@ -76,11 +76,12 @@ public class QcTaskServiceImpl implements IQcTaskService
                     .atZone(com.ca.report.it.util.QcWorkflowWindow.BUSINESS_ZONE).toLocalDate().minusDays(1);
                 var today = businessDate();
                 task.getParams().put("openDate", opens.toString());
+                String displayStatus = null;
                 if ("待填报".equals(task.getStatus()))
                 {
-                    if (opens.isAfter(today)) { task.setStatus("未开启"); }
-                    else if (today.isAfter(finalDue)) { task.setStatus("已逾期（待冻结）"); }
-                    else if (normalDue != null && today.isAfter(normalDue)) { task.setStatus("补交期未交"); }
+                    if (opens.isAfter(today)) { displayStatus = "未开启"; }
+                    else if (today.isAfter(finalDue)) { displayStatus = "已逾期（待冻结）"; }
+                    else if (normalDue != null && today.isAfter(normalDue)) { displayStatus = "补交期未交"; }
                 }
                 var score=scoreViews.get(task.getTaskId());
                 if(score!=null && score.get("freezeId")!=null && !"STAGE".equals(workflow.getAssessmentPhase()))
@@ -89,16 +90,28 @@ public class QcTaskServiceImpl implements IQcTaskService
                         "COMPLETED".equals(score.get("reviewStatus"))?score.get("effectiveDeduct"):score.get("initialDeduct"));
                 task.getParams().put("finalDue", finalDue.toString());
                 if(java.util.Set.of("MAIL","EVENT").contains(workflow.getSourceKind()))
-                {task.setCanSubmit(false);task.setCanWithdraw(false);task.getParams().put("channelTask",true);continue;}
-            }
-            if(workflow!=null && "ANNUAL_COUNT".equals(workflow.getScoringMode()))
-            {
-                task.setCanSubmit(false);task.setCanWithdraw(false);
-                if("FINAL".equals(workflow.getAssessmentPhase()))
                 {
-                    try{annualMaterials.checkCollectionWrite(task.getTaskId());task.setCanSubmit(true);}
-                    catch(com.ruoyi.common.exception.ServiceException e){task.setCanSubmit(false);}
+                    if (displayStatus != null) { task.setStatus(displayStatus); }
+                    task.setCanSubmit(false);task.setCanWithdraw(false);task.getParams().put("channelTask",true);continue;
                 }
+                if("ANNUAL_COUNT".equals(workflow.getScoringMode()))
+                {
+                    task.setCanSubmit(false);task.setCanWithdraw(false);
+                    if("FINAL".equals(workflow.getAssessmentPhase()))
+                    {
+                        try{annualMaterials.checkCollectionWrite(task.getTaskId());task.setCanSubmit(true);}
+                        catch(com.ruoyi.common.exception.ServiceException e){task.setCanSubmit(false);}
+                    }
+                    if (displayStatus != null) { task.setStatus(displayStatus); }
+                    continue;
+                }
+                var latest = task.getSubId() == null ? null : new com.ca.report.it.domain.QcSubmission();
+                if (latest != null) { latest.setStatus(task.getSubStatus()); }
+                try { scopeService.checkTaskWriteAccess(task); submissionPolicy.checkSubmit(task, latest); task.setCanSubmit(true); }
+                catch (com.ruoyi.common.exception.ServiceException e) { task.setCanSubmit(false); }
+                try { scopeService.checkTaskWriteAccess(task); submissionPolicy.checkWithdraw(task, latest); task.setCanWithdraw(true); }
+                catch (com.ruoyi.common.exception.ServiceException e) { task.setCanWithdraw(false); }
+                if (displayStatus != null) { task.setStatus(displayStatus); }
                 continue;
             }
             var latest = task.getSubId() == null ? null : new com.ca.report.it.domain.QcSubmission();

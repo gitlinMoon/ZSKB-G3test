@@ -109,7 +109,7 @@ public class QcTaskController extends BaseController
         }
         Map<String, Object> data = submissionService.getFillData(taskId);
         model.addAttribute("data", data);
-        return fillTemplate(data);
+        return prefix + "/fill-v3";
     }
 
     /** 只读查看（复核抽验用） */
@@ -132,14 +132,9 @@ public class QcTaskController extends BaseController
         Map<String, Object> data = submissionService.getFillData(taskId, subId, false);
         data.put("forceReadOnly", true);
         model.addAttribute("data", data);
-        return fillTemplate(data);
+        return prefix + "/fill-v3";
     }
 
-    private String fillTemplate(Map<String,Object> data)
-    {
-        var schema=com.alibaba.fastjson2.JSON.parseObject(String.valueOf(data.get("formJson")));
-        return schema!=null && "V3".equals(schema.getString("validationProfile")) ? prefix+"/fill-v3" : prefix+"/fill";
-    }
 
     @Log(title = "质控填报", businessType = BusinessType.UPDATE)
     @PostMapping("/submit")

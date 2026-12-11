@@ -59,8 +59,8 @@
 <div class="sample-card" th:if="${!data.historical}"><h4>裁定历史</h4><div id="sampleVerdicts"></div></div>
 <th:block th:include="include :: footer" />
 <script th:inline="javascript">window.sampleReviewData=[[${data}]];</script>
-<script th:src="@{/qc/js/review-feedback.js}"></script>
-<script th:src="@{/qc/js/component-verdict.js(v=20261210-nbdb-fix2)}"></script>
-<script th:src="@{/qc/js/sample-review.js(v=20261210-dedup)}"></script>
-<script th:if="${data.annual==true}" th:src="@{/qc/js/annual-review.js}"></script>
+<script th:src="@{/qc/js/review-feedback.js(v=${@qcAssets.version})}"></script>
+<script th:src="@{/qc/js/component-verdict.js(v=${@qcAssets.version})}"></script>
+<script th:src="@{/qc/js/sample-review.js(v=${@qcAssets.version})}"></script>
+<script th:if="${data.annual==true}" th:src="@{/qc/js/annual-review.js(v=${@qcAssets.version})}"></script>
 </body></html>

@@ -48,9 +48,8 @@ public final class QcFormValidator
             }
             Object value = values.get(key);
             // V3 distinguishes structural answers from missing evidence that is itself scored.
-            // Legacy task snapshots keep their original conditional-required behavior.
             boolean required = Boolean.TRUE.equals(field.getBoolean("required"))
-                    || (v3 ? conditionalRequiredV3(key, values, task.getItemCode()) : conditionalRequired(key, values, task));
+                    || (v3 && conditionalRequiredV3(key, values, task.getItemCode()));
             boolean empty = value == null || value instanceof String && ((String) value).isBlank()
                     || value instanceof JSONArray && ((JSONArray) value).isEmpty();
             if (empty)
@@ -172,7 +171,7 @@ public final class QcFormValidator
         }
     }
 
-    private static final Set<String> YL_FIELDS = Set.of("scene", "date", "attend", "plan", "report", "photos", "signin", "plan_revised", "plan_revision");
+    private static final Set<String> YL_FIELDS = Set.of("scene", "date", "attend", "plan", "report", "photos", "signin", "notice", "plan_revised", "plan_revision");
     private static final List<String> MMSQ_CHECKS = List.of("chk_len", "chk_case", "chk_first", "chk_valid", "chk_lock", "chk_idle", "chk_log",
             "chk_p_len", "chk_p_valid", "chk_p_hist");
     private static final List<String> QUARTERS = List.of("第一季度", "第二季度", "第三季度", "第四季度");
@@ -300,24 +299,6 @@ public final class QcFormValidator
                 || "dwtg_ledger".equals(key)
                         && (positive(values.get("dwtg_out")) || positive(values.get("dwtg_auth")))
                 || "lzd_hr".equals(key) && !Boolean.FALSE.equals(values.getBoolean("hr_linkage"));
-    }
-
-    /**
-     * 仅执行未与现有评分规则冲突的条件必传。
-     * RQJS缺培训记录由cond_missing扣分，不能在提交前拦截。
-     */
-    public static boolean conditionalRequired(String key, JSONObject values, QcTask task)
-    {
-        switch (key)
-        {
-            case "pldc_ledger": return positive(values.get("pldc_cnt"));
-            case "dwtg_ledger": return positive(values.get("dwtg_out")) || positive(values.get("dwtg_auth"));
-            case "dwtg_audit": return task.getBatch() != null && task.getBatch().contains("审计");
-            case "qxqd_pub": return task.getBatch() != null && task.getBatch().contains("公示");
-            case "samples": return "SJXG".equals(task.getItemCode()) && task.getBatch() != null
-                    && (task.getBatch().contains("样本") || task.getBatch().contains("年终"));
-            default: return false;
-        }
     }
 
     /** MM逐系统记录仅验证填写完整、日期有效；不在这里执行间隔或异常判定。 */

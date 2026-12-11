@@ -16,5 +16,5 @@
 <label>销毁记录（表4）（证明材料）<span class="text-danger">*</span><input id="sjxh-file" type="file" multiple /></label><p class="text-muted">表4为必传材料；提交后即刻冻结进入当月末60%抽样复核流程，不可修改或撤回。</p><div id="sjxh-files"></div>
 <label>缺少材料或其他情况说明<textarea class="form-control" id="sjxh-note" maxlength="1000"></textarea></label>
 <p id="sjxh-message" class="text-danger"></p><button class="btn btn-success" id="sjxh-save" type="button">保存本次事件材料</button> <button class="btn btn-default" id="sjxh-cancel" type="button">取消编辑</button>
-</section></section></main><th:block th:include="include :: footer" /><script th:src="@{/qc/js/review-feedback.js}"></script>
-<script th:inline="javascript">window.sjxhData=[[${data}]];</script><script th:src="@{/qc/js/sjxh.js}"></script></body></html>
+</section></section></main><th:block th:include="include :: footer" /><script th:src="@{/qc/js/review-feedback.js(v=${@qcAssets.version})}"></script>
+<script th:inline="javascript">window.sjxhData=[[${data}]];</script><script th:src="@{/qc/js/sjxh.js(v=${@qcAssets.version})}"></script></body></html>

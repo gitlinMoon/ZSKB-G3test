@@ -6,5 +6,5 @@
 <a class="btn btn-default" data-qc-tab="填报任务" th:href="@{/qc/task}">进入填报任务</a>
 <div id="reminder-list" class="table-responsive" style="margin-top:18px"></div>
 </div></div></div><th:block th:include="include :: footer" />
-<script th:src="@{/qc/js/schedule-view.js}"></script><script th:inline="javascript">QcScheduleView.reminders(document.getElementById('reminder-list'),[[${reminders}]],ctx);</script>
+<script th:src="@{/qc/js/schedule-view.js(v=${@qcAssets.version})}"></script><script th:inline="javascript">QcScheduleView.reminders(document.getElementById('reminder-list'),[[${reminders}]],ctx);</script>
 </body></html>

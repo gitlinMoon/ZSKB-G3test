@@ -38,8 +38,8 @@
     	</div>
     </div>
     <th:block th:include="include :: footer" />
-    <script th:src="@{/qc/js/review-feedback.js}"></script>
-    <script th:src="@{/qc/js/config-feedback.js}"></script>
+    <script th:src="@{/qc/js/review-feedback.js(v=${@qcAssets.version})}"></script>
+    <script th:src="@{/qc/js/config-feedback.js(v=${@qcAssets.version})}"></script>
     <script th:inline="javascript">
         var prefix = ctx + "qc/config/item";
 

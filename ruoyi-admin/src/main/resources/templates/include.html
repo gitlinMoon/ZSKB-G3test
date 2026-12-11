@@ -39,7 +39,7 @@
 	<script th:src="@{/ajax/libs/layui/layui.min.js?v=2.8.18}"></script>
 	<script th:src="@{/ruoyi/js/common.js?v=20261209}"></script>
 	<script th:src="@{/ruoyi/js/ry-ui.js?v=4.8.3}"></script>
-	<script th:src="@{/qc/js/qc-nav.js?v=20261210-fix2}"></script>
+	<script th:src="@{/qc/js/qc-nav.js(v=${@qcAssets.version})}"></script>
 </div>
 
 <!-- ztree树插件 -->
@@ -100,45 +100,6 @@
     <script th:src="@{/ajax/libs/cropper/cropper.min.js?v=1.5.12}"></script>
 </div>
 
-<!-- jasny功能扩展插件 -->
-<div th:fragment="jasny-bootstrap-css">
-    <link th:href="@{/ajax/libs/jasny/jasny-bootstrap.min.css?v=3.1.3}" rel="stylesheet"/>
-</div>
-<div th:fragment="jasny-bootstrap-js">
-    <script th:src="@{/ajax/libs/jasny/jasny-bootstrap.min.js?v=3.1.3}"></script>
-</div>
-
-<!-- fileinput文件上传插件 -->
-<div th:fragment="bootstrap-fileinput-css">
-    <link th:href="@{/ajax/libs/bootstrap-fileinput/fileinput.min.css?v=5.5.4}" rel="stylesheet"/>
-</div>
-<div th:fragment="bootstrap-fileinput-js">
-    <script th:src="@{/ajax/libs/bootstrap-fileinput/fileinput.min.js?v=5.5.4}"></script>
-</div>
-
-<!-- duallistbox双列表框插件 -->
-<div th:fragment="bootstrap-duallistbox-css">
-    <link th:href="@{/ajax/libs/duallistbox/bootstrap-duallistbox.min.css?v=3.0.9}" rel="stylesheet"/>
-</div>
-<div th:fragment="bootstrap-duallistbox-js">
-    <script th:src="@{/ajax/libs/duallistbox/bootstrap-duallistbox.min.js?v=3.0.9}"></script>
-</div>
-
-<!-- suggest搜索自动补全 -->
-<div th:fragment="bootstrap-suggest-js">
-    <script th:src="@{/ajax/libs/suggest/bootstrap-suggest.min.js?v=0.1.29}"></script>
-</div>
-
-<!-- typeahead搜索自动补全 -->
-<div th:fragment="bootstrap-typeahead-js">
-    <script th:src="@{/ajax/libs/typeahead/bootstrap-typeahead.min.js?v=4.0.2}"></script>
-</div>
-
-<!-- 多级联动下拉 -->
-<div th:fragment="jquery-cxselect-js">
-    <script th:src="@{/ajax/libs/cxselect/jquery.cxselect.min.js?v=1.4.2}"></script>
-</div>
-
 <!-- jsonview格式化和语法高亮JSON格式数据查看插件 -->
 <div th:fragment="jsonview-css">
     <link th:href="@{/ajax/libs/jsonview/jquery.jsonview.css?v=1.2.0}" rel="stylesheet"/>
@@ -147,27 +108,9 @@
     <script th:src="@{/ajax/libs/jsonview/jquery.jsonview.js?v=1.2.0}"></script>
 </div>
 
-<!-- jquery.smartwizard表单向导插件 -->
-<div th:fragment="jquery-smartwizard-css">
-    <link th:href="@{/ajax/libs/smartwizard/smart_wizard_all.min.css?v=5.1.1}" rel="stylesheet"/>
-</div>
-<div th:fragment="jquery-smartwizard-js">
-    <script th:src="@{/ajax/libs/smartwizard/jquery.smartWizard.min.js?v=5.1.1}"></script>
-</div>
-
 <!-- ECharts百度统计图表插件 -->
 <div th:fragment="echarts-js">
     <script th:src="@{/ajax/libs/report/echarts/echarts-all.min.js?v=4.2.1}"></script>
-</div>
-
-<!-- peity图表组合插件 -->
-<div th:fragment="peity-js">
-    <script th:src="@{/ajax/libs/report/peity/jquery.peity.min.js?v=2.0.3}"></script>
-</div>
-
-<!-- sparkline线状图插件 -->
-<div th:fragment="sparkline-js">
-    <script th:src="@{/ajax/libs/report/sparkline/jquery.sparkline.min.js?v=2.1.2}"></script>
 </div>
 
 <!-- 表格行拖拽插件 -->

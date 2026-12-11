@@ -27,9 +27,9 @@
   </div>
   </main>
 <th:block th:include="include :: footer" />
-<script th:src="@{/qc/js/review-feedback.js}"></script>
+<script th:src="@{/qc/js/review-feedback.js(v=${@qcAssets.version})}"></script>
   <script th:inline="javascript">window.annualPackageData = [[${data}]];</script>
-  <script th:src="@{/qc/js/package-fields.js}"></script>
-  <script th:src="@{/qc/js/package-annual.js?v=20261210-fix2}"></script>
+  <script th:src="@{/qc/js/package-fields.js(v=${@qcAssets.version})}"></script>
+  <script th:src="@{/qc/js/package-annual.js(v=${@qcAssets.version})}"></script>
 </body>
 </html>

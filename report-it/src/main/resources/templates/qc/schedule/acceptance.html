@@ -10,7 +10,7 @@
 <a class="btn btn-default" data-qc-tab="上报排程" th:href="@{/qc/schedule}">排程</a> <a class="btn btn-default" data-qc-tab="填报任务" th:href="@{/qc/task}">填报任务</a>
 <ul><li th:each="p:${profiles}" th:text="${p.label + '：' + p.date}"></li></ul>
 <p id="worker-result"></p>
-</div></div></div><th:block th:include="include :: footer" /><script th:src="@{/qc/js/review-feedback.js}"></script><script th:src="@{/qc/js/schedule-view.js}"></script>
+</div></div></div><th:block th:include="include :: footer" /><script th:src="@{/qc/js/review-feedback.js(v=${@qcAssets.version})}"></script><script th:src="@{/qc/js/schedule-view.js(v=${@qcAssets.version})}"></script>
 <script th:inline="javascript">
 var today=[[${today}]],processing=false;
 function acceptanceBusy(value){processing=value;['advance-date','run-worker','target-date'].forEach(function(id){document.getElementById(id).disabled=value;});}

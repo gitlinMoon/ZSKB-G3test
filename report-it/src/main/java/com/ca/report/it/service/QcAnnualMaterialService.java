@@ -52,7 +52,7 @@ public class QcAnnualMaterialService {
         if(missing.deductAmount().signum()!=0)throw new ServiceException("逐记录规则的整次缺报须为0，年度缺量只在收口计算");
         QcFormDef form=forms.selectFormById(task.getFormId());
         if(form==null || !"0".equals(form.getStatus()))throw new ServiceException("年度记录表单不存在或已停用");
-        String schema=QcFormUtils.filterForItem(form.getFormJson(),task.getItemNo());
+        String schema=form.getFormJson();
         Map<String,String> fields=new HashMap<>();
         for(Object raw:JSON.parseObject(schema).getJSONArray("fields")) {
             var field=(JSONObject)raw;fields.put(field.getString("key"),field.getString("type"));
@@ -193,7 +193,7 @@ public class QcAnnualMaterialService {
         } else if(recordRevision!=null)throw new ServiceException("新增记录不应指定旧版本");
         QcFormDef form=forms.selectFormById(task.getFormId());
         if(form==null || !"0".equals(form.getStatus()))throw new ServiceException("表单不存在或已停用");
-        String schema=QcFormUtils.filterForItem(form.getFormJson(),task.getItemNo());
+        String schema=form.getFormJson();
         JSONObject formJson=JSON.parseObject(schema);QcFormValidator.validate(formJson,values,task,LocalDate.now(clock.withZone(QcWorkflowWindow.BUSINESS_ZONE)),null,null);
         QcInitialScoring.evaluate(collection.getRecordRuleJson(),workflow.getFullScoreSnapshot(),values,true);
         if(collection.getEventDateField()!=null) {
@@ -335,7 +335,7 @@ public class QcAnnualMaterialService {
         if(finalVisible && "ZHLC".equals(task.getItemCode()))data.put("declaration",declarationAt(collection,Long.MAX_VALUE));
         QcFormDef form=forms.selectFormById(task.getFormId());
         if(form==null)throw new ServiceException("年度记录表单不存在");
-        data.put("formJson",QcFormUtils.filterForItem(form.getFormJson(),task.getItemNo()));
+        data.put("formJson",form.getFormJson());
         return data;
     }
 

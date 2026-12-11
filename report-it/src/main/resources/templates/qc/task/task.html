@@ -73,7 +73,7 @@
     </div>
     <th:block th:include="include :: footer" />
     <th:block th:include="include :: select2-js" />
-    <script th:src="@{/qc/js/review-feedback.js}"></script>
+    <script th:src="@{/qc/js/review-feedback.js(v=${@qcAssets.version})}"></script>
     <script th:inline="javascript">
         var prefix = ctx + "qc/task";
         function taskIdValue(value){var id=Number(value);return Number.isSafeInteger(id)&&id>0?id:null;}

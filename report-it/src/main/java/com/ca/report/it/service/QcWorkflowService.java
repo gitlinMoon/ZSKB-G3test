@@ -199,7 +199,7 @@ public class QcWorkflowService
         if(eventDynamic && !"SJXH".equals(item.getCode()))throw new ServiceException("月度事件任务仅用于SJXH");
         QcFormDef form = formMapper.selectFormById(task.getFormId());
         if (form == null || !"0".equals(form.getStatus())) { throw new ServiceException("任务表单不存在或已停用"); }
-        var schema = JSON.parseObject(com.ca.report.it.util.QcFormUtils.filterForItem(form.getFormJson(), item.getNo()));
+        var schema = JSON.parseObject(form.getFormJson());
         var fields = new java.util.HashMap<String, String>();
         for (Object raw : schema.getJSONArray("fields"))
         {

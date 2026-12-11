@@ -114,12 +114,8 @@ public class QcTaskServiceImpl implements IQcTaskService
                 if (displayStatus != null) { task.setStatus(displayStatus); }
                 continue;
             }
-            var latest = task.getSubId() == null ? null : new com.ca.report.it.domain.QcSubmission();
-            if (latest != null) { latest.setStatus(task.getSubStatus()); }
-            try { scopeService.checkTaskWriteAccess(task); submissionPolicy.checkSubmit(task, latest); task.setCanSubmit(true); }
-            catch (com.ruoyi.common.exception.ServiceException e) { task.setCanSubmit(false); }
-            try { scopeService.checkTaskWriteAccess(task); submissionPolicy.checkWithdraw(task, latest); task.setCanWithdraw(true); }
-            catch (com.ruoyi.common.exception.ServiceException e) { task.setCanWithdraw(false); }
+            task.setCanSubmit(false);
+            task.setCanWithdraw(false);
         }
         return tasks;
     }

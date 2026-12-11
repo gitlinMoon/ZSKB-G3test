@@ -41,7 +41,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         QcTask task = checkReadable(taskId);
         QcFormDef form = formMapper.selectFormById(task.getFormId());
         var workflow = workflowService.window(taskId);
-        var frozen = workflow == null ? null : workflowService.frozen(taskId);
+        var frozen = workflowService.frozen(taskId);
         // Any entry point must display the frozen version, even an old edit tab.
         boolean currentFreezeView = frozen != null && subId == null;
         if (frozen != null || scopeService.isSystemAdmin()) { editing = false; }
@@ -70,15 +70,12 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
         info.put("itemName",task.getItemName()); info.put("periodKey",task.getPeriodLabel());
         info.put("dueDate",task.getDueDate()==null?"":com.ruoyi.common.utils.DateUtils.parseDateToStr("yyyy-MM-dd",task.getDueDate()));
         info.put("status",task.getStatus());
-        if (workflow != null)
-        {
-            info.put("dueDate", com.ruoyi.common.utils.DateUtils.parseDateToStr("yyyy-MM-dd", workflow.getNormalDueDate()));
-            info.put("finalDeadline", workflowService.timeWindow(workflow).getFinalDeadlineDate().toString());
-            info.put("workflowVersion", 2);
-        }
+        info.put("dueDate", com.ruoyi.common.utils.DateUtils.parseDateToStr("yyyy-MM-dd", workflow.getNormalDueDate()));
+        info.put("finalDeadline", workflowService.timeWindow(workflow).getFinalDeadlineDate().toString());
+        info.put("workflowVersion", 2);
         data.put("taskInfo",info); data.put("task",task);
-        if (workflow != null) data.put("businessDate", workflowService.today().toString());
-        if (workflow != null && "HFTL".equals(task.getItemCode())) {
+        data.put("businessDate", workflowService.today().toString());
+        if ("HFTL".equals(task.getItemCode())) {
             Long priorId = workflowService.previousFrozenTaskForInterval(taskId);
             if (priorId != null) {
                 try {
@@ -89,23 +86,13 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
                 }
             }
         }
-        data.put("workflowVersion", workflow == null ? 1 : 2);
+        data.put("workflowVersion", 2);
         data.put("freeze", showFrozenMaterial ? frozen : null);
         data.put("formId",task.getFormId()); data.put("formName",form==null?task.getItemName():form.getName());
         String valuesJson = sub == null ? "{}" : sub.getValuesJson();
         if (showFrozenMaterial) { valuesJson = frozen.getValuesSnapshotJson() == null ? "{}" : frozen.getValuesSnapshotJson(); }
-        if (editing && "MM".equals(task.getItemCode()) && sub != null)
-        {
-            JSONObject values = JSON.parseObject(valuesJson);
-            if (QcMmFormSupport.prepareLegacyRowsForEditing(JSON.parseObject(schema), values))
-            {
-                // 只改变本次编辑回显，不更新旧材料、表单快照或有效分。
-                valuesJson = values.toJSONString();
-                data.put("mmLegacyRows", true);
-            }
-        }
         data.put("formJson",schema); data.put("valuesJson",valuesJson);
-        if(workflow!=null && "ZGZL".equals(workflow.getSourceKind()))
+        if("ZGZL".equals(workflow.getSourceKind()))
         {
             Map<String, Object> ctx = corrective.taskContext(taskId);
             data.put("correctiveContext", ctx);
@@ -273,8 +260,7 @@ public class QcSubmissionServiceImpl implements IQcSubmissionService
 
     private static String activeSchema(QcFormDef form, QcTask task, QcWorkflowTask workflow)
     {
-        String schema = QcFormUtils.filterForItem(form.getFormJson(), task.getItemNo());
-        if (workflow == null) return schema;
+        String schema = form.getFormJson();
         String annualField = switch (task.getFormId()) {
             case "F_V3_2026_SJXG2" -> "samples";
             case "F_V3_2026_DWTG2" -> "dwtg_audit";

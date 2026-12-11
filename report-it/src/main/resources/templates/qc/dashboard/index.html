@@ -335,7 +335,7 @@
 </div>
 
 <th:block th:include="include :: footer" />
-<script th:src="@{/ajax/libs/report/echarts/echarts-all.min.js}"></script>
+<script th:src="@{/ajax/libs/report/echarts/echarts-all.min.js(v=4.2.1)}"></script>
 <script th:inline="javascript">
     window.QC_DASH_CONFIG = {
         ctx: ctx,
@@ -343,6 +343,6 @@
         selectedOrgId: /*[[${selectedOrgId}]]*/ null
     };
 </script>
-<script th:src="@{/qc/js/dashboard.js?v=20261210-chart-fit}"></script>
+<script th:src="@{/qc/js/dashboard.js(v=${@qcAssets.version})}"></script>
 </body>
 </html>

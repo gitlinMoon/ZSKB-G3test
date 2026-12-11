@@ -66,7 +66,6 @@ public class SysIndexController extends BaseController
         mmap.put("tagsView", tagsView);
         mmap.put("mainClass", contentMainClass(footer, tagsView));
         mmap.put("copyrightYear", RuoYiConfig.getCopyrightYear());
-        mmap.put("demoEnabled", RuoYiConfig.isDemoEnabled());
         boolean canDash = qcDashboardService != null && qcDashboardService.canAccessDashboard();
         mmap.put("homeTabTitle", canDash ? "质控看板" : "首页");
         if (qcDashboardService != null)

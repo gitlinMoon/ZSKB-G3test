@@ -1,0 +1,8 @@
+# 本地开发便捷覆盖（仅开发调试时激活 dev profile）
+spring:
+  thymeleaf:
+    cache: false
+logging:
+  level:
+    com.ruoyi: debug
+    com.ca.report.it: debug

@@ -1,19 +1,11 @@
-DROP TABLE IF EXISTS QRTZ_FIRED_TRIGGERS;
-DROP TABLE IF EXISTS QRTZ_PAUSED_TRIGGER_GRPS;
-DROP TABLE IF EXISTS QRTZ_SCHEDULER_STATE;
-DROP TABLE IF EXISTS QRTZ_LOCKS;
-DROP TABLE IF EXISTS QRTZ_SIMPLE_TRIGGERS;
-DROP TABLE IF EXISTS QRTZ_SIMPROP_TRIGGERS;
-DROP TABLE IF EXISTS QRTZ_CRON_TRIGGERS;
-DROP TABLE IF EXISTS QRTZ_BLOB_TRIGGERS;
-DROP TABLE IF EXISTS QRTZ_TRIGGERS;
-DROP TABLE IF EXISTS QRTZ_JOB_DETAILS;
-DROP TABLE IF EXISTS QRTZ_CALENDARS;
+-- Optional only. Execute only after restoring ScheduleConfig.java and setting spring.quartz.job-store-type=jdbc. The default single-node setup uses RAMJobStore.
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
 
 -- ----------------------------
 -- 1、存储每一个已配置的 jobDetail 的详细信息
 -- ----------------------------
-create table QRTZ_JOB_DETAILS (
+CREATE TABLE IF NOT EXISTS QRTZ_JOB_DETAILS (
     sched_name           varchar(120)    not null            comment '调度名称',
     job_name             varchar(200)    not null            comment '任务名称',
     job_group            varchar(200)    not null            comment '任务组名',
@@ -30,7 +22,7 @@ create table QRTZ_JOB_DETAILS (
 -- ----------------------------
 -- 2、 存储已配置的 Trigger 的信息
 -- ----------------------------
-create table QRTZ_TRIGGERS (
+CREATE TABLE IF NOT EXISTS QRTZ_TRIGGERS (
     sched_name           varchar(120)    not null            comment '调度名称',
     trigger_name         varchar(200)    not null            comment '触发器的名字',
     trigger_group        varchar(200)    not null            comment '触发器所属组的名字',
@@ -54,7 +46,7 @@ create table QRTZ_TRIGGERS (
 -- ----------------------------
 -- 3、 存储简单的 Trigger，包括重复次数，间隔，以及已触发的次数
 -- ----------------------------
-create table QRTZ_SIMPLE_TRIGGERS (
+CREATE TABLE IF NOT EXISTS QRTZ_SIMPLE_TRIGGERS (
     sched_name           varchar(120)    not null            comment '调度名称',
     trigger_name         varchar(200)    not null            comment 'qrtz_triggers表trigger_name的外键',
     trigger_group        varchar(200)    not null            comment 'qrtz_triggers表trigger_group的外键',
@@ -68,7 +60,7 @@ create table QRTZ_SIMPLE_TRIGGERS (
 -- ----------------------------
 -- 4、 存储 Cron Trigger，包括 Cron 表达式和时区信息
 -- ---------------------------- 
-create table QRTZ_CRON_TRIGGERS (
+CREATE TABLE IF NOT EXISTS QRTZ_CRON_TRIGGERS (
     sched_name           varchar(120)    not null            comment '调度名称',
     trigger_name         varchar(200)    not null            comment 'qrtz_triggers表trigger_name的外键',
     trigger_group        varchar(200)    not null            comment 'qrtz_triggers表trigger_group的外键',
@@ -81,7 +73,7 @@ create table QRTZ_CRON_TRIGGERS (
 -- ----------------------------
 -- 5、 Trigger 作为 Blob 类型存储(用于 Quartz 用户用 JDBC 创建他们自己定制的 Trigger 类型，JobStore 并不知道如何存储实例的时候)
 -- ---------------------------- 
-create table QRTZ_BLOB_TRIGGERS (
+CREATE TABLE IF NOT EXISTS QRTZ_BLOB_TRIGGERS (
     sched_name           varchar(120)    not null            comment '调度名称',
     trigger_name         varchar(200)    not null            comment 'qrtz_triggers表trigger_name的外键',
     trigger_group        varchar(200)    not null            comment 'qrtz_triggers表trigger_group的外键',
@@ -93,7 +85,7 @@ create table QRTZ_BLOB_TRIGGERS (
 -- ----------------------------
 -- 6、 以 Blob 类型存储存放日历信息， quartz可配置一个日历来指定一个时间范围
 -- ---------------------------- 
-create table QRTZ_CALENDARS (
+CREATE TABLE IF NOT EXISTS QRTZ_CALENDARS (
     sched_name           varchar(120)    not null            comment '调度名称',
     calendar_name        varchar(200)    not null            comment '日历名称',
     calendar             blob            not null            comment '存放持久化calendar对象',
@@ -103,7 +95,7 @@ create table QRTZ_CALENDARS (
 -- ----------------------------
 -- 7、 存储已暂停的 Trigger 组的信息
 -- ---------------------------- 
-create table QRTZ_PAUSED_TRIGGER_GRPS (
+CREATE TABLE IF NOT EXISTS QRTZ_PAUSED_TRIGGER_GRPS (
     sched_name           varchar(120)    not null            comment '调度名称',
     trigger_group        varchar(200)    not null            comment 'qrtz_triggers表trigger_group的外键',
     primary key (sched_name, trigger_group)
@@ -112,7 +104,7 @@ create table QRTZ_PAUSED_TRIGGER_GRPS (
 -- ----------------------------
 -- 8、 存储与已触发的 Trigger 相关的状态信息，以及相联 Job 的执行信息
 -- ---------------------------- 
-create table QRTZ_FIRED_TRIGGERS (
+CREATE TABLE IF NOT EXISTS QRTZ_FIRED_TRIGGERS (
     sched_name           varchar(120)    not null            comment '调度名称',
     entry_id             varchar(95)     not null            comment '调度器实例id',
     trigger_name         varchar(200)    not null            comment 'qrtz_triggers表trigger_name的外键',
@@ -132,7 +124,7 @@ create table QRTZ_FIRED_TRIGGERS (
 -- ----------------------------
 -- 9、 存储少量的有关 Scheduler 的状态信息，假如是用于集群中，可以看到其他的 Scheduler 实例
 -- ---------------------------- 
-create table QRTZ_SCHEDULER_STATE (
+CREATE TABLE IF NOT EXISTS QRTZ_SCHEDULER_STATE (
     sched_name           varchar(120)    not null            comment '调度名称',
     instance_name        varchar(200)    not null            comment '实例名称',
     last_checkin_time    bigint(13)      not null            comment '上次检查时间',
@@ -143,7 +135,7 @@ create table QRTZ_SCHEDULER_STATE (
 -- ----------------------------
 -- 10、 存储程序的悲观锁的信息(假如使用了悲观锁)
 -- ---------------------------- 
-create table QRTZ_LOCKS (
+CREATE TABLE IF NOT EXISTS QRTZ_LOCKS (
     sched_name           varchar(120)    not null            comment '调度名称',
     lock_name            varchar(40)     not null            comment '悲观锁名称',
     primary key (sched_name, lock_name)
@@ -152,7 +144,7 @@ create table QRTZ_LOCKS (
 -- ----------------------------
 -- 11、 Quartz集群实现同步机制的行锁表
 -- ---------------------------- 
-create table QRTZ_SIMPROP_TRIGGERS (
+CREATE TABLE IF NOT EXISTS QRTZ_SIMPROP_TRIGGERS (
     sched_name           varchar(120)    not null            comment '调度名称',
     trigger_name         varchar(200)    not null            comment 'qrtz_triggers表trigger_name的外键',
     trigger_group        varchar(200)    not null            comment 'qrtz_triggers表trigger_group的外键',
@@ -170,5 +162,4 @@ create table QRTZ_SIMPROP_TRIGGERS (
     primary key (sched_name, trigger_name, trigger_group),
     foreign key (sched_name, trigger_name, trigger_group) references QRTZ_TRIGGERS(sched_name, trigger_name, trigger_group)
 ) engine=innodb comment = '同步机制的行锁表';
-
-commit;
+SET FOREIGN_KEY_CHECKS = 1;

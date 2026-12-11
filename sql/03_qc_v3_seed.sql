@@ -512,5 +512,5 @@ UNLOCK TABLES;
 
 
 -- Initial production account. Initial password is the standard RuoYi password 123456. Change it immediately after first login.
-INSERT IGNORE INTO sys_user (user_id,dept_id,login_name,user_name,user_type,email,phonenumber,sex,avatar,password,salt,status,del_flag,login_ip,login_date,pwd_update_date,create_by,create_time,update_by,update_time,remark) VALUES (1,100,'qc_ops','系统运维管理员','00','','','0','', '4adc977abcf2ce41ea1e54aea55ddd2e','QcV3Ops','0','0','',NULL,NULL,'system',NOW(),'','', '生产初始化账号，首次登录必须修改密码');
-INSERT IGNORE INTO sys_user_role (user_id,role_id) VALUES (1,103);
+INSERT IGNORE INTO sys_user (user_id,dept_id,login_name,user_name,user_type,email,phonenumber,sex,avatar,password,salt,status,del_flag,login_ip,login_date,pwd_update_date,create_by,create_time,update_by,update_time,remark) VALUES (2,100,'qc_ops','系统运维管理员','00','','','0','', '4adc977abcf2ce41ea1e54aea55ddd2e','QcV3Ops','0','0','',NULL,NULL,'system',NOW(),'','', '生产初始化账号，首次登录必须修改密码');
+INSERT IGNORE INTO sys_user_role (user_id,role_id) VALUES (2,103);

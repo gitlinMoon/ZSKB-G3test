@@ -53,7 +53,7 @@
         var lzdStar=$('#annualFields [data-req-star="lzd_hr"]');
         if(!lzdStar.length)return;
         var linkageVal=$('#annualFields [data-field-key="hr_linkage"] [data-value]').val();
-        lzdStar.toggle(linkageVal!=='false');
+        lzdStar.toggle(window.QcFormRules.ledgerRequiredKeys.lzd_hr(function () { return linkageVal !== 'false'; }));
     }
     function edit(record){
         if(!data.canWrite||saving||pending)return;
@@ -118,7 +118,7 @@
             if(field.required&&(value==null||value===''||(Array.isArray(value)&&value.length===0)))missing.push(field.label||field.key);
             if(value!=null&&value!=='')values[field.key]=value;
         });
-        if(data.task&&data.task.itemCode==='LZDG'&&values.hr_linkage!==false&&(!Array.isArray(values.lzd_hr)||values.lzd_hr.length===0)){
+        if(data.task&&data.task.itemCode==='LZDG'&&window.QcFormRules.ledgerRequiredKeys.lzd_hr(function (key) { return values[key]; })&&(!Array.isArray(values.lzd_hr)||values.lzd_hr.length===0)){
             missing.push('本例HR通知及处理时间证明');
         }
         return {values:values,missing:missing};

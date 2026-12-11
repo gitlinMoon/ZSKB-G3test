@@ -26,5 +26,6 @@
 <th:block th:include="include :: footer" />
 <script th:inline="javascript">window.annualMaterialData=[[${data}]];</script>
 <script th:src="@{/qc/js/review-feedback.js(v=${@qcAssets.version})}"></script>
+<script th:src="@{/qc/js/qc-form-rules.js(v=${@qcAssets.version})}"></script>
 <script th:src="@{/qc/js/annual-material.js(v=${@qcAssets.version})}"></script>
 </body></html>

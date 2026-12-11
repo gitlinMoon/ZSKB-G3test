@@ -73,34 +73,21 @@
             var ctrl={field:field,label:label,collect:collect,wrap:wrap};controls.push(ctrl);controlMap[field.key]=ctrl;
         });
         function safeVal(key){if(!controlMap[key])return undefined;try{return controlMap[key].collect();}catch(e){return undefined;}}
-    function conditionalField(key, has, yes) {
-        if (has('reviewed')) {
-            if (key === 'flfj_rec' || key === 'updated') return yes('reviewed');
-            if (key === 'directory_version') return yes('reviewed') && yes('updated');
-        }
-        if (has('publicized')) {
-            if (key === 'lxr_list') return yes('updated');
-            if (key === 'lxr_shot') return yes('publicized');
-        }
-        if (key === 'nbdb_report' || key === 'coverage_count') return yes('conducted');
-        if (key === 'yjya_plan' || key === 'evaluated') return yes('has_plan');
-        if (key === 'yjya_eval') return yes('has_plan') && yes('evaluated');
-        return null;
-    }
+
         function conditionFor(key) {
-            return conditionalField(key, function (parent) { return keys.has(parent); }, function (parent) { return safeVal(parent) === true; });
+            return window.QcFormRules.conditionalField(key, function (parent) { return keys.has(parent); }, function (parent) { return safeVal(parent) === true; });
         }
         function syncStars(){
-            if(stars.dwtg_ledger)stars.dwtg_ledger.style.display=(Number(safeVal('dwtg_out'))>0||Number(safeVal('dwtg_auth'))>0)?'':'none';
-            if (stars.qxqd_ledger) stars.qxqd_ledger.style.display = Number(safeVal('qxqd_cnt')) > 0 ? '' : 'none';
-            if(stars.pldc_ledger)stars.pldc_ledger.style.display=(Number(safeVal('pldc_cnt'))>0)?'':'none';
+            if(stars.dwtg_ledger)stars.dwtg_ledger.style.display=window.QcFormRules.ledgerRequiredKeys.dwtg_ledger(safeVal) ? '' : 'none';
+            if (stars.qxqd_ledger) stars.qxqd_ledger.style.display = window.QcFormRules.ledgerRequiredKeys.qxqd_ledger(safeVal) ? '' : 'none';
+            if(stars.pldc_ledger)stars.pldc_ledger.style.display=window.QcFormRules.ledgerRequiredKeys.pldc_ledger(safeVal) ? '' : 'none';
             controls.forEach(function (control) {
                 var key = control.field.key, condition = conditionFor(key);
                 if (condition === null) return;
                 control.wrap.hidden = !condition;
                 stars[key].style.display = condition ? '' : 'none';
             });
-            if(stars.lzd_hr)stars.lzd_hr.style.display=(safeVal('hr_linkage')!==false)?'':'none';
+            if(stars.lzd_hr)stars.lzd_hr.style.display=window.QcFormRules.ledgerRequiredKeys.lzd_hr(safeVal) ? '' : 'none';
         }
         container.addEventListener('input',syncStars);container.addEventListener('change',syncStars);syncStars();
         return {

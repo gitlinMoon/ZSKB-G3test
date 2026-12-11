@@ -1,13 +1,68 @@
 /* Frozen material uses text nodes; every attachment URL carries its assigned review context. */
 (function () {
     'use strict';
+    // Machine checks are identified by rule ID: several checks can share a component
+    // but charge different amounts (e.g. a missing drill vs. one missing report element).
+    function reviewPresets(ruleObj) {
+        var policy = ruleObj.scorePolicy || {};
+        var components = Array.isArray(policy.components) ? policy.components : [];
+        var checks = Array.isArray(ruleObj.checks) ? ruleObj.checks : [];
+        function amount(value, fallback) {
+            return (typeof value === 'number' || typeof value === 'string' && value.trim() !== '') &&
+                Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : fallback;
+        }
+        function componentCap(id, fallback) {
+            var component = components.find(function (c) { return c && c.id === id; });
+            return amount(component && component.cap, fallback);
+        }
+        function componentCapCents(id, fallback) { return Math.round(100 * componentCap(id, fallback / 100)); }
+        function checkUnitPoints(id, checkId, fallback) {
+            var check = checks.find(function (c) { return c && c.componentId === id && c.id === checkId; });
+            return amount(check && (check.per != null ? check.per : check.points), fallback);
+        }
+        function cappedCheck(id, checkId, fallback, capFallback) {
+            return Math.min(componentCap(id, capFallback == null ? fallback : capFallback), checkUnitPoints(id, checkId, fallback));
+        }
+        function manualUnit(label, value) {
+            if (!label || !Number.isFinite(value)) throw new Error('无效人工环节单位');
+            return value;
+        }
+        // 2026 items.json → PZBG.manualRules: 抽3例，每缺备份/回退/测试/验证1项0.4，样本分项2封顶。
+        // CXBG.manualRules: 3例样本申请/测试/双签/备份回退/上线/验证每缺1环节0.5，样本分项最多3。
+        var manualLinks = {PZBG: manualUnit('样本环节', 0.4), CXBG: manualUnit('变更样本环节', 0.5)};
+        return {componentCap: componentCap, componentCapCents: componentCapCents, checkUnitPoints: checkUnitPoints,
+            cappedCheck: cappedCheck, manualLinks: manualLinks};
+    }
+    if (typeof module !== 'undefined' && module.exports && typeof window === 'undefined') {
+        module.exports = reviewPresets;
+        return;
+    }
+    window.goPendingReviewList = function () {
+        var target = ctx + 'qc/review?q=pending';
+        var frame = window.frameElement;
+        var currentId = frame && frame.getAttribute('data-id');
+        if (currentId && frame.classList.contains('RuoYi_iframe') && window.QcNav && $.modal) {
+            QcNav.open('复核抽验', target, true);
+            $.modal.closeTab(currentId);
+            return;
+        }
+        window.location.assign(target);
+    };
     var data = window.sampleReviewData;
     if (!data) return;
     var schema = JSON.parse(data.formJson || '{}');
     var values = JSON.parse(data.valuesJson || '{}');
     var saving = false;
     var componentApi = window.QcComponentVerdict;
-    var componentMode = !data.annual && JSON.parse(data.ruleJson || '{}').version === 3;
+    var ruleObj = JSON.parse(data.ruleJson || '{}') || {};
+    var presets = reviewPresets(ruleObj), cap = presets.componentCap, unit = presets.checkUnitPoints;
+    var componentMode = !data.annual && ruleObj.version === 3;
+    var coveragePer = unit('coverage', 'missing_coverage', 0.25), coverageCents = Math.round(coveragePer * 100);
+    var coverageCap = presets.componentCapCents('coverage', 200);
+    var ylElement = unit('report_elements', 'false_has_scene', 0.75);
+    var table8Per = unit('table8', 'missing_quarter_reports', 0.5);
+    // These are manual review units, not the machine penalty for a missing sample set.
+    var manualLink = presets.manualLinks[data.task.itemCode];
     var componentEditor = null, componentError = '';
     var coverages = [];
     var nbdb = data.canDecide && data.task.formId === 'F_V3_2026_NBDB2' && values.conducted === true;
@@ -16,8 +71,8 @@
     }
     function nbdbCoverageCents() {
         var sum = 0;
-        coverages.forEach(function (item) { if (nbdbCoverageValue(item) === 'no') sum += 25; });
-        return Math.min(sum, 200);
+        coverages.forEach(function (item) { if (nbdbCoverageValue(item) === 'no') sum += coverageCents; });
+        return Math.min(sum, coverageCap);
     }
     function mountNbdbCoverage() {
         if (!nbdb) return;
@@ -25,7 +80,7 @@
         if (!slot.length) slot = $('#nbdbCoverage');
         slot.empty();
         coverages = [];
-        $('<p>').addClass('sample-note').css({margin:'4px 0 8px'}).text('逐项核验制度 5.10.1 九项要求是否覆盖（每缺 1 项扣 0.25 分，分项上限 2.00 分）：').appendTo(slot);
+        $('<p>').addClass('sample-note').css({margin:'4px 0 8px'}).text('逐项核验制度 5.10.1 九项要求是否覆盖（每缺 1 项扣 ' + coveragePer.toFixed(2) + ' 分，分项上限 ' + (coverageCap / 100).toFixed(2) + ' 分）：').appendTo(slot);
         var grid = $('<div>').addClass('qc-nbdb-grid').appendTo(slot);
         var summary = $('<div>').addClass('qc-nbdb-summary').appendTo(slot);
         var prior = JSON.parse(data.effectiveComponentDetailJson || '{}').facts || [];
@@ -37,17 +92,17 @@
                 if (isNo) missing.push(idx + 1);
             });
             var covered = 9 - missing.length;
-            var rawCents = missing.length * 25;
-            var cappedCents = Math.min(rawCents, 200);
+            var rawCents = missing.length * coverageCents;
+            var cappedCents = Math.min(rawCents, coverageCap);
             var detailText;
             if (!missing.length) {
-                detailText = '已覆盖 9 项，未覆盖 0 项（0 × 0.25 = 0.00 分）';
-            } else if (rawCents > 200) {
+                detailText = '已覆盖 9 项，未覆盖 0 项（0 × ' + coveragePer.toFixed(2) + ' = 0.00 分）';
+            } else if (rawCents > coverageCap) {
                 detailText = '已覆盖 ' + covered + ' 项，未覆盖 ' + missing.length + ' 项（第 ' + missing.join('、') + ' 项）；'
-                    + missing.length + ' × 0.25 = ' + (rawCents / 100).toFixed(2) + ' 分，按分项上限封顶 2.00 分';
+                    + missing.length + ' × ' + coveragePer.toFixed(2) + ' = ' + (rawCents / 100).toFixed(2) + ' 分，按分项上限封顶 ' + (coverageCap / 100).toFixed(2) + ' 分';
             } else {
-                detailText = '已覆盖 ' + covered + ' 项，未覆盖 ' + missing.length + ' 项（第 ' + missing.join('、') + ' 项）；每缺 1 项扣 0.25 分：'
-                    + missing.length + ' × 0.25 = ' + (cappedCents / 100).toFixed(2) + ' 分';
+                detailText = '已覆盖 ' + covered + ' 项，未覆盖 ' + missing.length + ' 项（第 ' + missing.join('、') + ' 项）；每缺 1 项扣 ' + coveragePer.toFixed(2) + ' 分：'
+                    + missing.length + ' × ' + coveragePer.toFixed(2) + ' = ' + (cappedCents / 100).toFixed(2) + ' 分';
             }
             summary.empty()
                 .append($('<strong>').text('本分项当前扣分：' + (cappedCents / 100).toFixed(2) + ' 分'))
@@ -137,8 +192,8 @@
         $('#sampleMaterial').append(block);
     });
     var policyGroups = [
-        ['普通账号密码策略', ['chk_len','chk_case','chk_first','chk_valid','chk_lock','chk_idle','chk_log'], ['长度≥8位','大小写+数字','首登强制改密','有效期90天','3次失败锁定','15分钟空闲登出','失败日志'], 'ordinary', 0.5, 3],
-        ['特权账号密码策略', ['chk_p_len','chk_p_valid','chk_p_hist'], ['特权≥12位','特权有效期60天','特权历史6个'], 'privileged', 0.25, 0.75]
+        ['普通账号密码策略', ['chk_len','chk_case','chk_first','chk_valid','chk_lock','chk_idle','chk_log'], ['长度≥8位','大小写+数字','首登强制改密','有效期90天','3次失败锁定','15分钟空闲登出','失败日志'], 'ordinary', unit('ordinary', 'false_chk_len', 0.5), cap('ordinary', 3)],
+        ['特权账号密码策略', ['chk_p_len','chk_p_valid','chk_p_hist'], ['特权≥12位','特权有效期60天','特权历史6个'], 'privileged', unit('privileged', 'false_chk_p_len', 0.25), cap('privileged', 0.75)]
     ];
     var systemCards = [];
     if (data.task.itemCode === 'MMSQ' && Array.isArray(values.system_policies)) {
@@ -236,30 +291,30 @@
     function renderQuickDecisions() {
         var rules = {
             YL: [
-                ['plan_revision', '是否认定按演练结果修订预案', 0.5, '经复核未认定按演练结果修订预案'],
-                ['signin_notification', '是否认定签到与通知完整', 0.5, '经复核未认定签到与通知完整']
+                ['plan_revision', '是否认定按演练结果修订预案', presets.cappedCheck('plan_revision', 'false_plan_revised', 0.5), '经复核未认定按演练结果修订预案'],
+                ['signin_notification', '是否认定签到与通知完整', presets.cappedCheck('signin_notification', 'false_signin_notice_complete', 0.5), '经复核未认定签到与通知完整']
             ],
-            PZBG: [['ledger', '配置变更台账是否齐全', 1, '配置变更台账缺失或不齐全']],
+            PZBG: [['ledger', '配置变更台账是否齐全', presets.cappedCheck('ledger', 'missing_ledger', 1), '配置变更台账缺失或不齐全']],
             CXBG: [
-                ['annual_list', '年度变更登记清单是否齐全', 1, '年度变更登记清单缺失或不齐全'],
-                ['direct_production', '是否存在未经审批直连生产情况', 1, '存在未经审批直连生产情况', '无（0分）', '存在（扣1分）']
+                ['annual_list', '年度变更登记清单是否齐全', presets.cappedCheck('annual_list', 'missing_list', 1), '年度变更登记清单缺失或不齐全'],
+                ['direct_production', '是否存在未经审批直连生产情况', cap('direct_production', 1), '存在未经审批直连生产情况', '无（0分）', '存在（扣' + cap('direct_production', 1) + '分）']
             ],
             YSXM: [
-                ['project_progress', '是否包含项目进展情况', 1, '经复核本轮缺项目进展情况'],
-                ['budget_execution', '是否包含预算执行情况', 1, '经复核本轮缺预算执行情况']
+                ['project_progress', '是否包含项目进展情况', presets.cappedCheck('project_progress', 'false_has_progress', 1, 2), '经复核本轮缺项目进展情况'],
+                ['budget_execution', '是否包含预算执行情况', presets.cappedCheck('budget_execution', 'false_has_budget_execution', 1, 2), '经复核本轮缺预算执行情况']
             ],
-            PPL: [['table7', '是否认定表7批处理登记清单合格', 1, '表7清单未交或内容不足认定未交']],
+            PPL: [['table7', '是否认定表7批处理登记清单合格', cap('table7', 1), '表7清单未交或内容不足认定未交']],
             FLFJ: [
-                ['review', '是否认定为已开展年度复审', 2, '经复核未认定开展年度分类分级复审'],
-                ['adjustment', '是否认定按最新制度调整目录', 1, '经复核未认定按最新制度调整分类分级目录']
+                ['review', '是否认定为已开展年度复审', cap('review', 2), '经复核未认定开展年度分类分级复审'],
+                ['adjustment', '是否认定按最新制度调整目录', cap('adjustment', 1), '经复核未认定按最新制度调整分类分级目录']
             ],
             LXRQD: [
-                ['update', '是否认定清单及时更新', 0.5, '经复核未认定应急联系人清单及时更新'],
-                ['publicity', '是否认定完成全员公示', 0.5, '经复核未认定完成应急联系人全员公示']
+                ['update', '是否认定清单及时更新', cap('update', 0.5), '经复核未认定应急联系人清单及时更新'],
+                ['publicity', '是否认定完成全员公示', cap('publicity', 0.5), '经复核未认定完成应急联系人全员公示']
             ],
             YJYA: [
-                ['plan', '是否认定具备有效机构应急预案', 2, '经复核未认定具备有效机构应急预案'],
-                ['assessment', '是否认定已完成预案年度评估修订', 1, '经复核未认定完成预案年度评估修订']
+                ['plan', '是否认定具备有效机构应急预案', cap('plan', 2), '经复核未认定具备有效机构应急预案'],
+                ['assessment', '是否认定已完成预案年度评估修订', cap('assessment', 1), '经复核未认定完成预案年度评估修订']
             ]
         }[data.task.itemCode];
         if (!rules) return;
@@ -274,7 +329,7 @@
             var savedYlReason = savedReasonText('report_elements');
             var savedYlDeduct = savedDeductAmount('report_elements');
             var initConducted = savedEffective
-                ? !(savedYlReason.indexOf('未认定实际开展') >= 0 || savedYlReason.indexOf('未开展年度应急') >= 0 || (savedYlDeduct >= 3 && savedYlReason.indexOf('演练报告缺少：') < 0))
+                ? !(savedYlReason.indexOf('未认定实际开展') >= 0 || savedYlReason.indexOf('未开展年度应急') >= 0 || (savedYlDeduct >= unit('report_elements', 'false_performed', 3) && savedYlReason.indexOf('演练报告缺少：') < 0))
                 : (values.performed === true);
             var initElemChecked = names.map(function (name, i) {
                 var key = ['has_scene','has_people','has_problems','has_improvements'][i];
@@ -291,12 +346,12 @@
                 perfRadios[yes ? '1' : '0'] = r;
                 $('<label>').addClass('qc-quick-chip').append(r, document.createTextNode(yes ? '是' : '否')).appendTo(perfOpts);
             });
-            var boxes = checklistRow(panel, '演练报告四要素（每缺1项扣0.75分）', names.map(function (name) { return '包含' + name; }), initElemChecked, updateDrill);
+            var boxes = checklistRow(panel, '演练报告四要素（每缺1项扣' + ylElement + '分）', names.map(function (name) { return '包含' + name; }), initElemChecked, updateDrill);
             function updateDrill() {
                 var conducted = perfRadios['1'].prop('checked');
                 boxes.forEach(function (box) { box.prop('disabled', !conducted); });
                 var missing = names.filter(function (_, i) { return !boxes[i].prop('checked'); });
-                componentEditor.setComponent('report_elements', conducted ? missing.length * 0.75 : 3,
+                componentEditor.setComponent('report_elements', Math.min(cap('report_elements', 3), conducted ? missing.length * ylElement : unit('report_elements', 'false_performed', 3)),
                     conducted ? (missing.length ? '演练报告缺少：' + missing.join('、') : '') : '经复核未认定实际开展演练');
             }
             boxes.forEach(function (box) { box.prop('disabled', !initConducted); });
@@ -310,7 +365,7 @@
                     var seg = savedPzbg.split('；').find(function (s) { return s.indexOf('例' + n + '缺') === 0; });
                     return !seg || seg.indexOf(linkName) < 0;
                 });
-                return checklistRow(panel, '样本例 ' + n + '（每缺1项扣0.4分）', links, defaults, updateSamples);
+                return checklistRow(panel, '样本例 ' + n + '（每缺1项扣' + manualLink + '分）', links, defaults, updateSamples);
             });
             function updateSamples() {
                 var count = 0, reasons = [];
@@ -319,7 +374,7 @@
                     count += missing.length;
                     if (missing.length) reasons.push('例' + (i+1) + '缺' + missing.join('、'));
                 });
-                componentEditor.setComponent('sample_links', Math.min(count * 40, 200) / 100, reasons.join('；'));
+                componentEditor.setComponent('sample_links', Math.min(count * Math.round(manualLink * 100), presets.componentCapCents('sample_links', 200)) / 100, reasons.join('；'));
             }
         }
         if (data.task.itemCode === 'CXBG' && hasComponent('sample_links')) {
@@ -331,7 +386,7 @@
                     var seg = savedCxbg.split('；').find(function (s) { return s.indexOf('例' + n + '缺') === 0; });
                     return !seg || seg.indexOf(linkName) < 0;
                 });
-                return checklistRow(panel, '变更样本例 ' + n + '（每缺1环节扣0.5分）', cxbgLinks, defaults, updateCxbgSamples);
+                return checklistRow(panel, '变更样本例 ' + n + '（每缺1环节扣' + manualLink + '分）', cxbgLinks, defaults, updateCxbgSamples);
             });
             function updateCxbgSamples() {
                 var count = 0, reasons = [];
@@ -340,7 +395,7 @@
                     count += missing.length;
                     if (missing.length) reasons.push('例' + (i + 1) + '缺' + missing.join('、'));
                 });
-                componentEditor.setComponent('sample_links', Math.min(count * 50, 300) / 100, reasons.join('；'));
+                componentEditor.setComponent('sample_links', Math.min(count * Math.round(manualLink * 100), presets.componentCapCents('sample_links', 300)) / 100, reasons.join('；'));
             }
         }
         if (data.task.itemCode === 'PPL' && !hasComponent('content') && hasComponent('table8')) {
@@ -352,9 +407,9 @@
                 if (savedEffective && savedDeductAmount('table8') === 0) return true;
                 return reports.some(function (row) { return row[0] === q && !!row[5]; });
             });
-            var quarterBoxes = checklistRow(panel, '表8季度执行报告（每缺1季扣0.5分）', quarters.map(function (q) { return q + '达标'; }), initQuarters, function () {
+            var quarterBoxes = checklistRow(panel, '表8季度执行报告（每缺1季扣' + table8Per + '分）', quarters.map(function (q) { return q + '达标'; }), initQuarters, function () {
                 var missing = quarters.filter(function (_,i) { return !quarterBoxes[i].prop('checked'); });
-                componentEditor.setComponent('table8', missing.length * 0.5, missing.length ? '缺失或不达标：' + missing.join('、') : '');
+                componentEditor.setComponent('table8', Math.min(cap('table8', 2), missing.length * table8Per), missing.length ? '缺失或不达标：' + missing.join('、') : '');
             });
         }
         rules.forEach(function (rule) {
@@ -428,7 +483,7 @@
                         coverages.forEach(function (item, index) {
                             var val = nbdbCoverageValue(item);
                             if (!val) throw new Error('请判定制度5.10.1第' + (index + 1) + '项');
-                            var id = 'coverage:' + (index + 1), points = val === 'no' ? 0.25 : 0;
+                            var id = 'coverage:' + (index + 1), points = val === 'no' ? coveragePer : 0;
                             componentFacts.push({componentId:'coverage', ruleId:id, factCode:id, points:points,
                                 reason:'制度5.10.1第' + (index + 1) + '项' + (points ? '未覆盖' : '已覆盖')});
                         });
@@ -461,15 +516,3 @@
         });
     };
 }());
-
-window.goPendingReviewList = function () {
-    var target = ctx + 'qc/review?q=pending';
-    var frame = window.frameElement;
-    var currentId = frame && frame.getAttribute('data-id');
-    if (currentId && frame.classList.contains('RuoYi_iframe') && window.QcNav && $.modal) {
-        QcNav.open('复核抽验', target, true);
-        $.modal.closeTab(currentId);
-        return;
-    }
-    window.location.assign(target);
-};
